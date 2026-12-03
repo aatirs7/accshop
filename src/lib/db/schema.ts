@@ -1050,3 +1050,107 @@ export const assistantLog = pgTable(
   },
   (t) => [index("assistant_log_created_idx").on(t.createdAt)],
 );
+
+// ---------------------------------------------------------------- AI Discord support bot
+
+/**
+ * One row per Discord server the support bot works in. `mode` starts "off":
+ * nothing is read until the owner turns it on (the server owner's consent
+ * comes first). Only channels under `ticketCategoryIds` are ever read.
+ */
+export const supportServers = pgTable("support_servers", {
+  id: id(),
+  guildId: text("guild_id").notNull().unique(),
+  name: text("name").notNull(),
+  mode: text("mode").notNull().default("off"), // off | draft | auto
+  ticketCategoryIds: jsonb("ticket_category_ids").$type<string[]>().notNull().default([]),
+  staffRoleIds: jsonb("staff_role_ids").$type<string[]>().notNull().default([]),
+  createdAt: createdAt(),
+});
+
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: id(),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => supportServers.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull().unique(),
+    name: text("name").notNull(),
+    openerId: text("opener_id"),
+    openerName: text("opener_name"),
+    status: text("status").notNull().default("active"), // active | escalated | resolved
+    aiPaused: boolean("ai_paused").notNull().default(false),
+    pauseReason: text("pause_reason"),
+    humanJoined: boolean("human_joined").notNull().default(false),
+    category: text("category"),
+    summary: text("summary"),
+    lastMessageId: text("last_message_id"),
+    openedAt: timestamp("opened_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true, mode: "date" }),
+    firstReplyAt: timestamp("first_reply_at", { withTimezone: true, mode: "date" }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true, mode: "date" }),
+    learned: boolean("learned").notNull().default(false),
+  },
+  (t) => [index("support_tickets_status_idx").on(t.status)],
+);
+
+/** Ticket messages, redacted before storage. Screenshots are never stored, only their names. */
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: id(),
+    ticketId: text("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    discordMessageId: text("discord_message_id").notNull().unique(),
+    authorId: text("author_id").notNull(),
+    authorName: text("author_name").notNull(),
+    role: text("role").notNull(), // student | staff | bot | self
+    content: text("content").notNull(),
+    attachments: jsonb("attachments").$type<{ name: string; image: boolean }[]>().notNull().default([]),
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.sentAt)],
+);
+
+/** AI replies: waiting for approval, sent, or rejected. One per student message at most. */
+export const supportDrafts = pgTable(
+  "support_drafts",
+  {
+    id: id(),
+    ticketId: text("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    replyToMessageId: text("reply_to_message_id").notNull().unique(),
+    body: text("body").notNull(),
+    status: text("status").notNull().default("pending"), // pending | sending | sent | rejected | superseded
+    escalate: boolean("escalate").notNull().default(false),
+    category: text("category"),
+    reason: text("reason"),
+    auto: boolean("auto").notNull().default(false),
+    edited: boolean("edited").notNull().default(false),
+    sentMessageId: text("sent_message_id"),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_drafts_status_idx").on(t.status)],
+);
+
+/** What the bot knows. Only "approved" entries reach the AI; everything else waits for the owner. */
+export const supportKnowledge = pgTable(
+  "support_knowledge",
+  {
+    id: id(),
+    kind: text("kind").notNull(), // instruction | faq | guide | example
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    status: text("status").notNull().default("pending"), // pending | approved | archived
+    source: text("source").notNull().default("manual"), // manual | correction | ticket | import
+    sourceTicketId: text("source_ticket_id").references(() => supportTickets.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("support_knowledge_status_idx").on(t.status)],
+);
