@@ -8,6 +8,7 @@ import { warrantyState } from "@/lib/orders/status";
 import { ClaimActions } from "@/components/admin/queue-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/crm/page-header";
 
 const statusTone: Record<string, string> = {
   open: "border-brand-warning/50 text-brand-warning",
@@ -30,13 +31,7 @@ export default async function AdminClaimsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Warranty claims</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          &ldquo;Replace&rdquo; creates a fresh deliverable on the same order,
-          source it and attach new credentials as usual.
-        </p>
-      </div>
+      <PageHeader marker="claims" title="Warranty claims" description={<>&ldquo;Replace&rdquo; creates a fresh deliverable on the same order, source it and attach new credentials as usual.</>} />
       {claims.length === 0 && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">

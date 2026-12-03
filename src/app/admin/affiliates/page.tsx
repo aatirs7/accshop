@@ -21,17 +21,11 @@ import { CommissionActions } from "@/components/admin/affiliates/commission-acti
 import { ConfirmAction } from "@/components/admin/affiliates/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/crm/page-header";
+import { MetricCard } from "@/components/crm/metric-card";
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Card>
-      <CardContent className="pt-6">
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className="mt-1 font-display text-3xl text-brand-gold">{value}</p>
-        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
+  return <MetricCard label={label} value={value} sub={hint} />;
 }
 
 function dayLabel(dayKey: string): string {
@@ -171,15 +165,12 @@ export default async function AdminAffiliatesPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-medium">Affiliates</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            $100 per account sold. Approve new commissions, pay out approved
-            ones, and keep an eye on LIVE activity.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHeader
+        marker="partners"
+        title="Affiliates"
+        description="$100 per account sold. Approve new commissions, pay out approved ones, and keep an eye on LIVE activity."
+        action={
+          <>
           <Button variant="outline" size="sm" asChild>
             <a href="/admin/affiliates/export?type=affiliates" download>
               <Download />
@@ -192,8 +183,9 @@ export default async function AdminAffiliatesPage() {
               Commissions CSV
             </a>
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Stat

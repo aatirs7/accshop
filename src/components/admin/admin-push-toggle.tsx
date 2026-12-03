@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 
 // VAPID public keys are base64url; the Push API wants a raw Uint8Array.
 function urlBase64ToUint8Array(base64: string) {
@@ -88,18 +87,18 @@ export function AdminPushToggle({
     }
   }
 
+  // A quiet bell icon in the CRM header (the dot shows when alerts are off).
   return (
-    <Button
-      variant="outline"
-      size="sm"
+    <button
+      type="button"
       disabled={busy}
       onClick={toggle}
-      title={subscribed ? "Turn off sale alerts" : "Turn on sale alerts"}
+      aria-label={subscribed ? "Turn off sale alerts" : "Turn on sale alerts"}
+      title={subscribed ? "Sale alerts on (tap to turn off)" : "Turn on sale alerts"}
+      className="relative grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
     >
-      {subscribed ? <Bell className="text-brand-gold" /> : <BellOff />}
-      <span className="hidden sm:inline">
-        {subscribed ? "Alerts on" : "Enable alerts"}
-      </span>
-    </Button>
+      {subscribed ? <Bell className="size-4 text-primary" /> : <BellOff className="size-4" />}
+      {!subscribed && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-muted-foreground/60" aria-hidden />}
+    </button>
   );
 }

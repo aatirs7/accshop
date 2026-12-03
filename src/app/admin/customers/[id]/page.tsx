@@ -54,7 +54,7 @@ export default async function AdminCustomerDetailPage({
           ← All customers
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-medium">
+          <h1 className="font-display text-3xl font-semibold tracking-tight">
             {user.name ?? user.email}
           </h1>
           <Badge variant="outline" className="capitalize">

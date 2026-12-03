@@ -2,7 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* The admin CRM can be light while <html> stays dark for the storefront. */
+@custom-variant dark (&:is(.dark *):not(.crm-light *));
 
 @theme inline {
   --color-background: var(--background);
@@ -165,5 +166,148 @@
     .animate-marquee {
       animation: none;
     }
+  }
+}
+/* ===========================================================================
+ * Admin CRM theme. Applies only when <body> carries .crm (set by the admin
+ * layout), so the storefront keeps its gold-on-black brand untouched.
+ * Cool paper / deep graphite with one azure accent, light and dark.
+ * ======================================================================== */
+body.crm {
+  --font-display: var(--crm-font-display);
+  --font-geist-mono: var(--crm-font-code);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv01", "cv03", "ss01";
+  letter-spacing: -0.006em;
+}
+body.crm.crm-light {
+  color-scheme: light;
+  --background: oklch(0.984 0.002 260);
+  --foreground: oklch(0.205 0.021 266);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.205 0.021 266);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.205 0.021 266);
+  --primary: oklch(0.548 0.171 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.966 0.004 260);
+  --secondary-foreground: oklch(0.28 0.02 266);
+  --muted: oklch(0.966 0.004 260);
+  --muted-foreground: oklch(0.518 0.021 262);
+  --accent: oklch(0.955 0.009 258);
+  --accent-foreground: oklch(0.28 0.03 262);
+  --destructive: oklch(0.585 0.201 22);
+  --border: oklch(0.914 0.005 262);
+  --input: oklch(0.914 0.005 262);
+  --ring: oklch(0.548 0.171 258);
+  --chart-1: oklch(0.548 0.171 258);
+  --chart-2: oklch(0.62 0.16 200);
+  --chart-3: oklch(0.66 0.17 150);
+  --chart-4: oklch(0.72 0.17 70);
+  --chart-5: oklch(0.62 0.2 20);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.984 0.002 260);
+  --sidebar-foreground: oklch(0.205 0.021 266);
+  --sidebar-primary: oklch(0.548 0.171 258);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.955 0.009 258);
+  --sidebar-accent-foreground: oklch(0.28 0.03 262);
+  --sidebar-border: oklch(0.914 0.005 262);
+  --sidebar-ring: oklch(0.548 0.171 258);
+  --brand-gold: var(--primary);
+  --brand-gold-dim: oklch(0.62 0.12 258);
+  --brand-surface-raised: var(--accent);
+  --brand-success: oklch(0.56 0.14 155);
+  --brand-warning: oklch(0.62 0.15 65);
+}
+body.crm.crm-dark {
+  color-scheme: dark;
+  --background: oklch(0.171 0.012 266);
+  --foreground: oklch(0.961 0.004 260);
+  --card: oklch(0.206 0.014 266);
+  --card-foreground: oklch(0.961 0.004 260);
+  --popover: oklch(0.206 0.014 266);
+  --popover-foreground: oklch(0.961 0.004 260);
+  --primary: oklch(0.704 0.152 256);
+  --primary-foreground: oklch(0.171 0.02 266);
+  --secondary: oklch(0.266 0.014 266);
+  --secondary-foreground: oklch(0.961 0.004 260);
+  --muted: oklch(0.266 0.014 266);
+  --muted-foreground: oklch(0.712 0.015 258);
+  --accent: oklch(0.286 0.017 266);
+  --accent-foreground: oklch(0.961 0.004 260);
+  --destructive: oklch(0.662 0.19 22);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.704 0.152 256);
+  --chart-1: oklch(0.704 0.152 256);
+  --chart-2: oklch(0.7 0.14 200);
+  --chart-3: oklch(0.72 0.16 150);
+  --chart-4: oklch(0.78 0.16 70);
+  --chart-5: oklch(0.68 0.2 20);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.171 0.012 266);
+  --sidebar-foreground: oklch(0.961 0.004 260);
+  --sidebar-primary: oklch(0.704 0.152 256);
+  --sidebar-primary-foreground: oklch(0.171 0.02 266);
+  --sidebar-accent: oklch(0.286 0.017 266);
+  --sidebar-accent-foreground: oklch(0.961 0.004 260);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.704 0.152 256);
+  --brand-gold: var(--primary);
+  --brand-gold-dim: oklch(0.6 0.12 256);
+  --brand-surface-raised: var(--accent);
+  --brand-success: oklch(0.75 0.14 155);
+  --brand-warning: oklch(0.8 0.13 75);
+}
+body.crm h1,
+body.crm h2,
+body.crm h3,
+body.crm h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-feature-settings: "ss01";
+}
+body.crm ::selection {
+  background: color-mix(in oklch, var(--primary) 26%, transparent);
+}
+/* Atmosphere: one soft azure wash + a whisper-fine grid. */
+body.crm::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 620px at 92% -8%, color-mix(in oklch, var(--primary) 9%, transparent), transparent 58%),
+    radial-gradient(900px 560px at -6% 108%, color-mix(in oklch, var(--primary) 6%, transparent), transparent 60%);
+}
+body.crm.crm-dark::before {
+  background:
+    radial-gradient(1100px 640px at 92% -8%, color-mix(in oklch, var(--primary) 15%, transparent), transparent 56%),
+    radial-gradient(900px 560px at -6% 108%, color-mix(in oklch, var(--primary) 10%, transparent), transparent 60%);
+}
+body.crm::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--foreground) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 4%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(circle at 50% 0%, black, transparent 78%);
+  mask-image: radial-gradient(circle at 50% 0%, black, transparent 78%);
+}
+@keyframes crm-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body.crm main > * {
+    animation: crm-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }

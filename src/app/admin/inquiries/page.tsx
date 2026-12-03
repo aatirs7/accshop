@@ -5,6 +5,7 @@ import { bulkInquiries } from "@/lib/db/schema";
 import { formatDate } from "@/lib/format";
 import { InquiryStatusSelect } from "@/components/admin/queue-actions";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminInquiriesPage() {
   await requireAdminPage();
@@ -14,12 +15,7 @@ export default async function AdminInquiriesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Bulk inquiries</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          One-off wholesale requests from the /bulk form.
-        </p>
-      </div>
+      <PageHeader marker="inquiries" title="Bulk inquiries" description={<>One-off wholesale requests from the /bulk form.</>} />
       {inquiries.length === 0 && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">

@@ -203,7 +203,7 @@ export function SaleChime() {
       title={muted ? "Sale sound off" : "Sale sound on"}
       style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
       className={cn(
-        "fixed right-4 z-50 grid h-11 w-11 place-items-center rounded-full border border-border/60 bg-card shadow-lg transition-colors",
+        "fixed left-4 z-50 grid h-11 w-11 place-items-center rounded-full border border-border/60 bg-card shadow-lg transition-colors",
         muted ? "text-muted-foreground" : "text-brand-gold",
       )}
     >

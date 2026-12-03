@@ -86,7 +86,7 @@ export default async function AdminOrderDetailPage({
             <p className="font-mono text-lg tracking-[0.1em] text-brand-gold">
               {order.orderCode}
             </p>
-            <h1 className="mt-1 font-display text-2xl font-medium">
+            <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
               {order.quantity}× {order.product.name}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">

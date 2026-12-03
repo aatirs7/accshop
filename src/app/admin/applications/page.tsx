@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format";
 import { ApplicationActions } from "@/components/admin/queue-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/crm/page-header";
 
 const statusTone: Record<string, string> = {
   new: "border-brand-warning/50 text-brand-warning",
@@ -22,15 +23,7 @@ export default async function AdminApplicationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">
-          Partner applications
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Approving creates the partner and emails them; set pricing rules on
-          their profile afterwards.
-        </p>
-      </div>
+      <PageHeader marker="partners" title="Partner applications" description={<>Approving creates the partner and emails them; set pricing rules on their profile afterwards.</>} />
       {applications.length === 0 && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">

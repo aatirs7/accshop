@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminCustomersPage() {
   await requireAdminPage();
@@ -18,12 +19,7 @@ export default async function AdminCustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Customers</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Everyone with at least one paid order, ranked by lifetime value.
-        </p>
-      </div>
+      <PageHeader marker="customers" title="Customers" description={<>Everyone with at least one paid order, ranked by lifetime value.</>} />
       <Card>
         <CardContent className="pt-6">
           <Table>
