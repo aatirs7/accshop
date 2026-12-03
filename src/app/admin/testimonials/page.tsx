@@ -9,6 +9,7 @@ import {
 } from "@/components/admin/queue-actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminTestimonialsPage() {
   await requireAdminPage();
@@ -22,16 +23,7 @@ export default async function AdminTestimonialsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-medium">Testimonials</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Only publish real customer quotes, replace all sample entries
-            before launch.
-          </p>
-        </div>
-        <TestimonialForm />
-      </div>
+      <PageHeader marker="testimonials" title="Testimonials" description="Only publish real customer quotes, replace all sample entries before launch." action={<TestimonialForm />} />
 
       {submissions.length > 0 && (
         <Card className="border-brand-gold/30">

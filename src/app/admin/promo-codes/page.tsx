@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export const metadata = { title: "Promo codes" };
 
@@ -35,12 +36,7 @@ export default async function PromoCodesPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Promo codes</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Turn a code off and it stops working at checkout right away. Turn it back on any time.
-        </p>
-      </div>
+      <PageHeader marker="promo codes" title="Promo codes" description={<>Turn a code off and it stops working at checkout right away. Turn it back on any time.</>} />
       <Card>
         <CardHeader>
           <CardTitle className="text-base">

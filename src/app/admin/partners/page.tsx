@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminPartnersPage() {
   await requireAdminPage();
@@ -19,13 +20,7 @@ export default async function AdminPartnersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Partners</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Bulk buyers and referrers with custom pricing. New partners come in
-          through <Link href="/admin/applications" className="underline">applications</Link>.
-        </p>
-      </div>
+      <PageHeader marker="partners" title="Partners" description={<>Bulk buyers and referrers with custom pricing. New partners come in through <Link href="/admin/applications" className="underline">applications</Link>.</>} />
       <Card>
         <CardContent className="pt-6">
           <Table>

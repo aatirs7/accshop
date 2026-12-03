@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProductEditor } from "@/components/admin/product-editor";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminProductsPage() {
   await requireAdminPage();
@@ -31,13 +32,7 @@ export default async function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Products</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pricing, stock label, featured flag, gallery images, and variants.
-          New tiers are added by seeding a new product row.
-        </p>
-      </div>
+      <PageHeader marker="products" title="Products" description={<>Pricing, stock label, featured flag, gallery images, and variants. New tiers are added by seeding a new product row.</>} />
 
       {editors.map(({ product, images, variants }) => (
         <Card key={product.id}>

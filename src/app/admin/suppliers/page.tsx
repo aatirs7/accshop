@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminSuppliersPage() {
   await requireAdminPage();
@@ -33,15 +34,7 @@ export default async function AdminSuppliersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-medium">Suppliers</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Who fulfilled what, at what cost.
-          </p>
-        </div>
-        <SupplierForm />
-      </div>
+      <PageHeader marker="suppliers" title="Suppliers" description="Who fulfilled what, at what cost." action={<SupplierForm />} />
       <Card>
         <CardContent className="pt-6">
           <Table>

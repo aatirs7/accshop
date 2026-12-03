@@ -23,6 +23,7 @@ import {
   StatusControls,
 } from "@/components/admin/affiliates/profile-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MetricCard } from "@/components/crm/metric-card";
 
 function dayLabel(dayKey: string): string {
   const [y, m, d] = dayKey.split("-").map(Number);
@@ -46,12 +47,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="rounded-lg border border-border/60 p-3">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className={`mt-1 font-display text-2xl ${tone ?? "text-brand-gold"}`}>{value}</p>
-    </div>
-  );
+  return <MetricCard label={label} value={value} tone={tone} />;
 }
 
 /** Simple bar chart: one column per week, height relative to the max. */
@@ -124,7 +120,7 @@ export default async function AdminAffiliateDetailPage({
           ← All affiliates
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-medium">{name}</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">{name}</h1>
           <AffiliateStatusBadge status={affiliate.status} />
         </div>
         {affiliate.username && <p className="text-sm text-muted-foreground">@{affiliate.username}</p>}

@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminInventoryPage() {
   await requireAdminPage();
@@ -31,13 +32,7 @@ export default async function AdminInventoryPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Inventory</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Accounts suppliers have loaded in, waiting to be handed to a buyer.
-          Give a supplier their link from the Suppliers page to add more.
-        </p>
-      </div>
+      <PageHeader marker="inventory" title="Inventory" description={<>Accounts suppliers have loaded in, waiting to be handed to a buyer. Give a supplier their link from the Suppliers page to add more.</>} />
 
       <Card>
         <CardContent className="pt-6">

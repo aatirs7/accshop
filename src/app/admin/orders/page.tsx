@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminOrdersPage() {
   await requireAdminPage();
@@ -80,12 +81,7 @@ export default async function AdminOrdersPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Orders</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Confirm payments, advance fulfillment, deliver credentials.
-        </p>
-      </div>
+      <PageHeader marker="orders" title="Orders" description={<>Confirm payments, advance fulfillment, deliver credentials.</>} />
 
       {paymentQueue.length > 0 && (
         <Card className="border-brand-warning/40">

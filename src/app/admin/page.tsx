@@ -40,19 +40,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
+import { MetricCard } from "@/components/crm/metric-card";
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Card>
-      <CardContent className="pt-6">
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">
-          {label}
-        </p>
-        <p className="mt-1 font-display text-3xl text-brand-gold">{value}</p>
-        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
+  return <MetricCard label={label} value={value} sub={hint} />;
 }
 
 /**
@@ -170,12 +162,7 @@ export default async function AdminOverviewPage({
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-medium">Overview</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Revenue, profit, and where the volume comes from.
-        </p>
-      </div>
+      <PageHeader marker="overview" title="Overview" description={<>Revenue, profit, and where the volume comes from.</>} />
 
       <div className="space-y-3">
         <MetricsRangePicker
@@ -183,7 +170,7 @@ export default async function AdminOverviewPage({
           fromDay={range.fromDay}
           toDay={range.toDay}
         />
-        <p className="text-xs text-muted-foreground">{describeRange(range)}</p>
+        <p className="text-center font-mono text-xs text-muted-foreground">{describeRange(range)}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

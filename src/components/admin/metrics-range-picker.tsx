@@ -112,7 +112,7 @@ export function MetricsRangePicker({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Metrics period">
+      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Metrics period">
         {PRESETS.map((p) => {
           const active =
             p.key === "custom" ? customOpen || preset === "custom" : preset === p.key && !customOpen;
@@ -133,7 +133,7 @@ export function MetricsRangePicker({
       </div>
 
       {customOpen && (
-        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3">
+        <div className="mx-auto flex w-fit flex-wrap items-end justify-center gap-3 rounded-lg border border-border bg-card p-3">
           <div>
             <Label htmlFor="metrics-from" className="text-xs text-muted-foreground">
               From

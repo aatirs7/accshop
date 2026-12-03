@@ -9,7 +9,9 @@ export function AdminPwaRegistrar() {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("/admin-sw.js", { scope: "/admin" })
+        .register("/admin-sw.js", { scope: "/admin", updateViaCache: "none" })
+        // Pick up a new worker right away (the old one re-fetched every request).
+        .then((reg) => reg.update())
         .catch(() => {});
     }
   }, []);

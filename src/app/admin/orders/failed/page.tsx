@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/crm/page-header";
 
 export default async function AdminFailedOrdersPage() {
   await requireAdminPage();
@@ -32,21 +33,12 @@ export default async function AdminFailedOrdersPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <Link
-          href="/admin/orders"
-          className="text-sm text-muted-foreground hover:text-foreground"
-        >
-          ← Orders
-        </Link>
-        <h1 className="mt-3 font-display text-3xl font-medium">
-          Failed / incomplete checkouts
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Started checkout but never sent the payment, or it was never
-          confirmed. No money was collected on these.
-        </p>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/orders", label: "orders" }}
+        marker="failed checkouts"
+        title="Failed / incomplete checkouts"
+        description="Started checkout but never sent the payment, or it was never confirmed. No money was collected on these."
+      />
 
       <Card>
         <CardHeader>

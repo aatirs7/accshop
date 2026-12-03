@@ -1,5 +1,9 @@
-// Minimal service worker so the admin panel qualifies as an installable PWA.
-// Intentionally does no caching — the CRM always needs live data.
+// Minimal service worker so the admin CRM installs as a home-screen app and
+// receives sale alerts. No caching: the CRM always needs live data.
+//
+// No fetch handler on purpose. Re-fetching every request from the worker
+// broke sign-in redirects and form posts in the home-screen app; without one,
+// the browser loads pages normally.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -8,17 +12,18 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("fetch", (event) => {
-  event.respondWith(fetch(event.request));
-});
-
 // Sale / new-order alerts pushed from the server (src/lib/push/send.ts).
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-  const data = event.data.json();
+  let data = {};
+  try {
+    data = event.data.json();
+  } catch {
+    data = { title: "ACCSHOPP CRM", body: event.data.text() };
+  }
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
+    self.registration.showNotification(data.title || "ACCSHOPP CRM", {
+      body: data.body || "",
       icon: "/admin/icon-192.png",
       badge: "/admin/icon-192.png",
       data: { url: data.url },
