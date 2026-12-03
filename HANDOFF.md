@@ -21,6 +21,16 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Admin CRM remodel (2026-12-02)
+
+- **Look** (PR #48): the admin uses the CRM look (azure on cool paper / graphite, Bricolage + JetBrains Mono, centred top menu with Ask in the middle, centred headers and stat cards, light/dark switch). It applies only while `<body>` has `.crm`, set by `src/app/admin/layout.tsx` (`CrmBody` + a pre-paint script, `src/components/crm/*`). The `dark:` variant is `:is(.dark *):not(.crm-light *)` so the admin can be light while `<html>` stays dark for the storefront. Storefront unchanged (checked).
+- **Admin PWA:** `public/admin-sw.js` no longer has a fetch handler (it broke sign-in redirects and form posts in the home-screen app). Manifest name "ACCSHOPP CRM". The registrar forces an update check.
+- **Ask AI** (PR #49): `/admin/ask` + chat button on every admin page. `src/lib/ai/ask.ts`: Claude Sonnet 5.5 with 15 fixed read-only lookups (orders, customers, affiliates, partners, claims, stock counts, daily ops, promo codes, suppliers). Never reads credentials, stock-account ciphertext or supplier access tokens. Revenue/profit reuse `reporting.ts`. Server action `src/actions/admin/ask.ts` (requireAdmin, daily cap `ASSISTANT_DAILY_LIMIT` default 300, logs to `assistant_log`). Every call metered in `ai_usage` (migration 0017). `ANTHROPIC_API_KEY` set in Vercel production (the owner's key, sensitive) and `.env.local`.
+- **Operations** (PR #50): `/admin/operations`, everything needing attention, from the same queues as Orders/Claims/Affiliates/Daily Ops.
+- **Not built yet:** the AI Discord ticket bot from Aashir's 2026-12-02 spec (needs a Discord bot app, an invite to Millie's server, and her ticket setup).
+- **Owner admin login:** aatirsiddiqui1@gmail.com is an admin (set via the owner's clipboard script).
+- **Known:** the partner applications form receives bot spam (random-letter names). Vercel preview builds fail on every PR because preview has no env vars (production only). `src/lib/env.ts` hard-codes a default VAPID private key (pre-existing).
+
 ## Blockers before real customers can use it
 
 These are **"drop in the key"** items — infra is wired, just add values in Vercel → Settings → Environment Variables, then redeploy (`vercel --prod`).
