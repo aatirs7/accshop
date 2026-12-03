@@ -44,6 +44,9 @@ const envSchema = z.object({
   // Support address shown to buyers post-purchase and in emails.
   SUPPORT_EMAIL: z.string().default("aashirsiddiqui13@gmail.com"),
   CRON_SECRET: z.string().optional(),
+  // Ask AI (the CRM assistant). Billed per question; capped per day.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ASSISTANT_DAILY_LIMIT: z.coerce.number().int().positive().default(300),
   // Social-proof display knobs. The account count added on top of the REAL
   // paid count so a new store can show a credible baseline without fabricating
   // individual orders; set to 0 to show only real sales.
