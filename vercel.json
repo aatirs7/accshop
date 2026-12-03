@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/expire-zelle",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/support",
+      "schedule": "* * * * *"
     }
   ]
 }

@@ -47,6 +47,9 @@ const envSchema = z.object({
   // Ask AI (the CRM assistant). Billed per question; capped per day.
   ANTHROPIC_API_KEY: z.string().optional(),
   ASSISTANT_DAILY_LIMIT: z.coerce.number().int().positive().default(300),
+  // AI Discord support bot ("ACCSHOPP Support"). Without a token the bot is idle.
+  DISCORD_BOT_TOKEN: z.string().optional(),
+  SUPPORT_BOT_DAILY_LIMIT: z.coerce.number().int().positive().default(400),
   // Social-proof display knobs. The account count added on top of the REAL
   // paid count so a new store can show a credible baseline without fabricating
   // individual orders; set to 0 to show only real sales.

@@ -12,6 +12,8 @@ import {
   partnerApplications,
   products,
   stockAccounts,
+  supportDrafts,
+  supportTickets,
   users,
   warrantyClaims,
 } from "@/lib/db/schema";
@@ -45,7 +47,7 @@ export default async function OperationsPage() {
   const notDemo = demoIds.length ? notInArray(orders.userId, demoIds) : undefined;
   const today = nyToday();
 
-  const [payments, undelivered, claims, commissions, apps, inquiries, tasks, chase, stock] = await Promise.all([
+  const [payments, undelivered, claims, commissions, apps, inquiries, tasks, chase, stock, botQueue] = await Promise.all([
     db
       .select({ o: orders, email: users.email, name: users.name })
       .from(orders)
@@ -80,6 +82,12 @@ export default async function OperationsPage() {
       .where(and(lte(dailyFulfillments.opDate, today), or(isNull(dailyFulfillments.fulfilledOn), sql`${dailyFulfillments.fulfilledOn} > ${today}`)))
       .orderBy(asc(dailyFulfillments.opDate)),
     db.select({ n: count() }).from(stockAccounts).where(eq(stockAccounts.used, false)),
+    db
+      .select({ d: supportDrafts, name: supportTickets.name, opener: supportTickets.openerName })
+      .from(supportDrafts)
+      .innerJoin(supportTickets, eq(supportTickets.id, supportDrafts.ticketId))
+      .where(eq(supportDrafts.status, "pending"))
+      .orderBy(desc(supportDrafts.escalate), asc(supportDrafts.createdAt)),
   ]);
 
   const toApprove = commissions.filter((c) => c.status === "pending" || c.status === "accrued");
@@ -88,7 +96,7 @@ export default async function OperationsPage() {
   const sumC = (rows: typeof commissions) => rows.reduce((s, r) => s + Number(r.cents), 0);
   const late = undelivered.filter((u) => since(u.o.paidAt) > 5 * 3_600_000);
   const inStock = Number(stock[0]?.n ?? 0);
-  const total = payments.length + undelivered.length + claims.length + sumN(toApprove) + apps.length + inquiries.length + tasks.length + chase.length;
+  const total = payments.length + undelivered.length + claims.length + sumN(toApprove) + apps.length + inquiries.length + tasks.length + chase.length + botQueue.length;
 
   return (
     <div className="space-y-8">
@@ -104,6 +112,19 @@ export default async function OperationsPage() {
         <MetricCard label="Open warranty claims" value={claims.length} sub={claims.length ? `oldest ${age(claims[0].c.createdAt)}` : "none open"} />
         <MetricCard label="Accounts in stock" value={inStock} sub={inStock ? "ready to hand out" : "add stock from a supplier"} tone={inStock ? undefined : "text-brand-warning"} />
       </div>
+
+      <Section title="discord tickets" href="/admin/support" empty="No bot replies waiting and no tickets that need you." count={botQueue.length}>
+        {botQueue.map((r) => (
+          <Row
+            key={r.d.id}
+            href={`/admin/support/${r.d.ticketId}`}
+            who={r.opener || r.name}
+            detail={r.d.escalate ? (r.d.reason ?? "needs you") : "bot reply to approve"}
+            age={age(r.d.createdAt)}
+            warn={r.d.escalate}
+          />
+        ))}
+      </Section>
 
       <Section title="payments to confirm" href="/admin/orders" empty="No app payments waiting to be confirmed." count={payments.length}>
         {payments.map((r) => (

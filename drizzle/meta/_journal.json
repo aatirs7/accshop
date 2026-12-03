@@ -127,6 +127,13 @@
       "when": 1796262952271,
       "tag": "0017_ask_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796265996132,
+      "tag": "0018_support_bot",
+      "breakpoints": true
     }
   ]
 }

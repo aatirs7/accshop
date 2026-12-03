@@ -1,0 +1,331 @@
+import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { supportDrafts, supportKnowledge, supportMessages, supportServers, supportTickets } from "@/lib/db/schema";
+import { env } from "@/lib/env";
+import { sendPushToAdmins } from "@/lib/push/send";
+import { ALWAYS_HUMAN, CATEGORY_LABELS, decide, suggestLesson, type TranscriptLine } from "./ai";
+import { botConfigured, botUser, channelMessages, displayName, guildChannels, guildMember, sendMessage, type DiscordMessage } from "./discord";
+import { looksSensitive, redact } from "./redact";
+
+const MAX_TICKETS_PER_RUN = 40;
+const MAX_DECISIONS_PER_RUN = 6;
+const SETTLE_MS = 20_000; // let a student finish typing before answering
+
+type Server = typeof supportServers.$inferSelect;
+type Ticket = typeof supportTickets.$inferSelect;
+
+/** Discord ids carry their creation time. */
+export const snowflakeDate = (id: string) => new Date(Number((BigInt(id) >> BigInt(22)) + BigInt(1420070400000)));
+
+export interface PollReport {
+  servers: number;
+  tickets: number;
+  newMessages: number;
+  decisions: number;
+  sent: number;
+  drafts: number;
+  escalated: number;
+  closed: number;
+  lessons: number;
+  errors: string[];
+}
+
+/** Approved knowledge, oldest first (stable order keeps the prompt cache warm). */
+export async function approvedKnowledge() {
+  return db
+    .select({ kind: supportKnowledge.kind, title: supportKnowledge.title, body: supportKnowledge.body })
+    .from(supportKnowledge)
+    .where(eq(supportKnowledge.status, "approved"))
+    .orderBy(supportKnowledge.createdAt);
+}
+
+async function transcript(ticketId: string): Promise<TranscriptLine[]> {
+  const rows = await db
+    .select()
+    .from(supportMessages)
+    .where(eq(supportMessages.ticketId, ticketId))
+    .orderBy(desc(supportMessages.sentAt))
+    .limit(40);
+  return rows.reverse().map((m) => ({ role: m.role, name: m.authorName, content: m.content, attachments: m.attachments }));
+}
+
+/** One sweep: read new ticket messages, write or send replies, close tickets that are gone. Called by the cron. */
+export async function runSupportPoll(): Promise<PollReport> {
+  const report: PollReport = { servers: 0, tickets: 0, newMessages: 0, decisions: 0, sent: 0, drafts: 0, escalated: 0, closed: 0, lessons: 0, errors: [] };
+  if (!botConfigured()) return report;
+  const servers = await db.select().from(supportServers).where(ne(supportServers.mode, "off"));
+  if (!servers.length) return report;
+
+  const me = await botUser();
+  const [used] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(supportDrafts)
+    .where(gte(supportDrafts.createdAt, new Date(Date.now() - 86_400_000)));
+  let budget = Math.max(0, Math.min(MAX_DECISIONS_PER_RUN, env.SUPPORT_BOT_DAILY_LIMIT - (used?.n ?? 0)));
+  const knowledge = await approvedKnowledge();
+
+  for (const server of servers) {
+    report.servers++;
+    try {
+      budget = await sweepServer(server, me.id, knowledge, budget, report);
+    } catch (err) {
+      report.errors.push(`${server.name}: ${(err as Error).message}`);
+    }
+  }
+
+  // Lessons from closed tickets, for the owner to approve.
+  const toLearn = await db
+    .select()
+    .from(supportTickets)
+    .where(and(eq(supportTickets.status, "resolved"), eq(supportTickets.learned, false)))
+    .limit(2);
+  for (const t of toLearn) {
+    await db.update(supportTickets).set({ learned: true }).where(eq(supportTickets.id, t.id));
+    const lines = await transcript(t.id);
+    if (lines.filter((l) => l.role === "student").length < 2 || !env.ANTHROPIC_API_KEY) continue;
+    try {
+      const lesson = await suggestLesson(lines);
+      if (lesson) {
+        await db.insert(supportKnowledge).values({ kind: "example", title: lesson.title, body: redact(lesson.body), status: "pending", source: "ticket", sourceTicketId: t.id });
+        report.lessons++;
+      }
+    } catch (err) {
+      report.errors.push(`lesson: ${(err as Error).message}`);
+    }
+  }
+  return report;
+}
+
+async function sweepServer(server: Server, botId: string, knowledge: Awaited<ReturnType<typeof approvedKnowledge>>, budget: number, report: PollReport): Promise<number> {
+  if (!server.ticketCategoryIds.length) return budget;
+  const channels = (await guildChannels(server.guildId)).filter((c) => c.type === 0 && c.parent_id && server.ticketCategoryIds.includes(c.parent_id));
+  const liveIds = channels.map((c) => c.id);
+
+  // Tickets whose channel is gone were closed in Discord.
+  const gone = await db
+    .update(supportTickets)
+    .set({ status: "resolved", resolvedAt: new Date(), aiPaused: true, pauseReason: "Ticket closed" })
+    .where(
+      and(
+        eq(supportTickets.serverId, server.id),
+        ne(supportTickets.status, "resolved"),
+        liveIds.length ? notInArray(supportTickets.channelId, liveIds) : undefined,
+      ),
+    )
+    .returning({ id: supportTickets.id });
+  if (gone.length) {
+    report.closed += gone.length;
+    await db
+      .update(supportDrafts)
+      .set({ status: "superseded" })
+      .where(and(inArray(supportDrafts.ticketId, gone.map((g) => g.id)), eq(supportDrafts.status, "pending")));
+  }
+
+  const memberRoles = new Map<string, string[]>();
+  const rolesOf = async (userId: string) => {
+    if (!memberRoles.has(userId)) {
+      try {
+        memberRoles.set(userId, (await guildMember(server.guildId, userId)).roles);
+      } catch {
+        memberRoles.set(userId, []);
+      }
+    }
+    return memberRoles.get(userId)!;
+  };
+
+  for (const ch of channels.slice(0, MAX_TICKETS_PER_RUN)) {
+    report.tickets++;
+    await db
+      .insert(supportTickets)
+      .values({ serverId: server.id, channelId: ch.id, name: ch.name, openedAt: snowflakeDate(ch.id) })
+      .onConflictDoNothing();
+    let [ticket] = await db.select().from(supportTickets).where(eq(supportTickets.channelId, ch.id));
+    if (ticket.status === "resolved") {
+      // A reopened channel: watch it again.
+      [ticket] = await db.update(supportTickets).set({ status: "active", resolvedAt: null, aiPaused: false, pauseReason: null }).where(eq(supportTickets.id, ticket.id)).returning();
+    }
+
+    if (ch.last_message_id && ch.last_message_id !== ticket.lastMessageId) {
+      const msgs = await channelMessages(ch.id, ticket.lastMessageId);
+      ticket = await ingest(ticket, msgs, botId, server, rolesOf, report);
+    }
+
+    if (budget > 0 && (await needsAnswer(ticket))) {
+      budget--;
+      await answer(ticket, server, knowledge, report);
+    }
+  }
+  return budget;
+}
+
+async function ingest(
+  ticket: Ticket,
+  msgs: DiscordMessage[],
+  botId: string,
+  server: Server,
+  rolesOf: (id: string) => Promise<string[]>,
+  report: PollReport,
+): Promise<Ticket> {
+  if (!msgs.length) return ticket;
+  let openerId = ticket.openerId;
+  let openerName = ticket.openerName;
+  if (!openerId) {
+    // Ticket bots open with a message that mentions the student; otherwise the first person to write.
+    const welcome = msgs.find((m) => m.author.bot && m.mentions.some((u) => !u.bot));
+    const u = welcome?.mentions.find((x) => !x.bot) ?? msgs.find((m) => !m.author.bot)?.author;
+    if (u) {
+      openerId = u.id;
+      openerName = displayName(u);
+    }
+  }
+
+  let staffReplied = false;
+  for (const m of msgs) {
+    if (m.type !== 0 && m.type !== 19) continue; // normal messages and replies only
+    let role: string;
+    if (m.author.id === botId) role = "self";
+    else if (m.author.bot) role = "bot";
+    else {
+      const roles = await rolesOf(m.author.id);
+      const isStaff = roles.some((r) => server.staffRoleIds.includes(r)) || (!!openerId && m.author.id !== openerId);
+      role = isStaff ? "staff" : "student";
+    }
+    if (role === "staff") staffReplied = true;
+    const text = [m.content, ...m.embeds.map((e) => [e.title, e.description].filter(Boolean).join(": "))].filter(Boolean).join("\n");
+    const inserted = await db
+      .insert(supportMessages)
+      .values({
+        ticketId: ticket.id,
+        discordMessageId: m.id,
+        authorId: m.author.id,
+        authorName: displayName(m.author),
+        role,
+        content: redact(text).slice(0, 4000),
+        attachments: m.attachments.map((a) => ({ name: a.filename, image: (a.content_type ?? "").startsWith("image/") })),
+        sentAt: new Date(m.timestamp),
+      })
+      .onConflictDoNothing()
+      .returning({ id: supportMessages.id });
+    report.newMessages += inserted.length;
+  }
+
+  const last = msgs[msgs.length - 1];
+  const patch: Partial<Ticket> = { lastMessageId: last.id, lastActivityAt: new Date(last.timestamp), openerId, openerName };
+  if (staffReplied) {
+    Object.assign(patch, { humanJoined: true, aiPaused: true, pauseReason: "A team member replied" });
+    await db.update(supportDrafts).set({ status: "superseded" }).where(and(eq(supportDrafts.ticketId, ticket.id), eq(supportDrafts.status, "pending")));
+  }
+  const [t] = await db.update(supportTickets).set(patch).where(eq(supportTickets.id, ticket.id)).returning();
+  return t;
+}
+
+/** The newest message is from the student, settled, and nothing has been decided for it yet. */
+async function needsAnswer(ticket: Ticket): Promise<boolean> {
+  if (ticket.aiPaused || ticket.status !== "active") return false;
+  const [last] = await db
+    .select()
+    .from(supportMessages)
+    .where(and(eq(supportMessages.ticketId, ticket.id), inArray(supportMessages.role, ["student", "staff", "self"])))
+    .orderBy(desc(supportMessages.sentAt))
+    .limit(1);
+  if (!last || last.role !== "student") return false;
+  if (Date.now() - last.sentAt.getTime() < SETTLE_MS) return false;
+  const [done] = await db.select({ id: supportDrafts.id }).from(supportDrafts).where(eq(supportDrafts.replyToMessageId, last.discordMessageId));
+  return !done;
+}
+
+async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnType<typeof approvedKnowledge>>, report: PollReport) {
+  const lines = await transcript(ticket.id);
+  const [last] = await db
+    .select()
+    .from(supportMessages)
+    .where(and(eq(supportMessages.ticketId, ticket.id), eq(supportMessages.role, "student")))
+    .orderBy(desc(supportMessages.sentAt))
+    .limit(1);
+  if (!last) return;
+
+  // Screenshots: fetched fresh for this one decision, never stored.
+  let images: string[] = [];
+  try {
+    const recent = await channelMessages(ticket.channelId);
+    const lastOurs = [...recent].reverse().find((m) => m.author.id !== ticket.openerId && !m.author.bot);
+    images = recent
+      .filter((m) => m.author.id === ticket.openerId && (!lastOurs || BigInt(m.id) > BigInt(lastOurs.id)))
+      .flatMap((m) => m.attachments.filter((a) => (a.content_type ?? "").startsWith("image/") && a.size < 5_000_000).map((a) => a.url))
+      .slice(-4);
+  } catch {
+    images = [];
+  }
+
+  const d = await decide(knowledge, lines, images);
+  if (!d) return;
+  report.decisions++;
+
+  const mustEscalate = d.action === "escalate" || ALWAYS_HUMAN.has(d.category);
+  const summary = d.summary || ticket.summary;
+  if (d.action === "no_reply" && !mustEscalate) {
+    await db.insert(supportDrafts).values({ ticketId: ticket.id, replyToMessageId: last.discordMessageId, body: "", status: "superseded", category: d.category, reason: "Nothing to answer" }).onConflictDoNothing();
+    await db.update(supportTickets).set({ category: d.category, summary }).where(eq(supportTickets.id, ticket.id));
+    return;
+  }
+
+  const unsafe = looksSensitive(d.reply);
+  const canAuto = server.mode === "auto" && !mustEscalate && !unsafe && d.confidence !== "low" && !!d.reply;
+  const [draft] = await db
+    .insert(supportDrafts)
+    .values({
+      ticketId: ticket.id,
+      replyToMessageId: last.discordMessageId,
+      body: d.reply,
+      status: canAuto ? "sending" : "pending",
+      escalate: mustEscalate,
+      category: d.category,
+      reason: mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null,
+      auto: canAuto,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!draft) return; // another run got here first
+
+  await db
+    .update(supportTickets)
+    .set({
+      category: d.category,
+      summary,
+      ...(mustEscalate ? { status: "escalated", aiPaused: true, pauseReason: `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` } : {}),
+    })
+    .where(eq(supportTickets.id, ticket.id));
+
+  if (canAuto) {
+    try {
+      await deliver(draft.id, ticket, d.reply, null);
+      report.sent++;
+    } catch (err) {
+      await db.update(supportDrafts).set({ status: "pending", auto: false, reason: "Could not send, try again" }).where(eq(supportDrafts.id, draft.id));
+      report.errors.push(`send: ${(err as Error).message}`);
+    }
+    return;
+  }
+  if (mustEscalate) report.escalated++;
+  else report.drafts++;
+  await sendPushToAdmins({
+    title: mustEscalate ? `Ticket needs you: ${ticket.name}` : `Reply to approve: ${ticket.name}`,
+    body: (summary || d.reply).slice(0, 140),
+    url: "/admin/support",
+  });
+}
+
+/** Post a reply in the ticket as the bot and record it. Used by auto mode and by the approve button. */
+export async function deliver(draftId: string, ticket: Pick<Ticket, "id" | "channelId" | "firstReplyAt">, body: string, adminId: string | null) {
+  const msg = await sendMessage(ticket.channelId, body);
+  const now = new Date();
+  await db.update(supportDrafts).set({ status: "sent", body, sentMessageId: msg.id, decidedBy: adminId, decidedAt: now }).where(eq(supportDrafts.id, draftId));
+  await db
+    .insert(supportMessages)
+    .values({ ticketId: ticket.id, discordMessageId: msg.id, authorId: msg.author.id, authorName: displayName(msg.author), role: "self", content: redact(body), attachments: [], sentAt: new Date(msg.timestamp) })
+    .onConflictDoNothing();
+  await db
+    .update(supportTickets)
+    .set({ lastActivityAt: now, ...(ticket.firstReplyAt ? {} : { firstReplyAt: now }) })
+    .where(eq(supportTickets.id, ticket.id));
+}

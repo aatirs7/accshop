@@ -22,6 +22,7 @@ const MAIN: Item[] = [
   { href: "/admin/daily-operations", label: "Daily Ops" },
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/customers", label: "Customers" },
+  { href: "/admin/support", label: "Support" },
 ];
 
 /** Menus, right of Ask. */
