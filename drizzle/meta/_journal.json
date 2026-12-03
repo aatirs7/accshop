@@ -120,6 +120,13 @@
       "when": 1794426506057,
       "tag": "0016_promo_code_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796262952271,
+      "tag": "0017_ask_ai",
+      "breakpoints": true
     }
   ]
 }

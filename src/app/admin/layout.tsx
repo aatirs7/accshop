@@ -10,6 +10,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AppNav } from "@/components/crm/app-nav";
 import { CrmBody } from "@/components/crm/crm-theme";
 import { crmThemeScript } from "@/components/crm/crm-theme-script";
+import { AssistantWidget } from "@/components/crm/ask/assistant-widget";
+import { WhatsNew } from "@/components/crm/whats-new";
 
 /* The CRM's own type: Bricolage for headings, JetBrains Mono for labels and
    numbers. Applied to <body> only while the admin is open. */
@@ -83,11 +85,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminPwaRegistrar />
       <SaleChime />
       <AppNav
-        pages={{ ask: false, operations: false }}
+        pages={{ ask: true, operations: false }}
         signOutAction={doSignOut}
         extra={env.VAPID_PUBLIC_KEY ? <AdminPushToggle vapidPublicKey={env.VAPID_PUBLIC_KEY} /> : null}
       />
+      <WhatsNew aiOn={!!env.ANTHROPIC_API_KEY} />
       <main className="mx-auto w-full max-w-[76rem] flex-1 space-y-8 px-5 py-8 md:py-10">{children}</main>
+      <AssistantWidget aiOn={!!env.ANTHROPIC_API_KEY} />
     </>
   );
 }
