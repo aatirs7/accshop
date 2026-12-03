@@ -85,7 +85,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminPwaRegistrar />
       <SaleChime />
       <AppNav
-        pages={{ ask: true, operations: false }}
+        pages={{ ask: true, operations: true }}
         signOutAction={doSignOut}
         extra={env.VAPID_PUBLIC_KEY ? <AdminPushToggle vapidPublicKey={env.VAPID_PUBLIC_KEY} /> : null}
       />
