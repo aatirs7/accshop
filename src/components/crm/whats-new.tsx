@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Sparkles, ArrowRight, Languages, LayoutGrid, Search, MessageCircle } from 'lucide-react'
+import { Sparkles, ArrowRight, Languages, LayoutGrid, Search, MessageCircle, Radar } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -46,7 +46,14 @@ const STEPS: Step[] = [
   {
     icon: LayoutGrid,
     title: 'A simpler menu',
-    body: 'Overview, Daily Ops, Orders and Customers sit on the left. Partners and More open small menus with a one-line note on each page.',
+    body: 'Overview, Operations, Daily Ops, Orders and Customers sit on the left. Partners and More open small menus with a one-line note on each page.',
+  },
+  {
+    icon: Radar,
+    title: 'Operations',
+    body: 'One page for the day: payments to confirm, paid orders not delivered, warranty claims, affiliate commissions, open Daily Ops tasks and new applications. Tap any row to deal with it.',
+    href: '/admin/operations',
+    cta: 'Open Operations',
   },
   {
     icon: Languages,
