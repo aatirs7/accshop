@@ -153,10 +153,10 @@ export async function setServerMode(serverId: string, mode: "off" | "draft" | "a
   return done();
 }
 
-export async function saveServerSetup(serverId: string, ticketCategoryIds: string[], staffRoleIds: string[]): Promise<ActionResult> {
+export async function saveServerSetup(serverId: string, ticketCategoryIds: string[], staffRoleIds: string[], ticketPrefix = ""): Promise<ActionResult> {
   const admin = await requireAdmin();
   const clean = (a: string[]) => [...new Set((a ?? []).map(String).filter((x) => /^\d{5,25}$/.test(x)))];
-  await db.update(supportServers).set({ ticketCategoryIds: clean(ticketCategoryIds), staffRoleIds: clean(staffRoleIds) }).where(eq(supportServers.id, serverId));
+  await db.update(supportServers).set({ ticketCategoryIds: clean(ticketCategoryIds), staffRoleIds: clean(staffRoleIds), ticketPrefix: String(ticketPrefix ?? "").trim().slice(0, 40) }).where(eq(supportServers.id, serverId));
   await audit({ actorUserId: admin.id, action: "support.server_setup", entityType: "support_server", entityId: serverId });
   return done();
 }

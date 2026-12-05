@@ -98,7 +98,9 @@ export async function runSupportPoll(): Promise<PollReport> {
 
 async function sweepServer(server: Server, botId: string, knowledge: Awaited<ReturnType<typeof approvedKnowledge>>, budget: number, report: PollReport): Promise<number> {
   if (!server.ticketCategoryIds.length) return budget;
-  const channels = (await guildChannels(server.guildId)).filter((c) => c.type === 0 && c.parent_id && server.ticketCategoryIds.includes(c.parent_id));
+  const channels = (await guildChannels(server.guildId)).filter(
+    (c) => c.type === 0 && c.parent_id && server.ticketCategoryIds.includes(c.parent_id) && (!server.ticketPrefix || c.name.startsWith(server.ticketPrefix)),
+  );
   const liveIds = channels.map((c) => c.id);
 
   // Tickets whose channel is gone were closed in Discord.
