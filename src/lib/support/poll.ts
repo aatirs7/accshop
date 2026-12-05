@@ -39,7 +39,7 @@ export async function approvedKnowledge() {
     .orderBy(supportKnowledge.createdAt);
 }
 
-async function transcript(ticketId: string): Promise<TranscriptLine[]> {
+export async function transcript(ticketId: string): Promise<TranscriptLine[]> {
   const rows = await db
     .select()
     .from(supportMessages)
@@ -160,7 +160,7 @@ async function sweepServer(server: Server, botId: string, knowledge: Awaited<Ret
   return budget;
 }
 
-async function ingest(
+export async function ingest(
   ticket: Ticket,
   msgs: DiscordMessage[],
   botId: string,
