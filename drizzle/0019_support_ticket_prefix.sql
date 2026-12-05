@@ -1,0 +1,1 @@
+ALTER TABLE "support_servers" ADD COLUMN "ticket_prefix" text DEFAULT '' NOT NULL;

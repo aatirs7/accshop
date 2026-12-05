@@ -191,11 +191,24 @@ export function SyncServersButton() {
   );
 }
 
-export function ServerSetup({ serverId, guildId, categories, staffRoles }: { serverId: string; guildId: string; categories: string[]; staffRoles: string[] }) {
+export function ServerSetup({
+  serverId,
+  guildId,
+  categories,
+  staffRoles,
+  prefix: initialPrefix,
+}: {
+  serverId: string;
+  guildId: string;
+  categories: string[];
+  staffRoles: string[];
+  prefix: string;
+}) {
   const { pending, run } = useRun();
   const [layout, setLayout] = useState<Awaited<ReturnType<typeof serverLayout>> | undefined>(undefined);
   const [cats, setCats] = useState<string[]>(categories);
   const [roles, setRoles] = useState<string[]>(staffRoles);
+  const [prefix, setPrefix] = useState(initialPrefix);
   useEffect(() => {
     serverLayout(guildId).then(setLayout);
   }, [guildId]);
@@ -220,6 +233,11 @@ export function ServerSetup({ serverId, guildId, categories, staffRoles }: { ser
         </div>
       </div>
       <div className="space-y-2">
+        <p className="text-sm font-medium">Ticket channel names start with</p>
+        <p className="text-xs text-muted-foreground">Skips other channels in the category, like the one with the open-a-ticket button. Leave empty to use every channel.</p>
+        <Input value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="ticket-" className="max-w-xs" />
+      </div>
+      <div className="space-y-2">
         <p className="text-sm font-medium">Team roles</p>
         <p className="text-xs text-muted-foreground">When someone with one of these roles writes in a ticket, the bot steps back on that ticket.</p>
         <div className="flex flex-wrap gap-2">
@@ -235,7 +253,7 @@ export function ServerSetup({ serverId, guildId, categories, staffRoles }: { ser
         </div>
       </div>
       <div className="flex justify-end">
-        <Button size="sm" disabled={pending} onClick={() => run(() => saveServerSetup(serverId, cats, roles), "Saved")}>
+        <Button size="sm" disabled={pending} onClick={() => run(() => saveServerSetup(serverId, cats, roles, prefix), "Saved")}>
           Save
         </Button>
       </div>

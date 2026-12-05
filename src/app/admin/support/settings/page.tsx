@@ -26,7 +26,7 @@ export default async function SupportSettingsPage() {
             {s.name} · {s.mode === "off" ? "off" : s.mode === "draft" ? "drafts" : "auto"}
           </SectionLabel>
           <div className="rounded-xl border bg-card p-4">
-            <ServerSetup serverId={s.id} guildId={s.guildId} categories={s.ticketCategoryIds} staffRoles={s.staffRoleIds} />
+            <ServerSetup serverId={s.id} guildId={s.guildId} categories={s.ticketCategoryIds} staffRoles={s.staffRoleIds} prefix={s.ticketPrefix} />
           </div>
         </section>
       ))}

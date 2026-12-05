@@ -1065,6 +1065,8 @@ export const supportServers = pgTable("support_servers", {
   mode: text("mode").notNull().default("off"), // off | draft | auto
   ticketCategoryIds: jsonb("ticket_category_ids").$type<string[]>().notNull().default([]),
   staffRoleIds: jsonb("staff_role_ids").$type<string[]>().notNull().default([]),
+  // Only channels whose name starts with this are tickets (e.g. "ticket-"); empty = every channel in the categories.
+  ticketPrefix: text("ticket_prefix").notNull().default(""),
   createdAt: createdAt(),
 });
 

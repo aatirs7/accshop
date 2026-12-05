@@ -134,6 +134,13 @@
       "when": 1796265996132,
       "tag": "0018_support_bot",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796431596443,
+      "tag": "0019_support_ticket_prefix",
+      "breakpoints": true
     }
   ]
 }
