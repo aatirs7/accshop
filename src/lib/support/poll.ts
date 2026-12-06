@@ -188,12 +188,22 @@ export async function ingest(
     if (m.author.id === botId) role = "self";
     else if (m.author.bot) role = "bot";
     else {
-      const roles = await rolesOf(m.author.id);
-      const isStaff = roles.some((r) => server.staffRoleIds.includes(r)) || (!!openerId && m.author.id !== openerId);
-      role = isStaff ? "staff" : "student";
+      // Whoever opened the ticket is the student there, even if they are on the
+      // team (so a team member can test the bot in their own ticket).
+      if (openerId && m.author.id === openerId) role = "student";
+      else {
+        const roles = await rolesOf(m.author.id);
+        const isStaff = roles.some((r) => server.staffRoleIds.includes(r)) || (!!openerId && m.author.id !== openerId);
+        role = isStaff ? "staff" : "student";
+      }
     }
     if (role === "staff") staffReplied = true;
-    const text = [m.content, ...m.embeds.map((e) => [e.title, e.description].filter(Boolean).join(": "))].filter(Boolean).join("\n");
+    // Show @mentions as names, not raw Discord ids (which the redactor would blank out).
+    const named = (s: string) => s.replace(/<@!?(\d+)>/g, (_, uid: string) => {
+      const u = m.mentions.find((x) => x.id === uid);
+      return u ? `@${displayName(u)}` : "@someone";
+    });
+    const text = [named(m.content), ...m.embeds.map((e) => [e.title, e.description].filter(Boolean).join(": "))].filter(Boolean).join("\n");
     const inserted = await db
       .insert(supportMessages)
       .values({
