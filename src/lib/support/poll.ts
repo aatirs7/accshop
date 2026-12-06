@@ -173,8 +173,21 @@ export async function ingest(
   let openerName = ticket.openerName;
   if (!openerId) {
     // Ticket bots open with a message that mentions the student; otherwise the first person to write.
+    // When the welcome message is out of reach, skip team members: the first
+    // writer is often the team, not the student (that once made Aashir the
+    // "student" of other people's tickets).
     const welcome = msgs.find((m) => m.author.bot && m.mentions.some((u) => !u.bot));
-    const u = welcome?.mentions.find((x) => !x.bot) ?? msgs.find((m) => !m.author.bot)?.author;
+    let u = welcome?.mentions.find((x) => !x.bot);
+    if (!u) {
+      for (const m of msgs) {
+        if (m.author.bot) continue;
+        const roles = await rolesOf(m.author.id);
+        if (!roles.some((r) => server.staffRoleIds.includes(r))) {
+          u = m.author;
+          break;
+        }
+      }
+    }
     if (u) {
       openerId = u.id;
       openerName = displayName(u);
