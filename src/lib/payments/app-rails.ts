@@ -49,6 +49,7 @@ export function activeAppRails(): AppRailInfo[] {
 export function paymentMethodLabel(method: string): string {
   if (isAppRail(method)) return RAILS[method].label;
   if (method === "zelle") return "Zelle";
+  if (method === "blitz") return "card";
   return "card";
 }
 

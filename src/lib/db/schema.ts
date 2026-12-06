@@ -46,6 +46,8 @@ export const paymentMethod = pgEnum("payment_method", [
   "paypal",
   "venmo",
   "cashapp",
+  // Card checkout through Blitz; confirmed automatically, never by hand.
+  "blitz",
 ]);
 export const paymentStatus = pgEnum("payment_status", [
   "pending",
@@ -434,6 +436,9 @@ export const orders = pgTable(
     stripeCheckoutSessionId: text("stripe_checkout_session_id"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
     zelleReference: text("zelle_reference"),
+    // The Blitz checkout made for this order. Payment is proven only by
+    // Blitz's status endpoint for this exact id.
+    blitzOrderId: text("blitz_order_id").unique(),
     source: orderSource("source").notNull().default("retail"),
     adminNotes: text("admin_notes"),
     paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
@@ -1156,3 +1161,24 @@ export const supportKnowledge = pgTable(
   },
   (t) => [index("support_knowledge_status_idx").on(t.status)],
 );
+
+
+/**
+ * Card checkout settings, one row per processor (only "blitz" today). Secrets
+ * are AES-256-GCM encrypted with the credential key and never sent back to the
+ * browser; the admin sees only the last four characters.
+ */
+export const paymentSettings = pgTable("payment_settings", {
+  id: text("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  processor: text("processor").notNull().default("STRIPE"), // STRIPE | PAYPAL
+  secretCiphertext: bytea("secret_ciphertext"),
+  secretIv: bytea("secret_iv"),
+  secretAuthTag: bytea("secret_auth_tag"),
+  keyVersion: integer("key_version"),
+  keyHint: text("key_hint"),
+  keyMode: text("key_mode"), // live | test
+  hasWebhookSecret: boolean("has_webhook_secret").notNull().default(false),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});

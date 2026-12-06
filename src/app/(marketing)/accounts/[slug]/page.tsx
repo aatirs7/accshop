@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { blitzLive } from "@/lib/payments/blitz";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -74,7 +75,7 @@ export default async function ProductPage({
                 label: v.label,
                 priceDeltaCents: v.priceDeltaCents,
               }))}
-              payMethods={activeRailsSentence()}
+              payMethods={(await blitzLive()) ? "card" : activeRailsSentence()}
             />
           </div>
 

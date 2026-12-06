@@ -9,8 +9,9 @@ export const runtime = "nodejs";
 
 /**
  * Daily Vercel cron: cancel hand-confirmed orders (Zelle, PayPal, Venmo,
- * Cash App) left unpaid for more than 48 hours so the admin's
- * awaiting-payment queue stays honest.
+ * Cash App) and card checkouts left unpaid for more than 48 hours, so the
+ * admin's awaiting-payment queue stays honest. A card payment that lands later
+ * is still recorded by the Blitz sweep.
  */
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
     .set({ paymentStatus: "cancelled" })
     .where(
       and(
-        inArray(orders.paymentMethod, ["zelle", "paypal", "venmo", "cashapp"]),
+        inArray(orders.paymentMethod, ["zelle", "paypal", "venmo", "cashapp", "blitz"]),
         eq(orders.paymentStatus, "pending"),
         lt(orders.createdAt, cutoff),
       ),

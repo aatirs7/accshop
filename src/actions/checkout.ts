@@ -19,6 +19,7 @@ import { resolveUnitPrice } from "@/lib/pricing";
 import { generateOrderCode } from "@/lib/orders/code";
 import { getProvider } from "@/lib/payments/provider";
 import { appRail } from "@/lib/payments/app-rails";
+import { blitzLive } from "@/lib/payments/blitz";
 import { audit } from "@/lib/audit";
 import { formatMoney } from "@/lib/format";
 import { sendPushToAdmins } from "@/lib/push/send";
@@ -28,7 +29,7 @@ const checkoutSchema = z.object({
   productSlug: z.string().min(1),
   quantity: z.coerce.number().int().min(1).max(100),
   email: z.string().trim().toLowerCase().email(),
-  method: z.enum(["paypal", "venmo", "cashapp"]).default("paypal"),
+  method: z.enum(["paypal", "venmo", "cashapp", "blitz"]).catch("paypal"),
   ref: z.string().optional(),
   variantId: z.string().optional(),
   referralCode: z.string().trim().optional(),
@@ -61,12 +62,16 @@ export async function startCheckout(
     variantId,
     referralCode,
     promoCode,
-    method,
   } = parsed.data;
 
-  // Card checkout is paused, so the buyer pays from their own app and we
-  // confirm it by hand. A rail with no payment link set isn't orderable.
-  if (!appRail(method).payUrl) {
+  // When card checkout (Blitz) is switched on it replaces the app rails
+  // entirely; the server decides, whatever the form sent. Otherwise the buyer
+  // pays from their own app and we confirm it by hand, and a rail with no
+  // payment link set isn't orderable.
+  const card = await blitzLive();
+  const asked = parsed.data.method;
+  const method = card ? ("blitz" as const) : asked === "blitz" ? null : asked;
+  if (!method || (method !== "blitz" && !appRail(method).payUrl)) {
     return {
       ok: false,
       error:

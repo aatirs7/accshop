@@ -20,6 +20,7 @@ import {
   unlockReveal,
 } from "@/actions/admin/orders";
 import { revokeCredentials } from "@/actions/admin/credentials";
+import { checkBlitzPayment } from "@/actions/admin/payments";
 import {
   ActionButton,
   PromptActionButton,
@@ -163,7 +164,17 @@ export default async function AdminOrderDetailPage({
           <CardTitle className="text-base">Actions</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          {order.paymentStatus === "pending" && (
+          {order.paymentMethod === "blitz" && order.paymentStatus !== "paid" && (
+            <>
+              <p className="w-full text-sm text-muted-foreground">
+                Card order. It marks itself paid when Blitz confirms the payment, usually within a minute or two.
+              </p>
+              <ActionButton action={checkBlitzPayment.bind(null, order.orderCode)} variant="default" successText="Paid">
+                Check payment now
+              </ActionButton>
+            </>
+          )}
+          {order.paymentStatus === "pending" && order.paymentMethod !== "blitz" && (
             <>
               <p className="w-full text-sm text-muted-foreground">
                 Confirm this once the money has landed in your{" "}

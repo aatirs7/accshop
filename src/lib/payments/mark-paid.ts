@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   affiliateCommissions,
@@ -36,6 +36,8 @@ export async function markOrderPaid(
     /** Receipt/confirmation number for any hand-confirmed rail. */
     zelleReference?: string;
     confirmedByUserId?: string;
+    /** Card payments can land after an unpaid order expired; let those through. */
+    allowCancelled?: boolean;
   },
 ): Promise<{ ok: boolean; alreadyPaid?: boolean }> {
   const result = await db.transaction(async (tx) => {
@@ -45,13 +47,16 @@ export async function markOrderPaid(
     });
     if (!order) throw new Error(`Order not found: ${orderId}`);
     if (order.paymentStatus === "paid") return { order, alreadyPaid: true };
-    if (order.paymentStatus !== "pending") {
+    const from: ("pending" | "cancelled")[] = opts.allowCancelled ? ["pending", "cancelled"] : ["pending"];
+    if (!(from as string[]).includes(order.paymentStatus)) {
       throw new Error(
         `Order ${order.orderCode} is ${order.paymentStatus}, cannot mark paid`,
       );
     }
 
-    await tx
+    // Conditional flip: when the return page, webhook and sweep race, only the
+    // caller that actually moves the row on continues. The rest are no-ops.
+    const flipped = await tx
       .update(orders)
       .set({
         paymentStatus: "paid",
@@ -59,7 +64,9 @@ export async function markOrderPaid(
         stripePaymentIntentId: opts.stripePaymentIntentId ?? null,
         zelleReference: opts.zelleReference ?? null,
       })
-      .where(eq(orders.id, orderId));
+      .where(and(eq(orders.id, orderId), inArray(orders.paymentStatus, from)))
+      .returning({ id: orders.id });
+    if (flipped.length === 0) return { order, alreadyPaid: true };
 
     await tx.insert(payments).values({
       orderId,

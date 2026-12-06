@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { auth } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
+import { blitzLive } from "@/lib/payments/blitz";
 import { activeAppRails } from "@/lib/payments/app-rails";
 import { activePromoCodes } from "@/lib/promo-status";
 import { CheckoutForm, type PriceTier } from "@/components/checkout/checkout-form";
@@ -114,10 +115,11 @@ export default async function CheckoutPage({
             }
             initialReferralCode={cleanAffCode(code) ?? linkCode ?? ((ref ?? "").toUpperCase() || null)}
             promoCodes={await activePromoCodes()}
-            methods={activeAppRails().map((r) => ({
-              id: r.id,
-              label: r.label,
-            }))}
+            methods={
+              (await blitzLive())
+                ? [{ id: "blitz", label: "Card" }]
+                : activeAppRails().map((r) => ({ id: r.id, label: r.label }))
+            }
           />
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">

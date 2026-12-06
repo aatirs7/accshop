@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/support",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/blitz",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

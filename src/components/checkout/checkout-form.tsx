@@ -57,6 +57,8 @@ export function CheckoutForm(props: {
 
   const variant = props.variants.find((v) => v.id === variantId);
   const selectedMethod = props.methods.find((m) => m.id === method);
+  // Card checkout replaces the app choices with a single Buy now.
+  const card = method === "blitz";
   const unitCents = baseUnit + (variant?.priceDeltaCents ?? 0);
   const subtotal = unitCents * quantity;
 
@@ -181,6 +183,7 @@ export function CheckoutForm(props: {
         )}
       </div>
 
+      {!card && (
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">How would you like to pay?</legend>
         {props.methods.map((m) => (
@@ -204,15 +207,16 @@ export function CheckoutForm(props: {
           </label>
         ))}
       </fieldset>
+      )}
 
       <div className="rounded-lg border border-brand-gold/30 bg-brand-gold/5 p-4 space-y-1.5">
         <p className="text-sm font-medium">
-          Pay with {selectedMethod?.label ?? "your payment app"}
+          {card ? "Pay by card" : `Pay with ${selectedMethod?.label ?? "your payment app"}`}
         </p>
         <p className="text-xs text-muted-foreground">
-          Next you&apos;ll get a payment link and your order code. Send the
-          total with the code in the note, and we confirm it by hand, usually
-          within a few hours.
+          {card
+            ? "Next you'll go to a secure checkout page. Once your payment goes through, your order is confirmed right away."
+            : "Next you'll get a payment link and your order code. Send the total with the code in the note, and we confirm it by hand, usually within a few hours."}
         </p>
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">Estimated delivery:</span>{" "}
@@ -292,7 +296,9 @@ export function CheckoutForm(props: {
       >
         {pending
           ? "Preparing your order…"
-          : `Continue to ${selectedMethod?.label ?? "payment"}`}
+          : card
+            ? "Buy now"
+            : `Continue to ${selectedMethod?.label ?? "payment"}`}
       </Button>
     </form>
   );

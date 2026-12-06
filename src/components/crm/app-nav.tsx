@@ -38,6 +38,7 @@ const MENUS: { label: string; items: Item[] }[] = [
   {
     label: "More",
     items: [
+      { href: "/admin/payments", label: "Payments", hint: "Blitz card checkout" },
       { href: "/admin/promo-codes", label: "Promo codes", hint: "Turn codes on or off" },
       { href: "/admin/products", label: "Products", hint: "What you sell and the prices" },
       { href: "/admin/inventory", label: "Inventory", hint: "Accounts in stock" },

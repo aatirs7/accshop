@@ -7,8 +7,12 @@ import {
 } from "@/lib/email/templates";
 import { appRail, type AppRail } from "./app-rails";
 import { createStripeCheckout } from "./stripe";
+import { createBlitzCheckout } from "./blitz";
+import { db } from "@/lib/db";
+import { orders } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 
-export type PaymentMethod = "stripe" | "zelle" | AppRail;
+export type PaymentMethod = "stripe" | "zelle" | "blitz" | AppRail;
 
 export interface InitiateOrder {
   id: string;
@@ -56,6 +60,16 @@ const providers: Record<PaymentMethod, PaymentProvider> = {
         text: `Send ${formatMoney(order.totalCents)} via Zelle to ${env.ZELLE_RECIPIENT_NAME} (${env.ZELLE_RECIPIENT_HANDLE}). Put order code ${order.orderCode} in the memo. Details: ${instructionsUrl}`,
       });
       return { redirectUrl: instructionsUrl };
+    },
+  },
+  blitz: {
+    id: "blitz",
+    async initiate(order) {
+      // Card checkout: the buyer pays on Blitz's page and comes back to
+      // /checkout/blitz/[orderCode], where we check Blitz before trusting it.
+      const { url, orderId } = await createBlitzCheckout(order);
+      await db.update(orders).set({ blitzOrderId: orderId }).where(eq(orders.id, order.id));
+      return { redirectUrl: url };
     },
   },
   ...appRailProviders(),
