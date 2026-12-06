@@ -26,13 +26,16 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const pending = drafts.find((d) => d.status === "pending");
   // The bot only answers students, so after a team or bot message it is waiting.
   const lastSpeaker = [...messages].reverse().find((m) => m.role === "student" || m.role === "staff" || m.role === "self")?.role;
+  const lastStudent = [...messages].reverse().find((m) => m.role === "student");
   const discordUrl = server ? `https://discord.com/channels/${server.guildId}/${ticket.channelId}` : null;
   const state =
     ticket.status === "resolved" ? "Closed" : ticket.status === "escalated" ? "Needs you" : ticket.aiPaused
             ? `Bot paused: ${ticket.pauseReason ?? ""}`
             : lastSpeaker && lastSpeaker !== "student"
               ? "Waiting for the student"
-              : "Bot is handling it";
+              : lastStudent && drafts.some((d) => d.replyToMessageId === lastStudent.discordMessageId && d.reason === "Nothing to answer")
+                ? "Bot read the last message, nothing to answer"
+                : "Bot is handling it";
 
   return (
     <div className="space-y-8">
