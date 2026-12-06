@@ -31,3 +31,14 @@ export function redact(text: string): string {
 export function looksSensitive(text: string): boolean {
   return redact(text) !== text;
 }
+
+/**
+ * Warranty terms are private between staff and the buyers (Millie and Evan) and
+ * must never reach the bot. Blocks text that pairs "warranty" with actual terms
+ * (a period, coverage or a replacement promise). A rule that only says
+ * "never discuss warranty" is allowed.
+ */
+export function mentionsWarrantyTerms(text: string): boolean {
+  if (!/warrant/i.test(text)) return false;
+  return /\b\d+\s*(-|to)?\s*\d*\s*(hour|hr|day|week|month|year)s?\b|\bcovered\b|\bcoverage (is|lasts|of)\b|\bfree replacement\b|\breplace(d|ment)? (within|for free|at no)/i.test(text);
+}

@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
 import { botGuilds, guildChannels, guildRoles } from "@/lib/support/discord";
 import { deliver } from "@/lib/support/poll";
-import { looksSensitive, redact } from "@/lib/support/redact";
+import { looksSensitive, mentionsWarrantyTerms, redact } from "@/lib/support/redact";
 import type { ActionResult } from "./orders";
 
 const done = (): ActionResult => {
@@ -41,7 +41,7 @@ export async function approveDraft(draftId: string, body: string): Promise<Actio
     await db.update(supportDrafts).set({ status: "pending" }).where(eq(supportDrafts.id, draftId));
     return { ok: false, error: "Discord did not accept the message. Try again in a minute." };
   }
-  if (edited && !looksSensitive(text)) {
+  if (edited && !looksSensitive(text) && !/warrant/i.test(text)) {
     const [asked] = await db
       .select({ content: supportMessages.content })
       .from(supportMessages)
@@ -107,6 +107,8 @@ export async function saveKnowledge(input: { id?: string; kind: string; title: s
   const body = String(input.body ?? "").trim().slice(0, 8000);
   if (!title || !body) return { ok: false, error: "Add a title and the text." };
   if (looksSensitive(body)) return { ok: false, error: "Remove passwords, codes, emails or phone numbers first." };
+  if (mentionsWarrantyTerms(`${title}
+${body}`)) return { ok: false, error: "Warranty terms stay private and can't go into the bot's knowledge. Remove them first." };
   if (input.id) {
     await db.update(supportKnowledge).set({ kind, title, body, updatedAt: new Date() }).where(eq(supportKnowledge.id, input.id));
   } else {
