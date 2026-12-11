@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
+import { blitzLive } from "@/lib/payments/blitz";
+import { paymentCopy } from "@/lib/payments/copy";
+
+// Payment wording follows whether card checkout is live.
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Refund & Replacement Policy" };
 
-const sections = [
+const sections = (pay: ReturnType<typeof paymentCopy>) => [
   {
     title: "Replacements come first",
     body: "Every order includes a 14-day replacement warranty starting the moment your credentials are delivered by email. If your account is banned, restricted from TikTok Shop Affiliate, or its follower count was materially misrepresented, file a claim from your dashboard and we'll replace it free of charge. Full coverage details are on our warranty page.",
@@ -27,11 +32,12 @@ const sections = [
   },
   {
     title: "Processing time",
-    body: "Approved refunds are sent back through the same app you paid with (PayPal or Venmo) and typically show up within 5-10 business days, depending on that app and your bank.",
+    body: pay.refund,
   },
 ];
 
-export default function RefundPolicyPage() {
+export default async function RefundPolicyPage() {
+  const pay = paymentCopy(await blitzLive());
   return (
     <main className="bg-atmosphere">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
@@ -47,7 +53,7 @@ export default function RefundPolicyPage() {
           </p>
         </div>
         <div className="mt-12 space-y-10">
-          {sections.map((s) => (
+          {sections(pay).map((s) => (
             <section key={s.title}>
               <h2 className="font-display text-2xl text-brand-gold">
                 {s.title}

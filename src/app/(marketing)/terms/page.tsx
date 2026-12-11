@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
+import { blitzLive } from "@/lib/payments/blitz";
+import { paymentCopy } from "@/lib/payments/copy";
+
+// Payment wording follows whether card checkout is live.
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Terms of Service" };
 
-const sections = [
+const sections = (pay: ReturnType<typeof paymentCopy>) => [
   {
     title: "The short version",
     body: "By placing an order on ACCSHOP you agree to these terms. If anything here is unclear, contact us before you buy.",
@@ -15,7 +20,7 @@ const sections = [
   },
   {
     title: "Payment",
-    body: "Orders are paid with PayPal or Venmo, using the payment link shown at checkout. Put your order code in the payment note so we can match it. Payments are confirmed manually and your order is held for 48 hours while we confirm. Prices are set at the time of order.",
+    body: pay.terms,
   },
   {
     title: "Delivery",
@@ -39,7 +44,8 @@ const sections = [
   },
 ];
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const pay = paymentCopy(await blitzLive());
   return (
     <main className="bg-atmosphere">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
@@ -55,7 +61,7 @@ export default function TermsPage() {
           </p>
         </div>
         <div className="mt-12 space-y-10">
-          {sections.map((s) => (
+          {sections(pay).map((s) => (
             <section key={s.title}>
               <h2 className="font-display text-2xl text-brand-gold">
                 {s.title}

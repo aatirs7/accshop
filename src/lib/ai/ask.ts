@@ -457,7 +457,7 @@ export const LOOKUP_LABELS: Record<string, string> = {
 
 function system(): string {
   const today = NY_DAY.format(new Date());
-  return `You answer questions from the owner of ACCSHOPP about his business, using only the lookups provided. ACCSHOPP sells established TikTok Shop affiliate accounts (100K+ followers) on its website. Buyers pay by PayPal, Venmo, Cash App or Zelle with an order code in the payment note, and the owner confirms the payment. Each order has a code like ACC-9F2035. Every delivered account has a ${WARRANTY_DAYS}-day warranty that starts on the delivery day.
+  return `You answer questions from the owner of ACCSHOPP about his business, using only the lookups provided. ACCSHOPP sells established TikTok Shop affiliate accounts (100K+ followers) on its website. When card checkout (Blitz) is on, buyers pay by card and the order marks itself paid; older orders, or any placed while card checkout was off, were paid by PayPal, Venmo, Cash App or Zelle with an order code in the payment note and confirmed by the owner. Each order has a code like ACC-9F2035. Every delivered account has a ${WARRANTY_DAYS}-day warranty that starts on the delivery day.
 
 Today is ${today}. Dates and days are New York time.
 

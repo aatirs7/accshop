@@ -1,8 +1,8 @@
-const steps = [
+const steps = (payStep: string) => [
   {
     n: "01",
     title: "Order & pay",
-    body: "Check out and pay with PayPal or Venmo. Your order gets a unique tracking code the moment it's placed, put it in the payment note.",
+    body: payStep,
   },
   {
     n: "02",
@@ -21,10 +21,10 @@ const steps = [
   },
 ];
 
-export function ProcessSteps() {
+export function ProcessSteps({ payStep }: { payStep: string }) {
   return (
     <ol className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-      {steps.map((s) => (
+      {steps(payStep).map((s) => (
         <li key={s.n} className="relative flex flex-col items-center text-center">
           <span className="font-display text-5xl font-light text-brand-gold/30">
             {s.n}

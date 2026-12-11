@@ -115,3 +115,8 @@ export function matchFaq(input: string): FaqEntry | null {
   }
   return bestScore > 0 ? best : null;
 }
+
+/** The payment answer for whichever checkout is live (see payments/copy). */
+export function withPaymentAnswer(faq: FaqEntry, paymentAnswer: string): FaqEntry {
+  return faq.question === "What payment methods do you accept?" ? { ...faq, answer: paymentAnswer } : faq;
+}

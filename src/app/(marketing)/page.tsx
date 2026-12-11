@@ -7,6 +7,8 @@ import { socialProof } from "@/lib/db/queries/public";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProcessSteps } from "@/components/marketing/process-steps";
+import { blitzLive } from "@/lib/payments/blitz";
+import { paymentCopy } from "@/lib/payments/copy";
 import { StatPills } from "@/components/marketing/stat-pills";
 import { BenefitGrid } from "@/components/marketing/benefit-grid";
 import { GuaranteeBanner } from "@/components/marketing/guarantee-banner";
@@ -129,7 +131,7 @@ export default async function HomePage() {
             </h2>
           </div>
           <div className="mt-12">
-            <ProcessSteps />
+            <ProcessSteps payStep={paymentCopy(await blitzLive()).step} />
           </div>
         </div>
       </section>

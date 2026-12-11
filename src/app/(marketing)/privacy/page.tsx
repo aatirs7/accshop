@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
+import { blitzLive } from "@/lib/payments/blitz";
+import { paymentCopy } from "@/lib/payments/copy";
+
+// Payment wording follows whether card checkout is live.
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Privacy Policy" };
 
-const sections = [
+const sections = (pay: ReturnType<typeof paymentCopy>) => [
   {
     title: "What we collect",
-    body: "Your email address, order history, and any details you submit through a warranty claim or contact form. Payments are made inside your own payment app (PayPal or Venmo), so we only ever see what that app shows us about the transfer, never your card or bank details.",
+    body: pay.privacyCollect,
   },
   {
     title: "How we use it",
@@ -19,7 +24,7 @@ const sections = [
   },
   {
     title: "Who we share it with",
-    body: "Only the providers needed to run the store: the payment app you choose to pay with (PayPal or Venmo), our email provider for order and account delivery emails, and our hosting provider. Each only receives what they need to do their job.",
+    body: pay.privacyShare,
   },
   {
     title: "Account credentials",
@@ -35,7 +40,8 @@ const sections = [
   },
 ];
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const pay = paymentCopy(await blitzLive());
   return (
     <main className="bg-atmosphere">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
@@ -51,7 +57,7 @@ export default function PrivacyPage() {
           </p>
         </div>
         <div className="mt-12 space-y-10">
-          {sections.map((s) => (
+          {sections(pay).map((s) => (
             <section key={s.title}>
               <h2 className="font-display text-2xl text-brand-gold">
                 {s.title}
