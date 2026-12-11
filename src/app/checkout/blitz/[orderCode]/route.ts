@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ orderCo
     const r = await confirmBlitzOrder(code);
     if (r.kind === "unpaid" && GAVE_UP.has(r.status)) return NextResponse.redirect(`${done}&cancelled=1`, 303);
   } catch (e) {
-    // The sweep picks it up within minutes; the buyer still sees their order.
+    // The webhook or the hourly sweep picks it up; the buyer still sees their order.
     console.error("[blitz return]", code, e instanceof Error ? e.message : e);
   }
   return NextResponse.redirect(done, 303);

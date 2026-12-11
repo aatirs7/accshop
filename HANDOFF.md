@@ -32,6 +32,13 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - **Owner admin login:** aatirsiddiqui1@gmail.com is an admin (set via the owner's clipboard script).
 - **Known:** the partner applications form receives bot spam (random-letter names). Vercel preview builds fail on every PR because preview has no env vars (production only). `src/lib/env.ts` hard-codes a default VAPID private key (pre-existing).
 
+## Crons no longer keep Neon awake (2026-12-11)
+
+- **Why:** Neon suspends after 5 idle minutes and bills while awake. The support cron read `support_servers` every minute and the Blitz cron read `payment_settings` every 5 minutes, so the DB never slept.
+- **Support cron** (`/api/cron/support`, still every minute): asks Discord first (`src/lib/support/gate.ts`). It only touches the DB when a ticket channel was created or written in during the last 3 minutes, or on the hourly full sweep at :13/:14 UTC. Ticket channels are recognised without the DB by their permissions: a text channel with an overwrite that lets the bot or one of its roles see it (the ticket tool adds the "Tiktok Account Support" role, which the bot holds). Checked live: exactly the same 44 channels as the DB filter (category + `ticket-` prefix), none missing, none extra; public chat does not count. Fails open (any Discord error runs the poll) except a rejected token. Missed runs lose nothing: the poller reads each ticket from its stored `lastMessageId` cursor, so the next active minute or the hourly sweep catches up. Things that never move a channel's last message (deleted tickets being marked resolved, answers held back by the 6-per-run cap, a failed AI decision, lessons) now wait for the next activity or the hourly sweep.
+- **Blitz cron:** hourly at `13 * * * *`. Safety net only; the return page and the signed webhook (`has_webhook_secret` true) mark card orders paid. Expire-zelle unchanged (daily).
+- **Known, pre-existing:** `sweepServer` processes only the first 40 ticket channels (`MAX_TICKETS_PER_RUN`) and there are 44, so a reply in a channel past the 40th is never read. A single ticket with more than 100 new messages needs one run per 100.
+
 ## Blockers before real customers can use it
 
 These are **"drop in the key"** items — infra is wired, just add values in Vercel → Settings → Environment Variables, then redeploy (`vercel --prod`).
