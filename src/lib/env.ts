@@ -49,6 +49,8 @@ const envSchema = z.object({
   ASSISTANT_DAILY_LIMIT: z.coerce.number().int().positive().default(300),
   // AI Discord support bot ("ACCSHOPP Support"). Without a token the bot is idle.
   DISCORD_BOT_TOKEN: z.string().optional(),
+  // Discord user ids DMed when a ticket needs a person or the bot starts on a ticket (comma separated). Default: Aashir.
+  SUPPORT_ALERT_DISCORD_USER_IDS: z.string().default("466809026550693889"),
   SUPPORT_BOT_DAILY_LIMIT: z.coerce.number().int().positive().default(400),
   // Social-proof display knobs. The account count added on top of the REAL
   // paid count so a new store can show a credible baseline without fabricating

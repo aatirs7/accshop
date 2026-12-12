@@ -4,7 +4,7 @@ import { supportDrafts, supportKnowledge, supportMessages, supportServers, suppo
 import { env } from "@/lib/env";
 import { sendPushToAdmins } from "@/lib/push/send";
 import { ALWAYS_HUMAN, CATEGORY_LABELS, decide, suggestLesson, type TranscriptLine } from "./ai";
-import { botConfigured, botUser, channelMessages, displayName, guildChannels, guildMember, sendMessage, type DiscordMessage } from "./discord";
+import { botConfigured, botUser, channelMessages, displayName, dmUser, guildChannels, guildMember, sendMessage, type DiscordMessage } from "./discord";
 import { looksSensitive, redact } from "./redact";
 
 const MAX_TICKETS_PER_RUN = 150;
@@ -52,6 +52,20 @@ export async function transcript(ticketId: string): Promise<TranscriptLine[]> {
     .limit(40);
   return rows.reverse().map((m) => ({ role: m.role, name: m.authorName, content: m.content, attachments: m.attachments }));
 }
+
+/** DM the team on Discord. Best effort: a failed DM never stops the sweep. */
+async function alertTeam(content: string, report: PollReport) {
+  const ids = env.SUPPORT_ALERT_DISCORD_USER_IDS.split(",").map((x) => x.trim()).filter(Boolean);
+  for (const id of ids) {
+    try {
+      await dmUser(id, content);
+    } catch (err) {
+      report.errors.push(`dm ${id}: ${(err as Error).message}`);
+    }
+  }
+}
+
+const ticketLink = (server: Server, ticket: Pick<Ticket, "channelId">) => `https://discord.com/channels/${server.guildId}/${ticket.channelId}`;
 
 /** One sweep: read new ticket messages, write or send replies, close tickets that are gone. Called by the cron. */
 export async function runSupportPoll(): Promise<PollReport> {
@@ -345,6 +359,9 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
     try {
       await deliver(draft.id, ticket, body, null);
       if (canAuto) report.sent++;
+      if (canAuto && !ticket.firstReplyAt) {
+        await alertTeam(`The bot is helping in ${ticket.name}${ticket.openerName ? ` (${ticket.openerName})` : ""}.\n${(summary || d.reply).slice(0, 300)}\n${ticketLink(server, ticket)}`, report);
+      }
     } catch (err) {
       await db.update(supportDrafts).set({ status: "pending", auto: false, reason: "Could not send, try again" }).where(eq(supportDrafts.id, draft.id));
       report.errors.push(`send: ${(err as Error).message}`);
@@ -353,6 +370,10 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
   }
   if (pause) report.escalated++;
   else report.drafts++;
+  await alertTeam(
+    `${pause ? "Needs you" : "Reply to approve"}: ${ticket.name}${ticket.openerName ? ` (${ticket.openerName})` : ""}${why ? `, ${why.replace(/^Needs you: /, "")}` : ""}.\n${(summary || d.reply).slice(0, 300)}\n${ticketLink(server, ticket)}`,
+    report,
+  );
   await sendPushToAdmins({
     title: pause ? `Ticket needs you: ${ticket.name}` : `Reply to approve: ${ticket.name}`,
     body: (summary || d.reply).slice(0, 140),

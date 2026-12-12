@@ -85,4 +85,10 @@ export async function channelMessages(channelId: string, after?: string | null):
 export const sendMessage = (channelId: string, content: string) =>
   call<DiscordMessage>("POST", `/channels/${channelId}/messages`, { content: content.slice(0, 2000), allowed_mentions: { parse: [] } });
 
+/** Direct message a person as the bot (opens or reuses the DM channel). Mentions disabled. */
+export async function dmUser(userId: string, content: string): Promise<void> {
+  const dm = await call<{ id: string }>("POST", "/users/@me/channels", { recipient_id: userId });
+  await sendMessage(dm.id, content);
+}
+
 export const displayName = (a: { username: string; global_name?: string | null }) => a.global_name || a.username;
