@@ -22,6 +22,12 @@ import {
 import { revokeCredentials } from "@/actions/admin/credentials";
 import { checkBlitzPayment } from "@/actions/admin/payments";
 import {
+  deleteSiteOrder,
+  moveOrderToBulk,
+  updateSiteOrder,
+} from "@/actions/admin/order-edits";
+import { OrderManage } from "@/components/admin/order-manage";
+import {
   ActionButton,
   PromptActionButton,
 } from "@/components/admin/action-button";
@@ -342,6 +348,41 @@ export default async function AdminOrderDetailPage({
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Manage order</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Fix the numbers, delete it, or move it into your bulk orders if it
+            was really a bulk sale.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <OrderManage
+            orderCode={order.orderCode}
+            quantity={order.quantity}
+            totalCents={order.totalCents}
+            paidOn={
+              order.paymentStatus === "paid"
+                ? shopDateString(order.paidAt ?? order.createdAt)
+                : null
+            }
+            maxDay={shopToday()}
+            bulkDraft={{
+              id: order.id,
+              coachName: order.user.name?.trim() || order.user.email,
+              accounts: order.quantity,
+              soldOn: shopDateString(order.paidAt ?? order.createdAt),
+              revenueCents: order.totalCents,
+              profitCents: order.totalCents - costCents,
+              notes: `Moved from site order ${order.orderCode}`,
+            }}
+            update={updateSiteOrder.bind(null, order.id)}
+            remove={deleteSiteOrder.bind(null, order.id)}
+            moveToBulk={moveOrderToBulk.bind(null, order.id)}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

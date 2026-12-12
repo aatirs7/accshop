@@ -4,6 +4,7 @@ import { useId, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { addBulkSale, updateBulkSale } from "@/actions/admin/bulk-sales";
+import type { ActionResult } from "@/actions/admin/orders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,8 +37,12 @@ const centsToInput = (cents: number) => (cents / 100).toFixed(2);
 export function BulkSaleForm(props: {
   entry?: BulkSaleEntry;
   onSaved?: () => void;
+  /** Replaces the add/update call, e.g. to move a site order into bulk orders. */
+  submit?: (fd: FormData) => Promise<ActionResult>;
+  submitLabel?: string;
+  successText?: string;
 } = {}) {
-  const { entry, onSaved } = props;
+  const { entry, onSaved, submit, submitLabel, successText } = props;
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
@@ -49,11 +54,13 @@ export function BulkSaleForm(props: {
       ref={formRef}
       action={(fd) =>
         startTransition(async () => {
-          const r = entry
-            ? await updateBulkSale(entry.id, fd)
-            : await addBulkSale(fd);
+          const r = submit
+            ? await submit(fd)
+            : entry
+              ? await updateBulkSale(entry.id, fd)
+              : await addBulkSale(fd);
           if (r.ok) {
-            toast.success(entry ? "Bulk order updated" : "Bulk order added");
+            toast.success(successText ?? (entry ? "Bulk order updated" : "Bulk order added"));
             if (!entry) formRef.current?.reset();
             router.refresh();
             onSaved?.();
@@ -149,7 +156,7 @@ export function BulkSaleForm(props: {
       </div>
       <div className={entry ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving…" : entry ? "Save changes" : "Add bulk order"}
+          {pending ? "Saving…" : submitLabel ?? (entry ? "Save changes" : "Add bulk order")}
         </Button>
       </div>
     </form>
