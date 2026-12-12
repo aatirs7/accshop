@@ -349,6 +349,7 @@ export default async function AdminOrderDetailPage({
         </Card>
       )}
 
+      {(order.paymentStatus === "paid" || order.paymentStatus === "refunded") && (
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Manage order</CardTitle>
@@ -383,6 +384,7 @@ export default async function AdminOrderDetailPage({
           />
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>

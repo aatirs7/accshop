@@ -4,15 +4,15 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import {
-  affiliateCommissions,
-  bulkSales,
-  commissions,
-  orders,
-} from "@/lib/db/schema";
+import { bulkSales, orders } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
-import { deleteOrderRows } from "@/lib/orders/delete-order";
+import {
+  applyOrderEdit,
+  commissionPaidOut,
+  deleteOrderRows,
+} from "@/lib/orders/admin-edits";
+import { shopDateString, shopToday } from "@/lib/orders/status";
 import type { ActionResult } from "./orders";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,18 +68,20 @@ export async function updateSiteOrder(
   if (!order) return { ok: false, error: "That order no longer exists." };
 
   const totalCents = Math.round(total * 100);
-  const unitPriceCents = Math.round((totalCents + order.discountCents) / quantity);
+  // Keep the exact paid moment unless the day itself was changed.
   let paidAt = order.paidAt;
-  if (paidOn && order.paymentStatus === "paid") {
+  const currentDay = shopDateString(order.paidAt ?? order.createdAt);
+  if (paidOn && paidOn !== currentDay) {
+    if (paidOn > shopToday()) return { ok: false, error: "The paid date can't be in the future." };
     const at = dayToInstant(paidOn);
     if (!at) return { ok: false, error: "Pick the day it was paid." };
     paidAt = at;
   }
 
-  await db
-    .update(orders)
-    .set({ quantity, totalCents, unitPriceCents, paidAt })
-    .where(eq(orders.id, orderId));
+  const result = await db.transaction((tx) =>
+    applyOrderEdit(tx, orderId, { quantity, totalCents, paidAt }),
+  );
+  if (!result.ok) return result;
 
   await audit({
     actorUserId: admin.id,
@@ -106,19 +108,16 @@ type DeleteCheck =
   | { ok: false; error: string };
 
 /**
- * An order can go unless a commission on it was already paid out: deleting
- * it then would quietly rewrite what a partner or affiliate was paid.
+ * Only paid orders are managed here: an unpaid card checkout can still be
+ * paid, and Remove on Awaiting payment already handles unpaid orders.
  */
 async function checkDeletable(orderId: string): Promise<DeleteCheck> {
   const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
   if (!order) return { ok: false, error: "That order was already removed." };
-  const [partnerComm, affComm] = await Promise.all([
-    db.query.commissions.findFirst({ where: eq(commissions.orderId, orderId) }),
-    db.query.affiliateCommissions.findFirst({
-      where: eq(affiliateCommissions.orderId, orderId),
-    }),
-  ]);
-  if (partnerComm?.status === "paid" || affComm?.status === "paid") {
+  if (order.paymentStatus !== "paid" && order.paymentStatus !== "refunded") {
+    return { ok: false, error: "Only paid orders can be deleted or moved here." };
+  }
+  if (await commissionPaidOut(db, orderId)) {
     return {
       ok: false,
       error: "A commission on this order was already paid out, so it can't be deleted.",

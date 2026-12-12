@@ -32,6 +32,20 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - **Owner admin login:** aatirsiddiqui1@gmail.com is an admin (set via the owner's clipboard script).
 - **Known:** the partner applications form receives bot spam (random-letter names). Vercel preview builds fail on every PR because preview has no env vars (production only). `src/lib/env.ts` hard-codes a default VAPID private key (pre-existing).
 
+## Admin: edit, delete, move site orders to bulk (2026-12-11)
+
+Aashir asked to edit or delete site orders and move them into bulk orders. The order page (`/admin/orders/<code>`) now has a **Manage order** card, shown on paid and refunded orders only. Unpaid ones keep Remove on Awaiting payment, because an open card checkout can still be paid.
+- **Edit** (paid only) changes accounts, amount paid and paid day. Logic is in `src/lib/orders/admin-edits.ts` `applyOrderEdit`:
+  - account rows (deliverables) are added or removed to match, and it refuses to drop below accounts already sent;
+  - a single payment row follows the new total;
+  - unpaid partner and affiliate commissions are recomputed;
+  - the paid moment is kept unless the day changes.
+- **Delete** removes the order plus its payments, commissions, warranty claims and accounts in one transaction. Inventory accounts handed out stay `used`; only their link is cleared.
+- **Move to bulk orders** creates the bulk order (prefilled: customer, accounts, revenue, revenue minus cost) and deletes the site order in the same transaction, so the sale counts once.
+- Delete, move and edit are refused when a commission on the order was already paid out.
+- Every change is audited (`order.edited`, `order.deleted`, `order.moved_to_bulk`).
+- Verified: `tests/unit/order-admin-edits.test.ts` covers delete, move, the paid-out block, and editing up and down against all migrations on PGlite (43/43). tsc, lint and build are clean. The dialogs were not clicked through in a browser.
+
 ## Crons no longer keep Neon awake (2026-12-11)
 
 - **Why:** Neon suspends after 5 idle minutes and bills while awake. The support cron read `support_servers` every minute and the Blitz cron read `payment_settings` every 5 minutes, so the DB never slept.

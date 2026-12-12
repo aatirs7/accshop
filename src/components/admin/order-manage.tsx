@@ -26,7 +26,7 @@ export function OrderManage(props: {
   orderCode: string;
   quantity: number;
   totalCents: number;
-  paidOn: string | null; // YYYY-MM-DD, only for paid orders
+  paidOn: string | null; // YYYY-MM-DD; null hides Edit (refunded orders)
   maxDay: string;
   bulkDraft: BulkSaleEntry;
   update: (fd: FormData) => Promise<ActionResult>;
@@ -42,9 +42,11 @@ export function OrderManage(props: {
 
   return (
     <div className="flex flex-wrap gap-3">
-      <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-        Edit order
-      </Button>
+      {props.paidOn && (
+        <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+          Edit order
+        </Button>
+      )}
       <Button variant="outline" size="sm" onClick={() => setMoveOpen(true)}>
         Move to bulk orders
       </Button>
@@ -55,7 +57,7 @@ export function OrderManage(props: {
         onClick={() => {
           if (
             !window.confirm(
-              `Delete ${props.orderCode} for good? It comes off your orders and revenue, and any accounts attached to it are removed. This can't be undone.`,
+              `Delete ${props.orderCode} for good? It comes off your orders and revenue, and its account records and any unpaid commission on it go too. This can't be undone.`,
             )
           )
             return;
