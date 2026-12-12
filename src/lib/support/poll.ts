@@ -7,7 +7,8 @@ import { ALWAYS_HUMAN, CATEGORY_LABELS, decide, suggestLesson, type TranscriptLi
 import { botConfigured, botUser, channelMessages, displayName, guildChannels, guildMember, sendMessage, type DiscordMessage } from "./discord";
 import { looksSensitive, redact } from "./redact";
 
-const MAX_TICKETS_PER_RUN = 40;
+const MAX_TICKETS_PER_RUN = 150;
+const SWEEP_TIME_BUDGET_MS = 45_000; // stay inside the route's 60 s limit; the rest wait for the next run
 const MAX_DECISIONS_PER_RUN = 6;
 const SETTLE_MS = 20_000; // let a student finish typing before answering
 
@@ -135,7 +136,16 @@ async function sweepServer(server: Server, botId: string, knowledge: Awaited<Ret
     return memberRoles.get(userId)!;
   };
 
-  for (const ch of channels.slice(0, MAX_TICKETS_PER_RUN)) {
+  // Most recent activity first, so a cap or the time budget only ever defers the quietest tickets.
+  const lastActivity = (c: { id: string; last_message_id?: string | null }) => BigInt(c.last_message_id ?? c.id);
+  const ordered = [...channels].sort((a, b) => {
+    const x = lastActivity(a);
+    const y = lastActivity(b);
+    return x === y ? 0 : x > y ? -1 : 1;
+  });
+  const started = Date.now();
+  for (const ch of ordered.slice(0, MAX_TICKETS_PER_RUN)) {
+    if (Date.now() - started > SWEEP_TIME_BUDGET_MS) break;
     report.tickets++;
     await db
       .insert(supportTickets)
