@@ -12,6 +12,9 @@ const SWEEP_TIME_BUDGET_MS = 45_000; // stay inside the route's 60 s limit; the 
 const MAX_DECISIONS_PER_RUN = 6;
 const SETTLE_MS = 20_000; // let a student finish typing before answering
 
+/** Sent when the bot cannot help, so the student knows a person is coming. Fixed wording, never AI written. */
+export const HANDOFF_MESSAGE = "Thanks for the details. This one needs a person, so I've passed it to Aashir. He'll reach out to you right here as soon as he can.";
+
 type Server = typeof supportServers.$inferSelect;
 type Ticket = typeof supportTickets.$inferSelect;
 
@@ -306,45 +309,52 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
 
   const unsafe = looksSensitive(d.reply);
   const canAuto = server.mode === "auto" && !mustEscalate && !unsafe && d.confidence !== "low" && !!d.reply;
+  // In auto mode the student is never left in silence: when the bot cannot
+  // answer (escalation, unsure, or a reply that touches a login), it says a
+  // person is taking over and the ticket waits for the team.
+  const handOff = server.mode === "auto" && !canAuto;
+  const why = mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null;
+  const body = handOff ? HANDOFF_MESSAGE : d.reply;
   const [draft] = await db
     .insert(supportDrafts)
     .values({
       ticketId: ticket.id,
       replyToMessageId: last.discordMessageId,
-      body: d.reply,
-      status: canAuto ? "sending" : "pending",
-      escalate: mustEscalate,
+      body,
+      status: canAuto || handOff ? "sending" : "pending",
+      escalate: mustEscalate || handOff,
       category: d.category,
-      reason: mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null,
-      auto: canAuto,
+      reason: why,
+      auto: canAuto || handOff,
     })
     .onConflictDoNothing()
     .returning();
   if (!draft) return; // another run got here first
 
+  const pause = mustEscalate || handOff;
   await db
     .update(supportTickets)
     .set({
       category: d.category,
       summary,
-      ...(mustEscalate ? { status: "escalated", aiPaused: true, pauseReason: `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` } : {}),
+      ...(pause ? { status: "escalated", aiPaused: true, pauseReason: why ?? "Needs you" } : {}),
     })
     .where(eq(supportTickets.id, ticket.id));
 
-  if (canAuto) {
+  if (canAuto || handOff) {
     try {
-      await deliver(draft.id, ticket, d.reply, null);
-      report.sent++;
+      await deliver(draft.id, ticket, body, null);
+      if (canAuto) report.sent++;
     } catch (err) {
       await db.update(supportDrafts).set({ status: "pending", auto: false, reason: "Could not send, try again" }).where(eq(supportDrafts.id, draft.id));
       report.errors.push(`send: ${(err as Error).message}`);
     }
-    return;
+    if (canAuto) return;
   }
-  if (mustEscalate) report.escalated++;
+  if (pause) report.escalated++;
   else report.drafts++;
   await sendPushToAdmins({
-    title: mustEscalate ? `Ticket needs you: ${ticket.name}` : `Reply to approve: ${ticket.name}`,
+    title: pause ? `Ticket needs you: ${ticket.name}` : `Reply to approve: ${ticket.name}`,
     body: (summary || d.reply).slice(0, 140),
     url: "/admin/support",
   });
