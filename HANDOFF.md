@@ -32,6 +32,13 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - **Owner admin login:** aatirsiddiqui1@gmail.com is an admin (set via the owner's clipboard script).
 - **Known:** the partner applications form receives bot spam (random-letter names). Vercel preview builds fail on every PR because preview has no env vars (production only). `src/lib/env.ts` hard-codes a default VAPID private key (pre-existing).
 
+## Support bot hands off instead of going silent (2026-12-12)
+
+- Aashir reported that the Discord bot "stops responding after one message". Cause: in auto mode, when the bot decided to escalate (an account_access or other ALWAYS_HUMAN category, low confidence, or a reply touching a login), it paused the ticket and left its draft pending approval, so the student heard nothing until Aashir got there (2.5h in ticket-adrifer3).
+- Fix (`src/lib/support/poll.ts`, 41f2cc9): in auto mode, whenever the bot can't send its own answer, it posts the fixed `HANDOFF_MESSAGE` ("...I've passed it to Aashir. He'll reach out to you right here as soon as he can."), marks the ticket escalated and paused, and pushes the admins "Ticket needs you". Draft mode is unchanged.
+- Verified: tsc clean, vitest 43/43, eslint clean, deploy `accshop-bhyg046ae` Ready. It hasn't been seen firing on a real ticket yet.
+- Open: the knowledge has no email-login answer. In today's tickets, students tried to log in to Outlook; Aashir's fix was "log in to TikTok with the email, open the code link, scroll down for the code, don't log in to Outlook". We've asked Aashir (portal, 2026-12-12) about email login, a code link with no code, wrong password or "account doesn't exist", what must always go to him, and whether the bot should try steps first. Add his answers as approved knowledge, and consider narrowing `ALWAYS_HUMAN` (account_access is always escalated today).
+
 ## Admin: edit, delete, move site orders to bulk (2026-12-11)
 
 Aashir asked to edit or delete site orders and move them into bulk orders. The order page (`/admin/orders/<code>`) now has a **Manage order** card, shown on paid and refunded orders only. Unpaid ones keep Remove on Awaiting payment, because an open card checkout can still be paid.
