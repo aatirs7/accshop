@@ -72,7 +72,7 @@ export function TestimonialsCarousel({
         {testimonials.map((t) => (
           <figure
             key={t.id}
-            className="flex w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/60"
+            className="flex w-[min(340px,85vw)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/60"
           >
             {t.imageUrl && (
               <div className="aspect-video w-full overflow-hidden bg-brand-raised">

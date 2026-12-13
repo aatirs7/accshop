@@ -6,7 +6,7 @@ const ICONS = ["✦", "✓", "★", "⚡", "◆", "✷"];
  */
 export function TrustTicker({ accountsSold }: { accountsSold: number }) {
   const items = [
-    `Loved by ${accountsSold.toLocaleString()}+ buyers`,
+    `Loved by ${accountsSold}+ buyers`,
     "100% Organic Followers - No Bots",
     "TikTok Shop Ready",
     "Full Account Ownership",
