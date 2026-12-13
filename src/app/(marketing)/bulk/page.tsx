@@ -15,7 +15,7 @@ export default function BulkPage() {
           </h1>
           <p className="mx-auto mt-4 max-w-xl leading-relaxed text-muted-foreground text-balance">
             Supplying a mentorship program or scaling an agency? We fulfill
-            10–20+ accounts per week for programs like yours, with volume
+            10-20+ accounts per week for programs like yours, with volume
             pricing that improves at 10, 20, and 50 accounts. Tell us what you
             need and we&apos;ll reply within 24 hours.
           </p>

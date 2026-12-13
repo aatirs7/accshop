@@ -18,7 +18,7 @@ export function ClaimForm({ deliverableId }: { deliverableId: string }) {
       <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/5 p-6 text-center">
         <p className="font-display text-lg text-brand-gold">Claim received ✓</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          We review claims within 24–48 hours and will email you the outcome.
+          We review claims within 24-48 hours and will email you the outcome.
         </p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/dashboard">Back to my orders</Link>

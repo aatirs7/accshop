@@ -71,7 +71,7 @@ export function BulkInquiryForm() {
         <Field
           label="Accounts needed"
           name="quantityInterest"
-          placeholder="e.g. 10–20 per week"
+          placeholder="e.g. 10-20 per week"
         />
       </div>
       <div className="space-y-2">
@@ -97,7 +97,7 @@ export function PartnerApplicationForm() {
     return (
       <SuccessNote>
         Application received. We review every partner personally and reply
-        within 24–48 hours.
+        within 24-48 hours.
       </SuccessNote>
     );
   }

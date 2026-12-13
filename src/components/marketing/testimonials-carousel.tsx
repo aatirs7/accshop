@@ -75,12 +75,12 @@ export function TestimonialsCarousel({
             className="flex w-[min(340px,85vw)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/60"
           >
             {t.imageUrl && (
-              <div className="aspect-video w-full overflow-hidden bg-brand-raised">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-brand-raised">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={t.imageUrl}
                   alt=""
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               </div>
             )}

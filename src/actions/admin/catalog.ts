@@ -58,6 +58,8 @@ export async function approveSubmission(
     rating: sub.rating,
     source: "submission",
     published: true,
+    // Keep the date the buyer wrote the review, not the approval date.
+    createdAt: sub.createdAt,
   });
   await db
     .update(testimonialSubmissions)
@@ -199,7 +201,8 @@ const testimonialSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((v) => (v ? new Date(v) : undefined)),
+    // Midday UTC, so the picked day shows the same in every US timezone.
+    .transform((v) => (v ? new Date(`${v}T12:00:00Z`) : undefined)),
 });
 
 export async function createTestimonial(

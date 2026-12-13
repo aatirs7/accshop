@@ -7,7 +7,7 @@ const benefits = [
   {
     icon: "🔑",
     title: "Full Account Ownership",
-    body: "Change the password immediately. TikTok lets you update the recovery email and other recovery details after a 48-hour wait. It's entirely yours.",
+    body: "Change the password once you log in. TikTok lets you change the recovery email and other recovery details 48 hours after your first login. It's entirely yours.",
   },
   {
     icon: "🛍️",

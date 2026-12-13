@@ -14,7 +14,7 @@ const sections = [
   },
   {
     title: "How to file a claim",
-    body: "Open your order in the dashboard, select the affected account, and submit a claim with a short description. Claims are reviewed within 24–48 hours. Approved claims receive a replacement account through the same secure delivery pipeline, your warranty continues on the replacement.",
+    body: "Open your order in the dashboard, select the affected account, and submit a claim with a short description. Claims are reviewed within 24-48 hours. Approved claims receive a replacement account through the same secure delivery pipeline, your warranty continues on the replacement.",
   },
   {
     title: "Warranty tracking",

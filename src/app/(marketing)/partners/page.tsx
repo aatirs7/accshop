@@ -63,7 +63,7 @@ export default function PartnersPage() {
               </li>
               <li>
                 <strong className="text-foreground">2. We review personally.</strong>{" "}
-                Every partner is vetted, usually within 24–48 hours.
+                Every partner is vetted, usually within 24-48 hours.
               </li>
               <li>
                 <strong className="text-foreground">3. Your rates go live.</strong>{" "}
