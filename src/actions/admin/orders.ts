@@ -251,6 +251,29 @@ export async function saveAdminNotes(
   return { ok: true };
 }
 
+/** Save (or clear) the buyer's TikTok username on an order. */
+export async function saveBuyerTiktok(
+  orderId: string,
+  username: string,
+): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const value = username.trim().slice(0, 100) || null;
+  const updated = await db
+    .update(orders)
+    .set({ buyerTiktok: value })
+    .where(eq(orders.id, orderId))
+    .returning({ id: orders.id });
+  if (updated.length === 0) return { ok: false, error: "Order not found" };
+  await audit({
+    actorUserId: admin.id,
+    action: "order.buyer_tiktok_updated",
+    entityType: "order",
+    entityId: orderId,
+  });
+  revalidatePath("/admin/orders");
+  return { ok: true };
+}
+
 /** Re-send payment instructions for a pending hand-confirmed order. */
 export async function resendPaymentInstructions(
   orderId: string,

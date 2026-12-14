@@ -12,6 +12,7 @@ import {
   warrantyState,
 } from "@/lib/orders/status";
 import { FulfilledDateForm } from "@/components/admin/fulfilled-date-form";
+import { BuyerTiktokForm } from "@/components/admin/buyer-tiktok-form";
 import { markManualPaid, removeUnpaidOrder, resendPaymentInstructions } from "@/actions/admin/orders";
 import { paymentMethodLabel } from "@/lib/payments/app-rails";
 import { ActionButton, PromptActionButton } from "@/components/admin/action-button";
@@ -227,6 +228,7 @@ export default async function AdminOrdersPage() {
               <TableRow>
                 <TableHead>Code</TableHead>
                 <TableHead>Customer</TableHead>
+                <TableHead>Buyer TikTok</TableHead>
                 <TableHead>Product</TableHead>
                 <TableHead className="text-right">Amount paid</TableHead>
                 <TableHead>Status</TableHead>
@@ -246,6 +248,13 @@ export default async function AdminOrdersPage() {
                     </Link>
                   </TableCell>
                   <TableCell>{o.user.email}</TableCell>
+                  <TableCell>
+                    <BuyerTiktokForm
+                      orderId={o.id}
+                      orderCode={o.orderCode}
+                      initial={o.buyerTiktok ?? ""}
+                    />
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {o.quantity}× {o.product.tierLabel}
                   </TableCell>

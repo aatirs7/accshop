@@ -441,6 +441,8 @@ export const orders = pgTable(
     blitzOrderId: text("blitz_order_id").unique(),
     source: orderSource("source").notNull().default("retail"),
     adminNotes: text("admin_notes"),
+    // Buyer's TikTok username, typed in by the admin on the orders page.
+    buyerTiktok: text("buyer_tiktok"),
     paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),

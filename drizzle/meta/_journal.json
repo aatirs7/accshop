@@ -148,6 +148,13 @@
       "when": 1796528921120,
       "tag": "0020_blitz_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797209305616,
+      "tag": "0021_order_buyer_tiktok",
+      "breakpoints": true
     }
   ]
 }
