@@ -276,7 +276,7 @@ export function WelcomeDiscountEmail(props: {
         <Text style={styles.code}>{props.discountCode}</Text>
       </Section>
       <Text style={styles.text}>
-        It's a one-time code tied to this email. Ready when you are.
+        It&apos;s a one-time code tied to this email. Ready when you are.
       </Text>
       <Section style={{ margin: "24px 0" }}>
         <Button style={styles.button} href={props.shopUrl}>

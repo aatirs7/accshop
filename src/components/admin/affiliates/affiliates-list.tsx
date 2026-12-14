@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDown, ChevronRight } from "lucide-react";
+import { ArrowDown, ChevronRight, Trash2 } from "lucide-react";
 import { deleteAffiliates } from "@/actions/admin/affiliates";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AffiliateStatusBadge } from "./badges";
+import { ConfirmAction } from "./confirm-action";
 
 export interface AffiliateListRow {
   id: string;
@@ -115,6 +116,37 @@ function SelectBox({
       aria-label={`Select ${row.name}`}
       onChange={() => toggle(row.id)}
     />
+  );
+}
+
+/**
+ * Per-row delete with a two-tap confirm that names the affiliate. Rows with
+ * commission money get a note instead; the server refuses those anyway.
+ */
+function RowDelete({ row }: { row: AffiliateListRow }) {
+  if (!deletable(row)) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        Has commissions, deactivate instead
+      </span>
+    );
+  }
+  return (
+    <ConfirmAction
+      action={async () => {
+        const result = await deleteAffiliates([row.id]);
+        return result.ok && !result.deleted
+          ? { ok: false, error: "This affiliate has commissions, so they can't be deleted." }
+          : result;
+      }}
+      question={`Delete ${row.name} (${row.code}) for good?`}
+      confirmLabel="Delete"
+      successText={`Deleted ${row.name}`}
+      variant="destructive"
+    >
+      <Trash2 />
+      Delete
+    </ConfirmAction>
   );
 }
 
@@ -295,6 +327,9 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
                   <SortHead k="paidCents" sort={sort} setSort={setSort}>Paid</SortHead>
                   <SortHead k="weekLiveMinutes" sort={sort} setSort={setSort}>LIVE this week</SortHead>
                   <TableHead className="text-right">Last LIVE</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Delete</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -337,6 +372,11 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
                     </TableCell>
                     <TableCell className="text-right text-xs text-muted-foreground">
                       {r.lastLiveLabel ?? "Never"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end">
+                        <RowDelete row={r} />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -392,6 +432,9 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
                   <dd className="text-right">{r.lastLiveLabel ?? "Never"}</dd>
                 </dl>
                 </Link>
+                <div className="mt-2 flex justify-end">
+                  <RowDelete row={r} />
+                </div>
               </div>
             ))}
           </div>

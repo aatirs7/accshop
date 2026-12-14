@@ -76,8 +76,9 @@ function AutosaveNote({
 
   const valueRef = useRef(initial);
   const savedRef = useRef(initial);
+  // Mirror of savedRef for render; refs can't be read during render.
+  const [saved, setSaved] = useState(initial);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  valueRef.current = value;
 
   const persist = useCallback(
     async (content: string) => {
@@ -87,6 +88,7 @@ function AutosaveNote({
         const r = await saveNote(noteKey, content);
         if (r.ok) {
           savedRef.current = content;
+          setSaved(content);
           setStatus("saved");
         } else {
           setStatus("error");
@@ -119,7 +121,7 @@ function AutosaveNote({
     };
   }, [flush]);
 
-  const dirty = value !== savedRef.current;
+  const dirty = value !== saved;
   const statusText =
     status === "saving"
       ? "Saving…"
@@ -151,6 +153,7 @@ function AutosaveNote({
         placeholder="Write anything…"
         onChange={(e) => {
           const v = e.target.value;
+          valueRef.current = v;
           setValue(v);
           setStatus("idle");
           if (timer.current) clearTimeout(timer.current);
@@ -180,6 +183,7 @@ function AutosaveNote({
                 }
                 // The action saved this day's text too.
                 savedRef.current = current;
+                setSaved(current);
                 setStatus("saved");
                 toast.success(
                   r.count === 0
