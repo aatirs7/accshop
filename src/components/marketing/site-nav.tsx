@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 
 const links = [
-  { href: "/accounts", label: "Buy account" },
+  { href: "/accounts", label: "Buy Now" },
   { href: "/testimonials", label: "Testimonials" },
   { href: "/partners", label: "Partners" },
   { href: "/affiliates", label: "Affiliates" },
@@ -51,7 +51,7 @@ export async function SiteNav() {
             </Button>
           )}
           <Button asChild size="sm">
-            <Link href="/accounts">Buy now</Link>
+            <Link href="/accounts">Buy Now</Link>
           </Button>
         </div>
       </div>
