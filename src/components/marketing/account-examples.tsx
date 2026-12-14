@@ -33,7 +33,7 @@ export function AccountExamples() {
       </div>
 
       <div className="mt-10 overflow-hidden">
-        <div className="flex w-max animate-marquee items-center gap-6">
+        <div className="marquee-keep-moving flex w-max animate-marquee items-center gap-6 select-none [-webkit-touch-callout:none]">
           {loop.map((src, i) => (
             <div
               key={i}
@@ -43,6 +43,7 @@ export function AccountExamples() {
               <img
                 src={src}
                 alt="Example of a delivered TikTok account"
+                draggable={false}
                 className="h-full w-full object-cover"
               />
             </div>

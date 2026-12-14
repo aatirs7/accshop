@@ -157,8 +157,10 @@
   .animate-marquee {
     animation: marquee 40s linear infinite;
   }
-  @media (hover: hover) {
-    .animate-marquee:hover {
+  /* Pause on hover only with a real mouse. .marquee-keep-moving opts a row
+     out entirely so touching it never stops it (account examples strip). */
+  @media (hover: hover) and (pointer: fine) {
+    .animate-marquee:not(.marquee-keep-moving):hover {
       animation-play-state: paused;
     }
   }
