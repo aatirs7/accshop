@@ -223,13 +223,21 @@ export async function topCustomers(limit = 10) {
     .limit(limit);
 }
 
+/**
+ * Referral commissions accrued and paid, for the Overview. Commissions on
+ * seeded demo orders or the owner's test purchases are left out, like every
+ * other number on that page; the rows themselves are kept.
+ */
 export async function commissionSummary() {
+  const notDemo = await excludeDemo();
   const rows = await db
     .select({
       status: commissions.status,
       totalCents: sql<number>`coalesce(sum(${commissions.amountCents}), 0)`,
     })
     .from(commissions)
+    .innerJoin(orders, eq(commissions.orderId, orders.id))
+    .where(notDemo)
     .groupBy(commissions.status);
   return {
     accruedCents: Number(rows.find((r) => r.status === "accrued")?.totalCents ?? 0),

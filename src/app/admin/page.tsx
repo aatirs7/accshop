@@ -258,7 +258,7 @@ export default async function AdminOverviewPage({
                       {formatMoney(o.amountCents)}
                     </TableCell>
                     <TableCell className="text-right font-medium text-brand-gold">
-                      {o.profitCents ? formatMoney(o.profitCents) : "—"}
+                      {o.profitCents ? formatMoney(o.profitCents) : "Not set"}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <EditManualOrderButton
@@ -372,7 +372,7 @@ export default async function AdminOverviewPage({
           <CardTitle className="text-base">
             Replacements
             <span className="ml-2 text-xs font-normal text-muted-foreground">
-              (banned accounts you had to replace — $180 each, taken off profit)
+              (banned accounts you had to replace, $180 each, taken off profit)
             </span>
           </CardTitle>
         </CardHeader>
@@ -469,6 +469,9 @@ export default async function AdminOverviewPage({
             <CardTitle className="text-base">Volume by source</CardTitle>
           </CardHeader>
           <CardContent>
+            {sources.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No paid orders yet.</p>
+            ) : (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -491,6 +494,7 @@ export default async function AdminOverviewPage({
                 ))}
               </TableBody>
             </Table>
+            )}
             <p className="mt-4 text-xs text-muted-foreground">
               Referral commissions, accrued:{" "}
               <strong>{formatMoney(comms.accruedCents)}</strong> · paid out:{" "}
@@ -505,6 +509,11 @@ export default async function AdminOverviewPage({
           <CardTitle className="text-base">Top customers by lifetime value</CardTitle>
         </CardHeader>
         <CardContent>
+          {customers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No paying customers yet. Test orders are not counted here.
+            </p>
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -538,6 +547,7 @@ export default async function AdminOverviewPage({
               ))}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
     </div>

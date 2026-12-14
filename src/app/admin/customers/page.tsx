@@ -22,6 +22,11 @@ export default async function AdminCustomersPage() {
       <PageHeader marker="customers" title="Customers" description={<>Everyone with at least one paid order, ranked by lifetime value.</>} />
       <Card>
         <CardContent className="pt-6">
+          {customers.length === 0 ? (
+            <p className="text-center text-sm text-muted-foreground">
+              No paying customers yet. Test orders are not counted here.
+            </p>
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -58,6 +63,7 @@ export default async function AdminCustomersPage() {
               ))}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
     </div>
