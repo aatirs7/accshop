@@ -5,11 +5,11 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as s from "@/lib/db/schema";
 import type { Database } from "@/lib/db";
-import { applyOrderEdit, commissionPaidOut, deleteOrderRows } from "@/lib/orders/admin-edits";
+import { applyOrderEdit, commissionPaidOut, REMOVED_REASON, removeOrder, restoreOrder } from "@/lib/orders/admin-edits";
 
 // Each case builds its own order on one migrated in-memory database.
 let db: Database;
-let userId: string, productId: string, supplierId: string, partnerId: string, affiliateId: string;
+let userId: string, productId: string, partnerId: string, affiliateId: string;
 const b = Buffer.from("x");
 let n = 0;
 
@@ -20,8 +20,6 @@ beforeAll(async () => {
   userId = u.id;
   const [p] = await db.insert(s.products).values({ slug: "p", name: "P", tierLabel: "T", followerMin: 0, retailPriceCents: 1000, costCents: 400 } as never).returning();
   productId = p.id;
-  const [sup] = await db.insert(s.suppliers).values({ name: "S" } as never).returning();
-  supplierId = sup.id;
   const [pa] = await db.insert(s.partners).values({ userId, businessName: "B", commissionRateBps: 1000 } as never).returning();
   partnerId = pa.id;
   const [af] = await db.insert(s.affiliates).values({ userId, code: "AFF" } as never).returning();
@@ -39,35 +37,58 @@ const count = async (t: typeof s.deliverables, orderId: string) =>
   (await db.select().from(t).where(eq(t.orderId, orderId))).length;
 
 describe("order admin edits", () => {
-  test("delete removes the order and everything on it, keeps others", async () => {
+  test("delete is soft: the order leaves the books but everything on it is kept", async () => {
     const { o, ds } = await paidOrder(2);
     const { o: other } = await paidOrder(1);
     await db.insert(s.credentials).values({ deliverableId: ds[0].id, ciphertext: b, iv: b, authTag: b, createdBy: userId });
-    const [st] = await db.insert(s.stockAccounts).values({ supplierId, productId, ciphertext: b, iv: b, authTag: b, used: true, usedByDeliverableId: ds[1].id }).returning();
     await db.insert(s.warrantyClaims).values({ deliverableId: ds[0].id, orderId: o.id, userId, reason: "r" });
     await db.insert(s.commissions).values({ partnerId, orderId: o.id, amountCents: 200 });
     await db.insert(s.affiliateCommissions).values({ affiliateId, orderId: o.id, amountCents: 20000 });
 
-    await db.transaction((tx) => deleteOrderRows(tx, o.id));
+    const r = await db.transaction((tx) => removeOrder(tx, o.id));
+    expect(r).toEqual({ ok: true, from: "paid" });
 
-    expect(await db.select().from(s.orders).where(eq(s.orders.id, o.id))).toHaveLength(0);
-    expect(await db.select().from(s.orders).where(eq(s.orders.id, other.id))).toHaveLength(1);
-    expect(await count(s.deliverables, o.id)).toBe(0);
-    expect(await db.select().from(s.credentials).where(eq(s.credentials.deliverableId, ds[0].id))).toHaveLength(0);
-    expect(await db.select().from(s.commissions).where(eq(s.commissions.orderId, o.id))).toHaveLength(0);
-    const [st2] = await db.select().from(s.stockAccounts).where(eq(s.stockAccounts.id, st.id));
-    expect(st2.used).toBe(true);
-    expect(st2.usedByDeliverableId).toBeNull();
+    const [gone] = await db.select().from(s.orders).where(eq(s.orders.id, o.id));
+    expect(gone.paymentStatus).toBe("cancelled");
+    expect(gone.paidAt).not.toBeNull();
+    const [kept] = await db.select().from(s.orders).where(eq(s.orders.id, other.id));
+    expect(kept.paymentStatus).toBe("paid");
+    expect(await count(s.deliverables, o.id)).toBe(2);
+    expect(await db.select().from(s.credentials).where(eq(s.credentials.deliverableId, ds[0].id))).toHaveLength(1);
+    expect(await db.select().from(s.payments).where(eq(s.payments.orderId, o.id))).toHaveLength(1);
+    const [pc] = await db.select().from(s.commissions).where(eq(s.commissions.orderId, o.id));
+    expect(pc.status).toBe("reversed");
+    const [ac] = await db.select().from(s.affiliateCommissions).where(eq(s.affiliateCommissions.orderId, o.id));
+    expect(ac.status).toBe("reversed");
+    expect(ac.reversalReason).toBe(REMOVED_REASON);
+
+    // Removing twice is refused, restoring puts it all back.
+    expect((await db.transaction((tx) => removeOrder(tx, o.id))).ok).toBe(false);
+    expect((await db.transaction((tx) => restoreOrder(tx, o.id, "paid"))).ok).toBe(true);
+    const [back] = await db.select().from(s.orders).where(eq(s.orders.id, o.id));
+    expect(back.paymentStatus).toBe("paid");
+    const [pc2] = await db.select().from(s.commissions).where(eq(s.commissions.orderId, o.id));
+    expect(pc2.status).toBe("accrued");
+    const [ac2] = await db.select().from(s.affiliateCommissions).where(eq(s.affiliateCommissions.orderId, o.id));
+    expect(ac2.status).toBe("pending");
   });
 
-  test("move: bulk order created and site order removed together", async () => {
+  test("move: bulk order created and site order taken off the books together", async () => {
     const { o } = await paidOrder(3);
     await db.transaction(async (tx) => {
+      const r = await removeOrder(tx, o.id);
+      expect(r.ok).toBe(true);
       await tx.insert(s.bulkSales).values({ coachName: "Coach", accounts: 3, revenueCents: 3000, profitCents: 1800, soldAt: new Date() });
-      await deleteOrderRows(tx, o.id);
     });
-    expect(await db.select().from(s.orders).where(eq(s.orders.id, o.id))).toHaveLength(0);
+    const [ord] = await db.select().from(s.orders).where(eq(s.orders.id, o.id));
+    expect(ord.paymentStatus).toBe("cancelled");
     expect(await db.select().from(s.bulkSales).where(eq(s.bulkSales.coachName, "Coach"))).toHaveLength(1);
+  });
+
+  test("an abandoned checkout can't be restored into revenue", async () => {
+    n += 1;
+    const [o] = await db.insert(s.orders).values({ orderCode: `T${n}`, userId, productId, quantity: 1, unitPriceCents: 1000, totalCents: 1000, paymentMethod: "zelle", paymentStatus: "cancelled" } as never).returning();
+    expect((await db.transaction((tx) => restoreOrder(tx, o.id, "paid"))).ok).toBe(false);
   });
 
   test("a paid-out commission blocks changes", async () => {
@@ -76,6 +97,7 @@ describe("order admin edits", () => {
     expect(await commissionPaidOut(db, o.id)).toBe(true);
     const r = await db.transaction((tx) => applyOrderEdit(tx, o.id, { quantity: 2, totalCents: 2000, paidAt: o.paidAt }));
     expect(r.ok).toBe(false);
+    expect((await db.transaction((tx) => removeOrder(tx, o.id))).ok).toBe(false);
   });
 
   test("edit up adds account rows and follows through to payment and commissions", async () => {

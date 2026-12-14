@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditLogs, orders, paymentSettings } from "@/lib/db/schema";
 import { decryptCredential, encryptCredential } from "@/lib/crypto/credentials";
@@ -288,6 +288,7 @@ export async function confirmBlitzOrder(orderCode: string): Promise<BlitzConfirm
   const order = await db.query.orders.findFirst({ where: eq(orders.orderCode, orderCode) });
   if (!order || order.paymentMethod !== "blitz" || !order.blitzOrderId) return { kind: "not_blitz" };
   if (order.paymentStatus === "paid") return { kind: "already" };
+  if (order.paymentStatus === "cancelled" && order.paidAt) return { kind: "already" }; // removed by the admin
   const s = await getBlitzOrderStatus(order.blitzOrderId);
   if (s.status !== "PAID") return { kind: "unpaid", status: s.status || "unknown" };
   if (s.amountMinorUnits !== order.totalCents || (s.currency && s.currency !== "USD")) {
@@ -338,6 +339,7 @@ export async function sweepBlitzOrders(days = 7, cap = 60): Promise<BlitzSweep> 
         eq(orders.paymentMethod, "blitz"),
         isNotNull(orders.blitzOrderId),
         inArray(orders.paymentStatus, ["pending", "cancelled"]),
+        isNull(orders.paidAt), // a paid order the admin removed stays removed
         gte(orders.createdAt, since),
       ),
     )

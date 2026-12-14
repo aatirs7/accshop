@@ -47,6 +47,9 @@ export async function markOrderPaid(
     });
     if (!order) throw new Error(`Order not found: ${orderId}`);
     if (order.paymentStatus === "paid") return { order, alreadyPaid: true };
+    // Cancelled with a paid date = paid, then removed by the admin (see
+    // removeOrder). A late card confirmation must not bring it back.
+    if (order.paymentStatus === "cancelled" && order.paidAt) return { order, alreadyPaid: true };
     const from: ("pending" | "cancelled")[] = opts.allowCancelled ? ["pending", "cancelled"] : ["pending"];
     if (!(from as string[]).includes(order.paymentStatus)) {
       throw new Error(

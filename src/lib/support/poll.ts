@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { supportDrafts, supportKnowledge, supportMessages, supportServers, supportTickets } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { sendPushToAdmins } from "@/lib/push/send";
-import { ALWAYS_HUMAN, CATEGORY_LABELS, decide, suggestLesson, type TranscriptLine } from "./ai";
+import { ALWAYS_HUMAN, CATEGORY_LABELS, decide, isReadableImage, loadImages, suggestLesson, type Decision, type TicketImage, type TranscriptLine } from "./ai";
 import { botConfigured, botUser, channelMessages, displayName, dmUser, guildChannels, guildMember, sendMessage, type DiscordMessage } from "./discord";
 import { looksSensitive, redact } from "./redact";
 
@@ -174,14 +174,21 @@ async function sweepServer(server: Server, botId: string, knowledge: Awaited<Ret
       [ticket] = await db.update(supportTickets).set({ status: "active", resolvedAt: null, aiPaused: false, pauseReason: null }).where(eq(supportTickets.id, ticket.id)).returning();
     }
 
-    if (ch.last_message_id && ch.last_message_id !== ticket.lastMessageId) {
-      const msgs = await channelMessages(ch.id, ticket.lastMessageId);
-      ticket = await ingest(ticket, msgs, botId, server, rolesOf, report);
-    }
+    // One ticket's failure (Discord or the AI) must never stop the sweep:
+    // it used to abort every ticket after it, every minute, so the bot went
+    // quiet everywhere until that one ticket changed.
+    try {
+      if (ch.last_message_id && ch.last_message_id !== ticket.lastMessageId) {
+        const msgs = await channelMessages(ch.id, ticket.lastMessageId);
+        ticket = await ingest(ticket, msgs, botId, server, rolesOf, report);
+      }
 
-    if (budget > 0 && (await needsAnswer(ticket))) {
-      budget--;
-      await answer(ticket, server, knowledge, report);
+      if (budget > 0 && (await needsAnswer(ticket))) {
+        budget--;
+        await answer(ticket, server, knowledge, report);
+      }
+    } catch (err) {
+      report.errors.push(`${ch.name}: ${(err as Error).message}`);
     }
   }
   return budget;
@@ -296,21 +303,36 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
     .limit(1);
   if (!last) return;
 
-  // Screenshots: fetched fresh for this one decision, never stored.
-  let images: string[] = [];
+  // Screenshots: fetched fresh for this one decision, never stored. Only the
+  // student's, and only since a team member last wrote.
+  let images: TicketImage[] = [];
   try {
     const recent = await channelMessages(ticket.channelId);
     const lastOurs = [...recent].reverse().find((m) => m.author.id !== ticket.openerId && !m.author.bot);
-    images = recent
+    const shots = recent
       .filter((m) => m.author.id === ticket.openerId && (!lastOurs || BigInt(m.id) > BigInt(lastOurs.id)))
-      .flatMap((m) => m.attachments.filter((a) => (a.content_type ?? "").startsWith("image/") && a.size < 5_000_000).map((a) => a.url))
-      .slice(-4);
+      .flatMap((m) => m.attachments.filter((a) => isReadableImage(a.content_type) && a.size < 5_000_000))
+      .map((a) => ({ url: a.url, contentType: a.content_type }));
+    images = await loadImages(shots);
   } catch {
     images = [];
   }
 
-  const d = await decide(knowledge, lines, images);
-  if (!d) return;
+  let d: Decision | null;
+  try {
+    d = await decide(knowledge, lines, images);
+  } catch (err) {
+    if (!images.length) throw err; // nothing left to drop; the next run tries again
+    // A screenshot the model refused should not cost the student an answer.
+    report.errors.push(`decide with screenshots: ${(err as Error).message}`);
+    d = await decide(knowledge, lines, []);
+  }
+  if (!d) {
+    if (!env.ANTHROPIC_API_KEY) return;
+    // The model gave no usable answer (refused or unreadable). Treat it as a
+    // ticket the bot can't help with, so it hands off instead of going quiet.
+    d = { action: "escalate", category: "other", reply: "", summary: ticket.summary ?? "", confidence: "low", resolved: false };
+  }
   report.decisions++;
 
   const mustEscalate = d.action === "escalate" || ALWAYS_HUMAN.has(d.category);
@@ -328,7 +350,10 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
   // person is taking over and the ticket waits for the team.
   const handOff = server.mode === "auto" && !canAuto;
   const why = mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null;
-  const body = handOff ? HANDOFF_MESSAGE : d.reply;
+  // When the bot can't help, the student always hears the same fixed handoff
+  // line: sent at once in auto mode, and in draft mode it is the draft waiting
+  // for approval (an AI written holding message is never what goes out).
+  const body = handOff || mustEscalate || !d.reply ? HANDOFF_MESSAGE : d.reply;
   const [draft] = await db
     .insert(supportDrafts)
     .values({
@@ -344,6 +369,13 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
     .onConflictDoNothing()
     .returning();
   if (!draft) return; // another run got here first
+
+  // Older replies still waiting for approval answer messages the student has
+  // since moved past; only the newest one should be approved.
+  await db
+    .update(supportDrafts)
+    .set({ status: "superseded" })
+    .where(and(eq(supportDrafts.ticketId, ticket.id), eq(supportDrafts.status, "pending"), ne(supportDrafts.id, draft.id)));
 
   const pause = mustEscalate || handOff;
   await db

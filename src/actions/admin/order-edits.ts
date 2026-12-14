@@ -1,16 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { bulkSales, orders } from "@/lib/db/schema";
+import { auditLogs, bulkSales, orders } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
 import {
   applyOrderEdit,
   commissionPaidOut,
-  deleteOrderRows,
+  removeOrder,
+  restoreOrder,
 } from "@/lib/orders/admin-edits";
 import { shopDateString, shopToday } from "@/lib/orders/status";
 import type { ActionResult } from "./orders";
@@ -103,53 +104,77 @@ export async function updateSiteOrder(
   return { ok: true };
 }
 
-type DeleteCheck =
-  | { ok: true; order: typeof orders.$inferSelect }
-  | { ok: false; error: string };
-
 /**
- * Only paid orders are managed here: an unpaid card checkout can still be
- * paid, and Remove on Awaiting payment already handles unpaid orders.
+ * Remove a site order (a test, a duplicate, a mistake). Nothing is destroyed:
+ * it moves to Failed / incomplete under "Removed orders" and stops counting
+ * in revenue and profit, and it can be restored from there.
  */
-async function checkDeletable(orderId: string): Promise<DeleteCheck> {
-  const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
-  if (!order) return { ok: false, error: "That order was already removed." };
-  if (order.paymentStatus !== "paid" && order.paymentStatus !== "refunded") {
-    return { ok: false, error: "Only paid orders can be deleted or moved here." };
-  }
-  if (await commissionPaidOut(db, orderId)) {
-    return {
-      ok: false,
-      error: "A commission on this order was already paid out, so it can't be deleted.",
-    };
-  }
-  return { ok: true, order };
-}
-
-/** Permanently delete a site order (a test, a duplicate, a mistake). */
 export async function deleteSiteOrder(orderId: string): Promise<ActionResult> {
   const admin = await requireAdmin();
-  const check = await checkDeletable(orderId);
-  if (!check.ok) return check;
-  const { order } = check;
+  const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!order) return { ok: false, error: "That order was already removed." };
 
-  await db.transaction(async (tx) => {
-    await deleteOrderRows(tx, orderId);
-  });
+  const result = await db.transaction((tx) => removeOrder(tx, orderId));
+  if (!result.ok) return result;
 
   await audit({
     actorUserId: admin.id,
-    action: "order.deleted",
+    action: "order.removed",
     entityType: "order",
     entityId: orderId,
     metadata: {
       orderCode: order.orderCode,
+      from: result.from,
       totalCents: order.totalCents,
       quantity: order.quantity,
-      paymentStatus: order.paymentStatus,
       paymentMethod: order.paymentMethod,
       paidAt: order.paidAt?.toISOString() ?? null,
     },
+  });
+
+  revalidateOrders(order.orderCode);
+  return { ok: true };
+}
+
+/**
+ * Put a removed order back. An order that was moved into bulk orders stays
+ * removed, because its sale is already counted there.
+ */
+export async function restoreSiteOrder(orderId: string): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!order) return { ok: false, error: "That order no longer exists." };
+
+  const [last] = await db
+    .select({ action: auditLogs.action, metadata: auditLogs.metadata })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.entityType, "order"),
+        eq(auditLogs.entityId, orderId),
+        inArray(auditLogs.action, ["order.removed", "order.moved_to_bulk", "order.restored"]),
+      ),
+    )
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(1);
+  if (last?.action === "order.moved_to_bulk") {
+    return {
+      ok: false,
+      error: "This order was moved into bulk orders, so it already counts there. Delete that bulk order first if it was a mistake.",
+    };
+  }
+  const from = (last?.metadata as { from?: string } | null)?.from;
+  const to = from === "refunded" ? "refunded" : "paid";
+
+  const result = await db.transaction((tx) => restoreOrder(tx, orderId, to));
+  if (!result.ok) return result;
+
+  await audit({
+    actorUserId: admin.id,
+    action: "order.restored",
+    entityType: "order",
+    entityId: orderId,
+    metadata: { orderCode: order.orderCode, to },
   });
 
   revalidateOrders(order.orderCode);
@@ -167,7 +192,8 @@ const moveSchema = z.object({
 
 /**
  * Turn a site order into a bulk order: the bulk order is created and the site
- * order removed in one step, so the sale is counted once, not twice.
+ * order removed (kept on Failed / incomplete, not destroyed) in one step, so
+ * the sale is counted once, not twice.
  */
 export async function moveOrderToBulk(
   orderId: string,
@@ -197,11 +223,20 @@ export async function moveOrderToBulk(
   const soldAt = dayToInstant(soldOn);
   if (!soldAt) return { ok: false, error: "Pick the date of the sale." };
 
-  const check = await checkDeletable(orderId);
-  if (!check.ok) return check;
-  const { order } = check;
+  const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!order) return { ok: false, error: "That order was already removed." };
+  if (await commissionPaidOut(db, orderId)) {
+    return {
+      ok: false,
+      error: "A commission on this order was already paid out, so it can't be moved.",
+    };
+  }
 
-  const bulkId = await db.transaction(async (tx) => {
+  type MoveResult = { ok: true; bulkId: string } | { ok: false; error: string };
+  const moved = await db.transaction(async (tx): Promise<MoveResult> => {
+    // Take the site order off the books first, so a refusal adds no bulk order.
+    const removed = await removeOrder(tx, orderId);
+    if (!removed.ok) return removed;
     const [row] = await tx
       .insert(bulkSales)
       .values({
@@ -214,9 +249,10 @@ export async function moveOrderToBulk(
         createdBy: admin.id,
       })
       .returning({ id: bulkSales.id });
-    await deleteOrderRows(tx, orderId);
-    return row.id;
+    return { ok: true, bulkId: row.id };
   });
+  if (!moved.ok) return moved;
+  const bulkId = moved.bulkId;
 
   await audit({
     actorUserId: admin.id,

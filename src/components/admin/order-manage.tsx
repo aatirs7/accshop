@@ -19,7 +19,8 @@ import {
 const centsToInput = (cents: number) => (cents / 100).toFixed(2);
 
 /**
- * Edit, delete, or move a site order into bulk orders. The server actions
+ * Edit, delete, or move a site order into bulk orders. Delete is soft: the
+ * order moves to Failed / incomplete and can be restored. The server actions
  * arrive already bound to this order.
  */
 export function OrderManage(props: {
@@ -57,7 +58,7 @@ export function OrderManage(props: {
         onClick={() => {
           if (
             !window.confirm(
-              `Delete ${props.orderCode} for good? It comes off your orders and revenue, and its account records and any unpaid commission on it go too. This can't be undone.`,
+              `Delete ${props.orderCode}? It comes off your orders, revenue and profit, and any unpaid commission on it is cancelled. Nothing is erased: it moves to Failed / incomplete, where you can restore it.`,
             )
           )
             return;
@@ -152,9 +153,10 @@ export function OrderManage(props: {
           <DialogHeader>
             <DialogTitle>Move {props.orderCode} to bulk orders</DialogTitle>
             <DialogDescription>
-              This adds a bulk order with these numbers and removes the site
-              order, so the sale is only counted once. Check the coach name and
-              numbers first.
+              This adds a bulk order with these numbers and takes the site
+              order off your orders, so the sale is only counted once. The site
+              order is kept on Failed / incomplete for your records. Check the
+              coach name and numbers first.
             </DialogDescription>
           </DialogHeader>
           <BulkSaleForm

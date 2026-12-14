@@ -30,30 +30,83 @@ export async function commissionPaidOut(tx: Tx | Database, orderId: string): Pro
   return p?.status === "paid" || a?.status === "paid";
 }
 
+/** Reason written on commissions reversed because the admin removed their order. */
+export const REMOVED_REASON = "Order removed by admin";
+
 /**
- * Remove an order and every row that points at it, inside the caller's
- * transaction. Its accounts (and their credentials) cascade. Inventory
- * accounts handed out on it stay marked used, since the buyer may still have
- * them; only their link to the order is cleared.
+ * Take a paid (or refunded) site order off the books without destroying it.
+ * It is marked cancelled, which drops it from revenue, profit, order counts
+ * and the Orders list and puts it on the Failed / incomplete page under
+ * "Removed orders", where it can be restored. Its payment record, accounts,
+ * logins, claims and history all stay. `paidAt` is kept: that is what tells a
+ * removed order apart from a checkout that was never paid. Unpaid commissions
+ * on it are reversed so no partner or affiliate is owed for it.
  */
-export async function deleteOrderRows(tx: Tx, orderId: string) {
+export async function removeOrder(tx: Tx, orderId: string): Promise<Result & { from?: "paid" | "refunded" }> {
+  const order = await tx.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!order) return { ok: false, error: "That order no longer exists." };
+  if (order.paymentStatus !== "paid" && order.paymentStatus !== "refunded") {
+    return { ok: false, error: "Only paid orders can be removed or moved here." };
+  }
+  if (await commissionPaidOut(tx, orderId)) {
+    return {
+      ok: false,
+      error: "A commission on this order was already paid out, so it can't be removed.",
+    };
+  }
+  const from = order.paymentStatus;
+  const flipped = await tx
+    .update(orders)
+    .set({ paymentStatus: "cancelled", paidAt: order.paidAt ?? order.createdAt })
+    .where(and(eq(orders.id, orderId), eq(orders.paymentStatus, from)))
+    .returning({ id: orders.id });
+  if (!flipped.length) return { ok: false, error: "This order just changed. Reload and try again." };
+  const now = new Date();
   await tx
-    .update(stockAccounts)
-    .set({ usedByDeliverableId: null })
+    .update(affiliateCommissions)
+    .set({ status: "reversed", reversedAt: now, reversalReason: REMOVED_REASON })
     .where(
-      inArray(
-        stockAccounts.usedByDeliverableId,
-        tx
-          .select({ id: deliverables.id })
-          .from(deliverables)
-          .where(eq(deliverables.orderId, orderId)),
+      and(
+        eq(affiliateCommissions.orderId, orderId),
+        inArray(affiliateCommissions.status, ["pending", "approved", "accrued"]),
       ),
     );
-  await tx.delete(warrantyClaims).where(eq(warrantyClaims.orderId, orderId));
-  await tx.delete(affiliateCommissions).where(eq(affiliateCommissions.orderId, orderId));
-  await tx.delete(commissions).where(eq(commissions.orderId, orderId));
-  await tx.delete(payments).where(eq(payments.orderId, orderId));
-  await tx.delete(orders).where(eq(orders.id, orderId));
+  await tx
+    .update(commissions)
+    .set({ status: "reversed" })
+    .where(and(eq(commissions.orderId, orderId), inArray(commissions.status, ["pending", "approved", "accrued"])));
+  return { ok: true, from };
+}
+
+/**
+ * Put a removed order back as it was (paid or refunded), with the
+ * commissions the removal reversed reopened. Only orders that were paid when
+ * removed qualify: an abandoned checkout has no paidAt and stays where it is.
+ */
+export async function restoreOrder(tx: Tx, orderId: string, to: "paid" | "refunded"): Promise<Result> {
+  const order = await tx.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!order) return { ok: false, error: "That order no longer exists." };
+  if (order.paymentStatus !== "cancelled" || !order.paidAt) {
+    return { ok: false, error: "Only an order you removed can be restored." };
+  }
+  await tx.update(orders).set({ paymentStatus: to }).where(eq(orders.id, orderId));
+  if (to === "paid") {
+    await tx
+      .update(affiliateCommissions)
+      .set({ status: "pending", reversedAt: null, reversalReason: null, approvedAt: null })
+      .where(
+        and(
+          eq(affiliateCommissions.orderId, orderId),
+          eq(affiliateCommissions.status, "reversed"),
+          eq(affiliateCommissions.reversalReason, REMOVED_REASON),
+        ),
+      );
+    await tx
+      .update(commissions)
+      .set({ status: "accrued" })
+      .where(and(eq(commissions.orderId, orderId), eq(commissions.status, "reversed")));
+  }
+  return { ok: true };
 }
 
 /**

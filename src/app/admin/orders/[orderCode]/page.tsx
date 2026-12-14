@@ -24,6 +24,7 @@ import { checkBlitzPayment } from "@/actions/admin/payments";
 import {
   deleteSiteOrder,
   moveOrderToBulk,
+  restoreSiteOrder,
   updateSiteOrder,
 } from "@/actions/admin/order-edits";
 import { OrderManage } from "@/components/admin/order-manage";
@@ -354,8 +355,9 @@ export default async function AdminOrderDetailPage({
         <CardHeader>
           <CardTitle className="text-base">Manage order</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Fix the numbers, delete it, or move it into your bulk orders if it
-            was really a bulk sale.
+            Fix the numbers, delete it (it is kept on Failed / incomplete and
+            can be restored), or move it into your bulk orders if it was really
+            a bulk sale.
           </p>
         </CardHeader>
         <CardContent>
@@ -384,6 +386,28 @@ export default async function AdminOrderDetailPage({
           />
         </CardContent>
       </Card>
+      )}
+
+      {order.paymentStatus === "cancelled" && order.paidAt && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Removed order</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              You took this order off your orders. It doesn&apos;t count in
+              revenue or profit, and everything on it is kept. Restore it if
+              that was a mistake.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <ActionButton
+              action={restoreSiteOrder.bind(null, order.id)}
+              confirmText={`Restore ${order.orderCode}? It goes back on your orders and counts in revenue again.`}
+              successText="Order restored"
+            >
+              Restore order
+            </ActionButton>
+          </CardContent>
+        </Card>
       )}
 
       <Card>

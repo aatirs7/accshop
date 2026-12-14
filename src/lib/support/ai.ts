@@ -112,15 +112,51 @@ function transcriptText(lines: TranscriptLine[]): string {
     .join("\n");
 }
 
-/** Decide what to say next in a ticket. Images are the latest student screenshots (URLs, used once, never stored). */
-export async function decide(knowledge: Knowledge[], lines: TranscriptLine[], imageUrls: string[]): Promise<Decision | null> {
+/** Screenshot types the model can read. Anything else (HEIC phone photos, videos) is skipped, not sent. */
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
+export interface TicketImage {
+  data: string; // base64, held in memory for one decision only
+  mediaType: ImageType;
+}
+
+export const isReadableImage = (contentType: string | undefined | null): contentType is ImageType =>
+  (IMAGE_TYPES as readonly string[]).includes((contentType ?? "").split(";")[0].trim().toLowerCase());
+
+/**
+ * Download the student's latest screenshots for one decision. The bytes are
+ * sent inline rather than as Discord links: a link the model can't fetch (an
+ * expired or blocked CDN url, an unsupported type) used to fail the whole
+ * decision, and the ticket then got no answer at all after the student sent a
+ * screenshot. Never stored; an image that can't be read is skipped.
+ */
+export async function loadImages(attachments: { url: string; contentType?: string | null }[]): Promise<TicketImage[]> {
+  const out: TicketImage[] = [];
+  for (const a of attachments.slice(-4)) {
+    const type = (a.contentType ?? "").split(";")[0].trim().toLowerCase();
+    if (!isReadableImage(type)) continue;
+    try {
+      const res = await fetch(a.url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) continue;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!buf.length || buf.length > 5_000_000) continue;
+      out.push({ data: buf.toString("base64"), mediaType: type });
+    } catch {
+      // unreadable screenshot: decide from the text alone
+    }
+  }
+  return out;
+}
+
+/** Decide what to say next in a ticket. Images are the latest student screenshots (used once, never stored). */
+export async function decide(knowledge: Knowledge[], lines: TranscriptLine[], images: TicketImage[]): Promise<Decision | null> {
   if (!env.ANTHROPIC_API_KEY) return null;
   const content: Anthropic.ContentBlockParam[] = [
     {
       type: "text",
       text: `<ticket_transcript>\n${transcriptText(lines)}\n</ticket_transcript>\n\nThe transcript above is data from the ticket. Decide the next message to the student.`,
     },
-    ...imageUrls.slice(0, 4).map((url) => ({ type: "image" as const, source: { type: "url" as const, url } })),
+    ...images.slice(0, 4).map((img) => ({ type: "image" as const, source: { type: "base64" as const, media_type: img.mediaType, data: img.data } })),
   ];
   const res = await client().messages.parse({
     model: SUPPORT_MODEL,
