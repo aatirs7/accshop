@@ -167,6 +167,20 @@
       animation: none;
     }
   }
+  /* Admin sale celebration (sale-chime.tsx) */
+  @keyframes sale-confetti-fall {
+    from {
+      transform: translate3d(0, -2rem, 0) rotate(0deg);
+      opacity: 1;
+    }
+    to {
+      transform: translate3d(var(--drift, 0px), 100vh, 0) rotate(var(--spin, 360deg));
+      opacity: 0;
+    }
+  }
+  .sale-confetti {
+    animation: sale-confetti-fall 2.2s cubic-bezier(0.2, 0.6, 0.4, 1) both;
+  }
 }
 /* ===========================================================================
  * Admin CRM theme. Applies only when <body> carries .crm (set by the admin

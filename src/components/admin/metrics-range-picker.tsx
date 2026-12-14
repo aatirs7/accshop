@@ -9,6 +9,7 @@ import type { MetricsPreset } from "@/lib/admin/metrics-range";
 
 const PRESETS: { key: MetricsPreset; label: string }[] = [
   { key: "today", label: "Today" },
+  { key: "week", label: "This week" },
   { key: "7d", label: "Last 7 days" },
   { key: "30d", label: "Last 30 days" },
   { key: "all", label: "All time" },
@@ -23,6 +24,11 @@ function localDayStart(offsetDays = 0): Date {
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + offsetDays);
   return d;
+}
+
+/** Days since this week's Monday (weeks start on Monday). */
+function daysSinceMonday(): number {
+  return (new Date().getDay() + 6) % 7;
 }
 
 /** YYYY-MM-DD input value -> local midnight of that day. */
@@ -71,6 +77,9 @@ export function MetricsRangePicker({
     switch (key) {
       case "today":
         go({ range: key, from: String(localDayStart().getTime()), to: tomorrow });
+        break;
+      case "week":
+        go({ range: key, from: String(localDayStart(-daysSinceMonday()).getTime()), to: tomorrow });
         break;
       case "7d":
         go({ range: key, from: String(localDayStart(-6).getTime()), to: tomorrow });

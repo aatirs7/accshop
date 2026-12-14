@@ -19,6 +19,19 @@ describe("admin overview metrics range", () => {
     expect(r.to?.getTime()).toBe(to);
   });
 
+  it("supports this week, falling back to the latest Monday", () => {
+    const from = Date.UTC(2026, 11, 14);
+    const to = Date.UTC(2026, 11, 15);
+    const r = parseMetricsRange({ range: "week", from: String(from), to: String(to) });
+    expect(r.preset).toBe("week");
+    expect(r.from?.getTime()).toBe(from);
+    expect(rangeLabel(r)).toBe("this week");
+
+    const fallback = parseMetricsRange({ range: "week" });
+    expect(fallback.from?.getUTCDay()).toBe(1);
+    expect(Date.now() - (fallback.from?.getTime() ?? 0)).toBeLessThan(7 * 86_400_000);
+  });
+
   it("has no bounds for all time", () => {
     const r = parseMetricsRange({ range: "all" });
     expect(r.from).toBeUndefined();

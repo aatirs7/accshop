@@ -42,8 +42,9 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
 import { MetricCard } from "@/components/crm/metric-card";
+import { CountUpMoney } from "@/components/affiliates/dashboard/count-up";
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return <MetricCard label={label} value={value} sub={hint} />;
 }
 
@@ -176,14 +177,14 @@ export default async function AdminOverviewPage({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label={`Revenue (${label})`}
-          value={formatMoney(periodRevenue)}
+          value={<CountUpMoney cents={periodRevenue} className="text-[2.1rem] text-brand-gold sm:text-[2.4rem]" />}
           hint={`${period.orderCount} orders · ${bulkPeriod.saleCount} bulk${
             manualPeriod.orderCount ? ` · ${manualPeriod.orderCount} manual` : ""
           } · ${period.accountsSold + bulkPeriod.accountsSold} accounts`}
         />
         <Stat
           label={`Profit (${label})`}
-          value={formatMoney(periodProfit)}
+          value={<CountUpMoney cents={periodProfit} className="text-[2.1rem] text-brand-gold sm:text-[2.4rem]" />}
           hint={profitHint(
             period.marginCents,
             bulkPeriod.profitCents,
@@ -193,7 +194,7 @@ export default async function AdminOverviewPage({
         />
         <Stat
           label="Revenue (all time)"
-          value={formatMoney(allRevenue)}
+          value={<CountUpMoney cents={allRevenue} />}
           hint={`${allTime.accountsSold + bulkAllTime.accountsSold} accounts sold · ${splitHint(
             allTime.revenueCents,
             bulkAllTime.revenueCents,
@@ -202,7 +203,7 @@ export default async function AdminOverviewPage({
         />
         <Stat
           label="Profit (all time)"
-          value={formatMoney(allProfit)}
+          value={<CountUpMoney cents={allProfit} />}
           hint={profitHint(
             allTime.marginCents,
             bulkAllTime.profitCents,
