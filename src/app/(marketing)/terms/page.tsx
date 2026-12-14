@@ -24,7 +24,7 @@ const sections = (pay: ReturnType<typeof paymentCopy>) => [
   },
   {
     title: "Delivery",
-    body: "Credentials are emailed to the address you provided at checkout once your account has been sourced and verified, typically within the timeframe shown on your order status page. You're responsible for keeping your credentials secure after delivery.",
+    body: "Credentials are emailed to the address you provided at checkout once your account has been sourced and verified, typically within 1-5 hours of payment. We don't deliver credentials any other way. You're responsible for keeping your credentials secure after delivery.",
   },
   {
     title: "Acceptable use",

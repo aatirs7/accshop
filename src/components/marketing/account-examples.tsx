@@ -23,7 +23,7 @@ export function AccountExamples() {
           What an account looks like
         </h2>
         <p className="mt-3 max-w-2xl text-muted-foreground text-balance sm:mx-0">
-          Real screenshots from accounts we&apos;ve delivered — established
+          Real screenshots from accounts we&apos;ve delivered: established
           profiles, real followers, TikTok Shop ready from day one.
         </p>
       </div>

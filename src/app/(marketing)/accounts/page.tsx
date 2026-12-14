@@ -81,7 +81,7 @@ export default async function AccountsPage() {
                   {[
                     `${p.followerMin.toLocaleString()}+ real followers`,
                     "TikTok Shop Affiliate eligible",
-                    "Encrypted credential delivery",
+                    "Credentials delivered by email in 1-5 hours",
                     "Warmup guide included",
                     "14-day replacement warranty",
                   ].map((f) => (

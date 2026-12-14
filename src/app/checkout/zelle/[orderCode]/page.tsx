@@ -29,11 +29,11 @@ export default async function ZelleInstructionsPage({
             Payment confirmed ✓
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
-            Order {order.orderCode} is paid and now being fulfilled. Track it
-            in your dashboard.
+            Order {order.orderCode} is paid and now being fulfilled. Your
+            account details will be emailed to you, usually within 1-5 hours.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/dashboard">Open dashboard</Link>
+            <Link href="/dashboard">View order status</Link>
           </Button>
         </div>
       </main>

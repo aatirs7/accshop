@@ -10,7 +10,8 @@ export function SiteFooter() {
           </span>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Established TikTok Affiliate accounts, sourced for low ban risk and
-            delivered securely, with a 14-day warranty on every order.
+            delivered by email within 1-5 hours, with a 14-day replacement
+            warranty on every order.
           </p>
         </div>
         <div>
@@ -37,7 +38,7 @@ export function SiteFooter() {
         <p className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link className="hover:text-foreground" href="/terms">Terms of Service</Link>
           <Link className="hover:text-foreground" href="/privacy">Privacy Policy</Link>
-          <Link className="hover:text-foreground" href="/refund-policy">Refund policy</Link>
+          <Link className="hover:text-foreground" href="/refund-policy">Refund &amp; replacement policy</Link>
         </p>
       </div>
     </footer>

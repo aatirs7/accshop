@@ -220,17 +220,17 @@ export function CredentialsReadyEmail(props: {
         We&apos;ll send them to you by email shortly.
       </Text>
       <Text style={styles.text}>
-        <strong>Heads up:</strong> credentials are shown once, have a safe
-        place ready to store them (password manager recommended).
+        <strong>Heads up:</strong> have a safe place ready to store them
+        (password manager recommended).
       </Text>
       <Section style={{ margin: "24px 0" }}>
         <Button style={styles.button} href={props.dashboardUrl}>
-          View credentials
+          View order status
         </Button>
       </Section>
       <Text style={styles.text}>
-        Your 14-day warranty starts now. Follow the included warmup guide
-        before posting.
+        Your 14-day replacement warranty starts when they&apos;re delivered.
+        Follow the included warmup guide before posting.
       </Text>
     </Shell>
   );
