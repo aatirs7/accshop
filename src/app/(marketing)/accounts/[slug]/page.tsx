@@ -49,11 +49,11 @@ export default async function ProductPage({
           <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
             <Badge
               variant="outline"
-              className="border-brand-gold/40 text-brand-gold"
+              className="hidden border-brand-gold/40 text-brand-gold sm:inline-flex"
             >
               TikTok Shop account
             </Badge>
-            <h1 className="mt-3 font-display text-3xl font-medium leading-tight sm:mt-4 sm:text-5xl">
+            <h1 className="font-display text-3xl font-medium leading-tight sm:mt-4 sm:text-5xl">
               {product.name}
             </h1>
           </div>
