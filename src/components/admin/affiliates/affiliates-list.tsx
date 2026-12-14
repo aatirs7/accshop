@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AffiliateStatusBadge } from "./badges";
+import { ConfirmAction } from "./confirm-action";
 
 export interface AffiliateListRow {
   id: string;
@@ -115,6 +116,22 @@ function SelectBox({
       aria-label={`Select ${row.name}`}
       onChange={() => toggle(row.id)}
     />
+  );
+}
+
+/** Per-row Delete with an in-place confirm. Hidden for profiles with commissions. */
+function RowDelete({ row }: { row: AffiliateListRow }) {
+  if (!deletable(row)) return null;
+  return (
+    <ConfirmAction
+      action={() => deleteAffiliates([row.id])}
+      question={`Delete ${row.name} for good?`}
+      confirmLabel="Delete"
+      successText="Affiliate deleted"
+      variant="destructive"
+    >
+      Delete
+    </ConfirmAction>
   );
 }
 
@@ -295,6 +312,9 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
                   <SortHead k="paidCents" sort={sort} setSort={setSort}>Paid</SortHead>
                   <SortHead k="weekLiveMinutes" sort={sort} setSort={setSort}>LIVE this week</SortHead>
                   <TableHead className="text-right">Last LIVE</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Delete</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -338,6 +358,9 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
                     <TableCell className="text-right text-xs text-muted-foreground">
                       {r.lastLiveLabel ?? "Never"}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <RowDelete row={r} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -347,13 +370,16 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
           {/* Mobile and tablet cards */}
           <div className="grid gap-3 sm:grid-cols-2 lg:hidden">
             {shown.map((r) => (
-              <div key={r.id} className="relative">
+              <div
+                key={r.id}
+                className="relative rounded-lg border border-border/60 transition-colors hover:border-brand-gold/40"
+              >
                 <div className="absolute left-4 top-4 z-10">
                   <SelectBox row={r} checked={selected.has(r.id)} toggle={toggle} />
                 </div>
                 <Link
                   href={`/admin/affiliates/${r.id}`}
-                  className="block rounded-lg border border-border/60 p-4 pl-11 transition-colors hover:border-brand-gold/40"
+                  className="block p-4 pl-11"
                 >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -392,6 +418,11 @@ export function AffiliatesList({ rows }: { rows: AffiliateListRow[] }) {
                   <dd className="text-right">{r.lastLiveLabel ?? "Never"}</dd>
                 </dl>
                 </Link>
+                {deletable(r) && (
+                  <div className="flex justify-end px-4 pb-4">
+                    <RowDelete row={r} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
