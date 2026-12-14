@@ -52,10 +52,10 @@ export function ProductBuyBox({
   }, [slug, variantId]);
 
   return (
-    <aside className="h-fit rounded-2xl border border-brand-gold/25 bg-card/70 p-8 lg:sticky lg:top-24">
+    <aside className="h-fit rounded-2xl border border-brand-gold/25 bg-card/70 p-5 sm:p-8 lg:sticky lg:top-24">
       <p className="text-sm text-muted-foreground">Price per account</p>
       <div className="mt-1 flex items-end gap-3">
-        <p className="font-display text-5xl text-brand-gold">
+        <p className="font-display text-4xl text-brand-gold sm:text-5xl">
           {formatMoney(price)}
         </p>
         {compareAtPriceCents && compareAtPriceCents > price && (
@@ -66,7 +66,7 @@ export function ProductBuyBox({
       </div>
 
       {/* Stock scarcity */}
-      <div className="mt-5">
+      <div className="mt-4 sm:mt-5">
         <div className="flex justify-between text-xs">
           <span className="font-medium">Stock: {stock.label}</span>
         </div>
@@ -116,10 +116,23 @@ export function ProductBuyBox({
       <Button
         asChild
         size="lg"
-        className="mt-6 h-14 w-full rounded-full text-base font-semibold shadow-lg shadow-brand-gold/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-gold/30"
+        className="mt-5 h-14 w-full rounded-full sm:mt-6 text-base font-semibold shadow-lg shadow-brand-gold/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-gold/30"
       >
         <Link href={checkoutHref}>Buy an account</Link>
       </Button>
+      {/* Phones keep the buy box to price and button; these extras show
+          further down the page there (see BuyBoxExtras on the product page). */}
+      <div className="hidden lg:block">
+        <BuyBoxExtras payMethods={payMethods} />
+      </div>
+    </aside>
+  );
+}
+
+/** Trust icons, payment and delivery lines, and the bulk link. */
+export function BuyBoxExtras({ payMethods }: { payMethods: string }) {
+  return (
+    <>
       <div className="mt-6">
         <TrustIcons />
       </div>
@@ -136,6 +149,6 @@ export function ProductBuyBox({
           Get bulk pricing
         </Link>
       </p>
-    </aside>
+    </>
   );
 }

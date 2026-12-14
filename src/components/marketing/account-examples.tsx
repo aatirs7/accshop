@@ -1,3 +1,7 @@
+/**
+ * Example screenshots shown in the home page strip. To add or swap images,
+ * drop the files in public/examples/ and list their paths here.
+ */
 const EXAMPLES = [
   "/examples/example-1.png",
   "/examples/example-2.jpeg",
@@ -15,16 +19,16 @@ export function AccountExamples() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <div className="text-center sm:text-left">
+      <div className="text-center">
         <p className="text-sm uppercase tracking-[0.2em] text-brand-gold">
           See before you buy
         </p>
         <h2 className="mt-2 font-display text-3xl font-medium sm:text-4xl">
-          What an account looks like
+          What our accounts look like
         </h2>
-        <p className="mt-3 max-w-2xl text-muted-foreground text-balance sm:mx-0">
-          Real screenshots from accounts we&apos;ve delivered — established
-          profiles, real followers, TikTok Shop ready from day one.
+        <p className="mx-auto mt-3 max-w-2xl text-muted-foreground text-balance">
+          Real screenshots from accounts we&apos;ve delivered: established
+          profiles, real followers, TikTok Shop ready.
         </p>
       </div>
 
@@ -33,7 +37,7 @@ export function AccountExamples() {
           {loop.map((src, i) => (
             <div
               key={i}
-              className="relative aspect-[9/19.5] w-[220px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-brand-raised"
+              className="relative aspect-[9/19.5] w-[180px] sm:w-[220px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-brand-raised"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

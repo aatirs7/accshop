@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 
 const links = [
-  { href: "/accounts", label: "Accounts" },
+  { href: "/accounts", label: "Buy account" },
   { href: "/testimonials", label: "Testimonials" },
   { href: "/partners", label: "Partners" },
   { href: "/affiliates", label: "Affiliates" },

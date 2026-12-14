@@ -361,13 +361,17 @@ export function TestimonialForm() {
           <Input id="t-handle" name="authorHandle" className="mt-1" placeholder="@handle" />
         </div>
         <div>
-          <Label className="text-xs" htmlFor="t-rating">Rating (1–5)</Label>
+          <Label className="text-xs" htmlFor="t-rating">Rating (1-5)</Label>
           <Input id="t-rating" name="rating" type="number" min={1} max={5} defaultValue={5} className="mt-1" />
         </div>
         <div>
           <Label className="text-xs" htmlFor="t-date">Date</Label>
           <Input id="t-date" name="createdAt" type="date" className="mt-1" />
         </div>
+      </div>
+      <div>
+        <Label className="text-xs" htmlFor="t-headline">Headline</Label>
+        <Input id="t-headline" name="headline" className="mt-1" />
       </div>
       <div>
         <Label className="text-xs" htmlFor="t-content">Quote *</Label>
@@ -466,7 +470,17 @@ export function SupplierRow({
   return (
     <>
       <TableRow>
-        <TableCell className="font-medium">{supplier.name}</TableCell>
+        <TableCell className="font-medium">
+          {/* Tapping the name opens the editor too, since the Edit button sits
+              off screen on phones in this wide table. */}
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="text-left underline-offset-4 hover:underline"
+          >
+            {supplier.name}
+          </button>
+        </TableCell>
         <TableCell className="text-muted-foreground">{supplier.contactHandle ?? "-"}</TableCell>
         <TableCell className="text-right">{fulfilled}</TableCell>
         <TableCell className="text-right">{avgCostLabel}</TableCell>
@@ -523,6 +537,7 @@ export interface TestimonialItemData {
   id: string;
   authorName: string;
   authorHandle: string | null;
+  headline: string | null;
   content: string;
   rating: number;
   published: boolean;
@@ -561,7 +576,7 @@ export function TestimonialAdminItem({
                 <Input name="authorHandle" defaultValue={t.authorHandle ?? ""} className="mt-1" />
               </div>
               <div>
-                <Label className="text-xs">Rating (1–5)</Label>
+                <Label className="text-xs">Rating (1-5)</Label>
                 <Input name="rating" type="number" min={1} max={5} defaultValue={t.rating} className="mt-1" />
               </div>
               <div>
@@ -573,6 +588,10 @@ export function TestimonialAdminItem({
                   className="mt-1"
                 />
               </div>
+            </div>
+            <div>
+              <Label className="text-xs">Headline</Label>
+              <Input name="headline" defaultValue={t.headline ?? ""} className="mt-1" />
             </div>
             <div>
               <Label className="text-xs">Quote *</Label>
@@ -649,6 +668,9 @@ export function TestimonialAdminItem({
                   </Badge>
                 )}
               </div>
+              {t.headline && (
+                <p className="mt-2 font-display text-sm font-semibold">{t.headline}</p>
+              )}
               <p className="mt-2 text-sm text-muted-foreground">{t.content}</p>
             </div>
           </div>

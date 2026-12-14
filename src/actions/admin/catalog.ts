@@ -94,11 +94,18 @@ export async function rejectSubmission(
   return { ok: true };
 }
 
+// Blank form fields become null, so an edit can clear a field.
+const blankToNull = (v: unknown) =>
+  typeof v === "string" && v.trim() === "" ? null : v;
+
 const supplierSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  contactHandle: z.string().trim().max(200).optional(),
-  defaultCostCents: z.coerce.number().int().min(0).max(10_000_000).optional(),
-  notes: z.string().max(2000).optional(),
+  contactHandle: z.preprocess(blankToNull, z.string().trim().max(200).nullable().optional()),
+  defaultCostCents: z.preprocess(
+    blankToNull,
+    z.coerce.number().int().min(0).max(10_000_000).nullable().optional(),
+  ),
+  notes: z.preprocess(blankToNull, z.string().max(2000).nullable().optional()),
 });
 
 export async function createSupplier(formData: FormData): Promise<ActionResult> {
@@ -191,7 +198,8 @@ export async function deleteStockAccount(stockId: string): Promise<ActionResult>
 
 const testimonialSchema = z.object({
   authorName: z.string().trim().min(1).max(200),
-  authorHandle: z.string().trim().max(100).optional(),
+  authorHandle: z.preprocess(blankToNull, z.string().trim().max(100).nullable().optional()),
+  headline: z.preprocess(blankToNull, z.string().trim().max(200).nullable().optional()),
   content: z.string().trim().min(1).max(2000),
   rating: z.coerce.number().int().min(1).max(5).default(5),
   source: z.string().trim().max(100).optional(),
@@ -199,7 +207,9 @@ const testimonialSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((v) => (v ? new Date(v) : undefined)),
+    // Midday UTC, so the picked day shows the same in every US timezone.
+    .transform((v) => (v ? new Date(`${v}T12:00:00Z`) : undefined))
+    .refine((d) => d === undefined || !Number.isNaN(d.getTime()), "Invalid date"),
 });
 
 export async function createTestimonial(

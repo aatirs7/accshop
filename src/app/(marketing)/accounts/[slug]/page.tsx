@@ -9,7 +9,7 @@ import { TestimonialCard } from "@/components/marketing/testimonial-card";
 import { MarqueeRow } from "@/components/marketing/marquee-row";
 import { ProductGallery } from "@/components/marketing/product-gallery";
 import { activeRailsSentence } from "@/lib/payments/app-rails";
-import { ProductBuyBox } from "@/components/marketing/product-buy-box";
+import { BuyBoxExtras, ProductBuyBox } from "@/components/marketing/product-buy-box";
 
 export default async function ProductPage({
   params,
@@ -37,13 +37,15 @@ export default async function ProductPage({
     }),
   ]);
 
+  const payMethods = (await blitzLive()) ? "card" : activeRailsSentence();
+
   return (
     <main className="bg-atmosphere">
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-20">
         {/* Mobile: image, title, buy option first (order-*), extra details
             pushed below. Desktop: title/gallery/details in the left column,
             buy box sticky in the right column (grid placement). */}
-        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[1.2fr_1fr] lg:gap-x-12 lg:gap-y-10">
+        <div className="flex flex-col gap-5 sm:gap-8 lg:grid lg:grid-cols-[1.2fr_1fr] lg:gap-x-12 lg:gap-y-10">
           <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
             <Badge
               variant="outline"
@@ -51,7 +53,7 @@ export default async function ProductPage({
             >
               TikTok Shop account
             </Badge>
-            <h1 className="mt-4 font-display text-4xl font-medium leading-tight sm:text-5xl">
+            <h1 className="mt-3 font-display text-3xl font-medium leading-tight sm:mt-4 sm:text-5xl">
               {product.name}
             </h1>
           </div>
@@ -75,7 +77,7 @@ export default async function ProductPage({
                 label: v.label,
                 priceDeltaCents: v.priceDeltaCents,
               }))}
-              payMethods={(await blitzLive()) ? "card" : activeRailsSentence()}
+              payMethods={payMethods}
             />
           </div>
 
@@ -98,6 +100,11 @@ export default async function ProductPage({
                 </li>
               ))}
             </ul>
+          </div>
+
+          {/* Phones only: the buy box extras, below the details. */}
+          <div className="order-5 rounded-2xl border border-border/60 bg-card/50 px-5 pb-5 lg:hidden">
+            <BuyBoxExtras payMethods={payMethods} />
           </div>
         </div>
 
