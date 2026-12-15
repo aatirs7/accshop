@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { supportDrafts, supportKnowledge, supportMessages, supportServers, supportTickets } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
@@ -86,6 +86,26 @@ export async function setTicketPaused(ticketId: string, paused: boolean): Promis
   }
   await audit({ actorUserId: admin.id, action: paused ? "support.ticket_paused" : "support.ticket_resumed", entityType: "support_ticket", entityId: ticketId });
   return done();
+}
+
+/**
+ * Bulk "Hand back to the bot": the same as Resume on each ticket. Pass ticket ids, or "all" for every
+ * open ticket a person has. Closed tickets are never touched or reopened.
+ */
+export async function handBackTickets(ids: string[] | "all"): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (ids !== "all" && (!Array.isArray(ids) || ids.length === 0)) return { ok: false, error: "Pick at least one ticket." };
+  const held = or(eq(supportTickets.aiPaused, true), eq(supportTickets.status, "escalated"));
+  const rows = await db
+    .update(supportTickets)
+    .set({ aiPaused: false, pauseReason: null, status: "active" })
+    .where(and(ne(supportTickets.status, "resolved"), held, ids === "all" ? undefined : inArray(supportTickets.id, ids.slice(0, 500).map(String))))
+    .returning({ id: supportTickets.id });
+  for (const r of rows) {
+    await audit({ actorUserId: admin.id, action: "support.ticket_resumed", entityType: "support_ticket", entityId: r.id, metadata: { bulk: ids === "all" ? "all" : "selected" } });
+  }
+  revalidatePath("/admin/support", "layout");
+  return { ok: true };
 }
 
 export async function resolveTicket(ticketId: string): Promise<ActionResult> {
