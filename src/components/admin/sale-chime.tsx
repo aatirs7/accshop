@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SALE_EVENT } from "@/components/crm/dashboard-live";
 
 /* How often the open dashboard checks for a new sale. Kept modest so it is
    cheap, but quick enough to feel live when a sale lands. */
@@ -149,6 +150,8 @@ export function SaleChime() {
         if (c > lastCountRef.current) {
           lastCountRef.current = c;
           if (!mutedRef.current) play();
+          // Lets the open Overview refresh and count its money stats up.
+          window.dispatchEvent(new Event(SALE_EVENT));
         } else if (c < lastCountRef.current) {
           lastCountRef.current = c;
         }
