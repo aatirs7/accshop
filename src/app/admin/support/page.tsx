@@ -8,7 +8,7 @@ import { botConfigured } from "@/lib/support/discord";
 import { CATEGORY_LABELS } from "@/lib/support/ai";
 import { MetricCard } from "@/components/crm/metric-card";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
-import { DraftCard, ModeSwitch, SyncServersButton } from "@/components/crm/support/support-controls";
+import { DraftCard, ModeSwitch, OpenTickets, SyncServersButton } from "@/components/crm/support/support-controls";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -135,7 +135,25 @@ export default async function SupportPage() {
         )}
       </section>
 
-      <TicketList title="open tickets" empty="No open tickets." rows={open} />
+      <section className="mx-auto max-w-4xl space-y-2">
+        <SectionLabel>open tickets</SectionLabel>
+        {open.length === 0 ? (
+          <p className="rounded-xl border border-dashed py-5 text-center text-sm text-muted-foreground">No open tickets.</p>
+        ) : (
+          <OpenTickets
+            rows={open.map((t) => ({
+              id: t.id,
+              name: t.name,
+              opener: t.openerName,
+              category: t.category ? (CATEGORY_LABELS[t.category] ?? t.category) : null,
+              status: t.status,
+              held: t.aiPaused || t.status === "escalated",
+              note: t.status === "escalated" ? "needs you" : t.aiPaused ? "you have it" : "",
+              ago: ago(t.lastActivityAt ?? t.openedAt),
+            }))}
+          />
+        )}
+      </section>
       <TicketList title="recently closed" empty="No closed tickets yet." rows={recent} />
     </div>
   );

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/actions/admin/orders";
 import {
   approveDraft,
+  handBackTickets,
   rejectDraft,
   resolveTicket,
   saveKnowledge,
@@ -256,6 +259,74 @@ export function ServerSetup({
         <Button size="sm" disabled={pending} onClick={() => run(() => saveServerSetup(serverId, cats, roles, prefix), "Saved")}>
           Save
         </Button>
+      </div>
+    </div>
+  );
+}
+
+export type OpenTicketRow = { id: string; name: string; opener: string | null; category: string | null; status: string; held: boolean; note: string; ago: string };
+
+/** Open tickets with bulk "hand back to the bot". Only tickets a person has can be picked. */
+export function OpenTickets({ rows }: { rows: OpenTicketRow[] }) {
+  const { pending, run } = useRun();
+  const [picked, setPicked] = useState<string[]>([]);
+  const held = rows.filter((r) => r.held);
+  const sel = picked.filter((id) => held.some((r) => r.id === id));
+  const allPicked = held.length > 0 && sel.length === held.length;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const n = (k: number) => `${k} ticket${k === 1 ? "" : "s"}`;
+
+  return (
+    <div className="space-y-2">
+      {held.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <label className="flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs text-muted-foreground">
+            <input type="checkbox" className="size-4 accent-brand-gold" checked={allPicked} onChange={() => setPicked(allPicked ? [] : held.map((r) => r.id))} />
+            Select all with you ({held.length})
+          </label>
+          {sel.length > 0 && (
+            <Button size="sm" disabled={pending} onClick={() => run(() => handBackTickets(sel), `${n(sel.length)} back with the bot`, () => setPicked([]))}>
+              Hand back to bot ({sel.length})
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              if (window.confirm(`Hand all ${n(held.length)} you have back to the bot?`)) run(() => handBackTickets("all"), "All tickets are on bot mode", () => setPicked([]));
+            }}
+          >
+            All tickets on bot mode
+          </Button>
+        </div>
+      )}
+      <div className="overflow-hidden rounded-xl border bg-card">
+        {rows.map((t) => (
+          <div key={t.id} className={cn("flex items-center border-b border-border/50 text-sm last:border-0", sel.includes(t.id) && "bg-primary/5")}>
+            {held.length > 0 && (
+              <label className="flex min-h-11 shrink-0 cursor-pointer items-center self-stretch pl-4 pr-1">
+                {t.held ? (
+                  <input type="checkbox" className="size-4 accent-brand-gold" checked={sel.includes(t.id)} onChange={() => toggle(t.id)} aria-label={`Select ${t.name}`} />
+                ) : (
+                  <span className="size-4" aria-hidden />
+                )}
+              </label>
+            )}
+            <Link href={`/admin/support/${t.id}`} className={cn("flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 transition-colors hover:bg-muted/40", held.length > 0 ? "pl-2" : "pl-4")}>
+              <span className={cn("size-2 shrink-0 rounded-full", t.status === "escalated" ? "bg-brand-warning" : "bg-primary/60")} aria-hidden />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium">{t.name}</span>
+                {t.opener && <span className="ml-2 text-muted-foreground">{t.opener}</span>}
+                {t.category && <span className="ml-2 text-muted-foreground">· {t.category}</span>}
+              </span>
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                {t.note} {t.ago}
+              </span>
+              <ArrowRight className="size-3 shrink-0 text-muted-foreground" />
+            </Link>
+          </div>
+        ))}
       </div>
     </div>
   );
