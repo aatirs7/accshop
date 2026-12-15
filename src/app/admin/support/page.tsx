@@ -94,12 +94,14 @@ export default async function SupportPage() {
         <MetricCard label="Open tickets" value={open.length} sub={`${open.filter((t) => t.status === "escalated").length} need you`} />
         <MetricCard
           label="Solved by the bot"
+          accent="success"
           value={closed.length ? `${Math.round((byBot.length / closed.length) * 100)}%` : "–"}
           sub={`${byBot.length} of ${closed.length} closed, 30 days`}
         />
-        <MetricCard label="First reply" value={median == null ? "–" : mins(median)} sub="typical, 30 days" />
+        <MetricCard accent="cyan" label="First reply" value={median == null ? "–" : mins(median)} sub="typical, 30 days" />
         <MetricCard
           label="Needed a person"
+          accent="violet"
           value={monthTickets.length ? `${Math.round((needed.length / monthTickets.length) * 100)}%` : "–"}
           sub={`AI cost $${(Number(cost[0]?.micros ?? 0) / 1_000_000).toFixed(2)}, 30 days`}
         />

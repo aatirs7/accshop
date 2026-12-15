@@ -253,7 +253,7 @@ export default async function AdminOrdersPage() {
                     {formatMoney(o.totalCents)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{pipelineStage(o).label}</Badge>
+                    <Badge variant="outline" data-stage={pipelineStage(o).key}>{pipelineStage(o).label}</Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
                     <WarrantyCell
