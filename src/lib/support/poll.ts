@@ -286,6 +286,31 @@ async function needsAnswer(ticket: Ticket): Promise<boolean> {
   return !done;
 }
 
+/** Reason on a student message the owner left unanswered before handing the ticket back. */
+export const LEFT_BY_OWNER = "Left unanswered by you";
+
+/**
+ * Handing a ticket back to the bot only covers what the student says next. A
+ * student message that was already waiting while the ticket was with Aashir
+ * is one he chose to leave, so it is marked done and the bot stays quiet until
+ * the student writes again.
+ */
+export async function skipWaitingMessages(ticketIds: string[]) {
+  for (const ticketId of ticketIds) {
+    const [last] = await db
+      .select()
+      .from(supportMessages)
+      .where(and(eq(supportMessages.ticketId, ticketId), inArray(supportMessages.role, ["student", "staff", "self"])))
+      .orderBy(desc(supportMessages.sentAt))
+      .limit(1);
+    if (!last || last.role !== "student") continue;
+    await db
+      .insert(supportDrafts)
+      .values({ ticketId, replyToMessageId: last.discordMessageId, body: "", status: "superseded", reason: LEFT_BY_OWNER })
+      .onConflictDoNothing();
+  }
+}
+
 async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnType<typeof approvedKnowledge>>, report: PollReport) {
   const lines = await transcript(ticket.id);
   const [last] = await db

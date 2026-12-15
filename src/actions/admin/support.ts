@@ -7,7 +7,7 @@ import { supportDrafts, supportKnowledge, supportMessages, supportServers, suppo
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
 import { botGuilds, guildChannels, guildRoles } from "@/lib/support/discord";
-import { deliver } from "@/lib/support/poll";
+import { deliver, skipWaitingMessages } from "@/lib/support/poll";
 import { looksSensitive, mentionsWarrantyTerms, redact } from "@/lib/support/redact";
 import type { ActionResult } from "./orders";
 
@@ -83,6 +83,8 @@ export async function setTicketPaused(ticketId: string, paused: boolean): Promis
     .where(eq(supportTickets.id, ticketId));
   if (paused) {
     await db.update(supportDrafts).set({ status: "superseded" }).where(and(eq(supportDrafts.ticketId, ticketId), eq(supportDrafts.status, "pending")));
+  } else if (ticket.status !== "resolved") {
+    await skipWaitingMessages([ticketId]);
   }
   await audit({ actorUserId: admin.id, action: paused ? "support.ticket_paused" : "support.ticket_resumed", entityType: "support_ticket", entityId: ticketId });
   return done();
@@ -101,6 +103,7 @@ export async function handBackTickets(ids: string[] | "all"): Promise<ActionResu
     .set({ aiPaused: false, pauseReason: null, status: "active" })
     .where(and(ne(supportTickets.status, "resolved"), held, ids === "all" ? undefined : inArray(supportTickets.id, ids.slice(0, 500).map(String))))
     .returning({ id: supportTickets.id });
+  await skipWaitingMessages(rows.map((r) => r.id));
   for (const r of rows) {
     await audit({ actorUserId: admin.id, action: "support.ticket_resumed", entityType: "support_ticket", entityId: r.id, metadata: { bulk: ids === "all" ? "all" : "selected" } });
   }
