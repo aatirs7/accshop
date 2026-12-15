@@ -80,6 +80,19 @@ export function shopToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TZ }).format(now);
 }
 
+/** The instant today's shop day started (midnight in New York, EST or EDT). */
+export function shopDayStart(now: Date = new Date()): Date {
+  const [y, m, d] = shopToday(now).split("-").map(Number);
+  for (const off of [5, 4]) {
+    const t = new Date(Date.UTC(y, m - 1, d, off));
+    const h = Number(
+      new Intl.DateTimeFormat("en-US", { timeZone: SHOP_TZ, hour: "numeric", hour12: false }).format(t),
+    );
+    if (h === 0 || h === 24) return t;
+  }
+  return new Date(Date.UTC(y, m - 1, d, 5));
+}
+
 /** A Date as YYYY-MM-DD in the shop's timezone, for date inputs. */
 export function shopDateString(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TZ }).format(date);

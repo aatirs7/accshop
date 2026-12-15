@@ -354,7 +354,7 @@ body.crm::after {
       inset 0 1px 0 0 color-mix(in oklch, var(--foreground) 6%, transparent),
       0 0 0 1px color-mix(in oklch, var(--m) 6%, transparent),
       0 20px 44px -26px color-mix(in oklch, var(--m) calc(55% * var(--crm-glow)), transparent);
-    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    transition: border-color 0.5s, box-shadow 0.5s, transform 0.2s;
   }
   body.crm .crm-metric::before {
     content: "";
@@ -377,6 +377,18 @@ body.crm::after {
   body.crm .crm-metric[data-accent="warning"] { --m: var(--brand-warning); --m2: var(--destructive); }
   body.crm .crm-metric-value {
     text-shadow: 0 0 calc(22px * var(--crm-glow)) color-mix(in oklch, var(--m) 45%, transparent);
+    transition: text-shadow 0.5s;
+  }
+  /* A money stat counting up: a short, soft green glow on the tile. */
+  body.crm .crm-metric[data-rising] {
+    border-color: color-mix(in oklch, var(--brand-success) 55%, var(--border));
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, var(--foreground) 8%, transparent),
+      0 0 0 1px color-mix(in oklch, var(--brand-success) 20%, transparent),
+      0 0 34px -10px color-mix(in oklch, var(--brand-success) calc(65% * var(--crm-glow)), transparent);
+  }
+  body.crm .crm-metric[data-rising] .crm-metric-value {
+    text-shadow: 0 0 calc(26px * var(--crm-glow)) color-mix(in oklch, var(--brand-success) 60%, transparent);
   }
   /* Untoned numbers take the tile's accent as a gradient. */
   body.crm .crm-metric-value:not([data-tone]) {

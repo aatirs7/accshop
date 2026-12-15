@@ -42,8 +42,11 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
 import { MetricCard, type MetricAccent } from "@/components/crm/metric-card";
+import { LiveMoney } from "@/components/crm/live-money";
+import { DashboardLive } from "@/components/crm/dashboard-live";
+import { shopDayStart } from "@/lib/orders/status";
 
-function Stat({ label, value, hint, accent }: { label: string; value: string; hint?: string; accent?: MetricAccent }) {
+function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: string; accent?: MetricAccent }) {
   return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
 }
 
@@ -96,6 +99,11 @@ function profitHint(
   return replCents > 0 ? `${base} · −${formatMoney(replCents)} repl` : base;
 }
 
+/** True when the metrics window includes the whole shop day so far. */
+function coversToday(range: MetricsRange, todayStart: Date): boolean {
+  return (!range.from || range.from <= todayStart) && (!range.to || range.to.getTime() > Date.now());
+}
+
 export default async function AdminOverviewPage({
   searchParams,
 }: {
@@ -104,8 +112,13 @@ export default async function AdminOverviewPage({
   // The layout shows the sign-in form to non-admins; never load data for them.
   if ((await auth())?.user?.role !== "admin") return null;
 
-  const range = parseMetricsRange(await searchParams);
+  const params = await searchParams;
+  const range = parseMetricsRange(params);
   const label = rangeLabel(range);
+  // Remount the money stats when the owner picks another window, so they
+  // replay today's gain rather than "counting up" between ranges.
+  const rangeKey = ["range", "from", "to"].map((k) => String(params[k] ?? "")).join("|");
+  const todayStart = shopDayStart();
 
   const [
     allTime,
@@ -123,6 +136,10 @@ export default async function AdminOverviewPage({
     sources,
     customers,
     comms,
+    siteToday,
+    bulkToday,
+    manualToday,
+    replToday,
   ] = await Promise.all([
     revenueSummary(),
     revenueSummary({ from: range.from, to: range.to }),
@@ -139,6 +156,10 @@ export default async function AdminOverviewPage({
     sourceMix(),
     topCustomers(8),
     commissionSummary(),
+    revenueSummary({ from: todayStart }),
+    bulkSalesSummary({ from: todayStart }),
+    manualOrdersSummary({ from: todayStart }),
+    replacementsSummary({ from: todayStart }),
   ]);
 
   const totalRailRevenue = rails.reduce((s, r) => s + Number(r.revenueCents), 0);
@@ -160,8 +181,23 @@ export default async function AdminOverviewPage({
     manualAllTime.profitCents -
     replAllTime.costCents;
 
+  // What came in today (shop day, New York). The money stats count up by
+  // this much when the Overview opens. The range tiles only replay it when
+  // their window covers the whole of today.
+  const todayRevenue =
+    siteToday.revenueCents + bulkToday.revenueCents + manualToday.amountCents;
+  const todayProfit =
+    siteToday.marginCents +
+    bulkToday.profitCents +
+    manualToday.profitCents -
+    replToday.costCents;
+  const rangeCoversToday = coversToday(range, todayStart);
+  const periodTodayRevenue = rangeCoversToday ? todayRevenue : 0;
+  const periodTodayProfit = rangeCoversToday ? todayProfit : 0;
+
   return (
     <div className="space-y-8">
+      <DashboardLive />
       <PageHeader marker="overview" title="Overview" description={<>Revenue, profit, and where the volume comes from.</>} />
 
       <div className="space-y-3">
@@ -173,10 +209,10 @@ export default async function AdminOverviewPage({
         <p className="text-center font-mono text-xs text-muted-foreground">{describeRange(range)}</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div key={rangeKey} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label={`Revenue (${label})`}
-          value={formatMoney(periodRevenue)}
+          value={<LiveMoney cents={periodRevenue} todayCents={periodTodayRevenue} />}
           hint={`${period.orderCount} orders · ${bulkPeriod.saleCount} bulk${
             manualPeriod.orderCount ? ` · ${manualPeriod.orderCount} manual` : ""
           } · ${period.accountsSold + bulkPeriod.accountsSold} accounts`}
@@ -184,7 +220,7 @@ export default async function AdminOverviewPage({
         <Stat
           label={`Profit (${label})`}
           accent="success"
-          value={formatMoney(periodProfit)}
+          value={<LiveMoney cents={periodProfit} todayCents={periodTodayProfit} />}
           hint={profitHint(
             period.marginCents,
             bulkPeriod.profitCents,
@@ -195,7 +231,7 @@ export default async function AdminOverviewPage({
         <Stat
           label="Revenue (all time)"
           accent="violet"
-          value={formatMoney(allRevenue)}
+          value={<LiveMoney cents={allRevenue} todayCents={todayRevenue} />}
           hint={`${allTime.accountsSold + bulkAllTime.accountsSold} accounts sold · ${splitHint(
             allTime.revenueCents,
             bulkAllTime.revenueCents,
@@ -205,7 +241,7 @@ export default async function AdminOverviewPage({
         <Stat
           label="Profit (all time)"
           accent="cyan"
-          value={formatMoney(allProfit)}
+          value={<LiveMoney cents={allProfit} todayCents={todayProfit} />}
           hint={profitHint(
             allTime.marginCents,
             bulkAllTime.profitCents,
