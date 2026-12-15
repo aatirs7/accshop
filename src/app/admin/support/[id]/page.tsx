@@ -4,6 +4,7 @@ import { requireAdminPage } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { supportDrafts, supportMessages, supportServers, supportTickets } from "@/lib/db/schema";
 import { CATEGORY_LABELS } from "@/lib/support/ai";
+import { LEFT_BY_OWNER } from "@/lib/support/poll";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
 import { DraftCard, TicketControls } from "@/components/crm/support/support-controls";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               ? "Waiting for the student"
               : lastStudent && drafts.some((d) => d.replyToMessageId === lastStudent.discordMessageId && d.reason === "Nothing to answer")
                 ? "Bot read the last message, nothing to answer"
-                : "Bot is handling it";
+                : lastStudent && drafts.some((d) => d.replyToMessageId === lastStudent.discordMessageId && d.reason === LEFT_BY_OWNER)
+                  ? "You left the last message, bot waits for the student"
+                  : "Bot is handling it";
 
   return (
     <div className="space-y-8">
