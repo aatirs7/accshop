@@ -136,7 +136,7 @@ export default async function AdminCustomerDetailPage({
                     {formatMoney(o.totalCents)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{pipelineStage(o).label}</Badge>
+                    <Badge variant="outline" data-stage={pipelineStage(o).key}>{pipelineStage(o).label}</Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatDate(o.createdAt)}

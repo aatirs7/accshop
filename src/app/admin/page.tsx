@@ -41,10 +41,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
-import { MetricCard } from "@/components/crm/metric-card";
+import { MetricCard, type MetricAccent } from "@/components/crm/metric-card";
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return <MetricCard label={label} value={value} sub={hint} />;
+function Stat({ label, value, hint, accent }: { label: string; value: string; hint?: string; accent?: MetricAccent }) {
+  return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
 }
 
 /**
@@ -183,6 +183,7 @@ export default async function AdminOverviewPage({
         />
         <Stat
           label={`Profit (${label})`}
+          accent="success"
           value={formatMoney(periodProfit)}
           hint={profitHint(
             period.marginCents,
@@ -193,6 +194,7 @@ export default async function AdminOverviewPage({
         />
         <Stat
           label="Revenue (all time)"
+          accent="violet"
           value={formatMoney(allRevenue)}
           hint={`${allTime.accountsSold + bulkAllTime.accountsSold} accounts sold · ${splitHint(
             allTime.revenueCents,
@@ -202,6 +204,7 @@ export default async function AdminOverviewPage({
         />
         <Stat
           label="Profit (all time)"
+          accent="cyan"
           value={formatMoney(allProfit)}
           hint={profitHint(
             allTime.marginCents,

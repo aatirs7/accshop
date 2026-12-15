@@ -109,8 +109,8 @@ export default async function OperationsPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard label="Payments to confirm" value={payments.length} sub={payments.length ? `oldest ${age(payments[0].o.createdAt)}` : "none waiting"} tone={payments.length ? "text-brand-warning" : undefined} />
         <MetricCard label="Paid, not delivered" value={undelivered.length} sub={late.length ? `${late.length} past 5 hours` : "none late"} tone={late.length ? "text-brand-warning" : undefined} />
-        <MetricCard label="Open warranty claims" value={claims.length} sub={claims.length ? `oldest ${age(claims[0].c.createdAt)}` : "none open"} />
-        <MetricCard label="Accounts in stock" value={inStock} sub={inStock ? "ready to hand out" : "add stock from a supplier"} tone={inStock ? undefined : "text-brand-warning"} />
+        <MetricCard accent="violet" label="Open warranty claims" value={claims.length} sub={claims.length ? `oldest ${age(claims[0].c.createdAt)}` : "none open"} />
+        <MetricCard label="Accounts in stock" value={inStock} sub={inStock ? "ready to hand out" : "add stock from a supplier"} tone={inStock ? undefined : "text-brand-warning"} accent={inStock ? "success" : "warning"} />
       </div>
 
       <Section title="discord tickets" href="/admin/support" empty="No bot replies waiting and no tickets that need you." count={botQueue.length}>

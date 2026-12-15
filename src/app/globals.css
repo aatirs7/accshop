@@ -189,7 +189,7 @@ body.crm.crm-light {
   --card-foreground: oklch(0.205 0.021 266);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.205 0.021 266);
-  --primary: oklch(0.548 0.171 258);
+  --primary: oklch(0.54 0.19 260);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.966 0.004 260);
   --secondary-foreground: oklch(0.28 0.02 266);
@@ -220,46 +220,54 @@ body.crm.crm-light {
   --brand-surface-raised: var(--accent);
   --brand-success: oklch(0.56 0.14 155);
   --brand-warning: oklch(0.62 0.15 65);
+  --crm-violet: oklch(0.54 0.2 296);
+  --crm-cyan: oklch(0.6 0.12 210);
+  --crm-glow: 0.45;
 }
 body.crm.crm-dark {
   color-scheme: dark;
-  --background: oklch(0.171 0.012 266);
-  --foreground: oklch(0.961 0.004 260);
-  --card: oklch(0.206 0.014 266);
-  --card-foreground: oklch(0.961 0.004 260);
-  --popover: oklch(0.206 0.014 266);
-  --popover-foreground: oklch(0.961 0.004 260);
-  --primary: oklch(0.704 0.152 256);
-  --primary-foreground: oklch(0.171 0.02 266);
-  --secondary: oklch(0.266 0.014 266);
-  --secondary-foreground: oklch(0.961 0.004 260);
-  --muted: oklch(0.266 0.014 266);
-  --muted-foreground: oklch(0.712 0.015 258);
-  --accent: oklch(0.286 0.017 266);
-  --accent-foreground: oklch(0.961 0.004 260);
-  --destructive: oklch(0.662 0.19 22);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.704 0.152 256);
-  --chart-1: oklch(0.704 0.152 256);
-  --chart-2: oklch(0.7 0.14 200);
-  --chart-3: oklch(0.72 0.16 150);
-  --chart-4: oklch(0.78 0.16 70);
-  --chart-5: oklch(0.68 0.2 20);
+  /* Deep indigo-black base with lifted, faintly violet surfaces. */
+  --background: oklch(0.135 0.024 274);
+  --foreground: oklch(0.97 0.006 270);
+  --card: oklch(0.172 0.028 274);
+  --card-foreground: oklch(0.97 0.006 270);
+  --popover: oklch(0.182 0.03 274);
+  --popover-foreground: oklch(0.97 0.006 270);
+  --primary: oklch(0.72 0.17 252);
+  --primary-foreground: oklch(0.14 0.03 270);
+  --secondary: oklch(0.232 0.032 274);
+  --secondary-foreground: oklch(0.97 0.006 270);
+  --muted: oklch(0.232 0.032 274);
+  --muted-foreground: oklch(0.74 0.03 268);
+  --accent: oklch(0.255 0.04 276);
+  --accent-foreground: oklch(0.97 0.006 270);
+  --destructive: oklch(0.68 0.21 18);
+  --border: oklch(0.78 0.07 275 / 12%);
+  --input: oklch(0.78 0.07 275 / 16%);
+  --ring: oklch(0.72 0.17 252);
+  --chart-1: oklch(0.72 0.17 252);
+  --chart-2: oklch(0.68 0.2 296);
+  --chart-3: oklch(0.8 0.17 160);
+  --chart-4: oklch(0.83 0.15 78);
+  --chart-5: oklch(0.7 0.21 12);
   --radius: 0.5rem;
-  --sidebar: oklch(0.171 0.012 266);
-  --sidebar-foreground: oklch(0.961 0.004 260);
-  --sidebar-primary: oklch(0.704 0.152 256);
-  --sidebar-primary-foreground: oklch(0.171 0.02 266);
-  --sidebar-accent: oklch(0.286 0.017 266);
-  --sidebar-accent-foreground: oklch(0.961 0.004 260);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.704 0.152 256);
+  --sidebar: oklch(0.135 0.024 274);
+  --sidebar-foreground: oklch(0.97 0.006 270);
+  --sidebar-primary: oklch(0.72 0.17 252);
+  --sidebar-primary-foreground: oklch(0.14 0.03 270);
+  --sidebar-accent: oklch(0.255 0.04 276);
+  --sidebar-accent-foreground: oklch(0.97 0.006 270);
+  --sidebar-border: oklch(0.78 0.07 275 / 12%);
+  --sidebar-ring: oklch(0.72 0.17 252);
   --brand-gold: var(--primary);
-  --brand-gold-dim: oklch(0.6 0.12 256);
+  --brand-gold-dim: oklch(0.6 0.14 256);
   --brand-surface-raised: var(--accent);
-  --brand-success: oklch(0.75 0.14 155);
-  --brand-warning: oklch(0.8 0.13 75);
+  --brand-success: oklch(0.8 0.17 158);
+  --brand-warning: oklch(0.83 0.15 75);
+  /* Second accents and how strong glows are in this theme. */
+  --crm-violet: oklch(0.68 0.2 296);
+  --crm-cyan: oklch(0.82 0.13 205);
+  --crm-glow: 1;
 }
 body.crm h1,
 body.crm h2,
@@ -285,8 +293,10 @@ body.crm::before {
 }
 body.crm.crm-dark::before {
   background:
-    radial-gradient(1100px 640px at 92% -8%, color-mix(in oklch, var(--primary) 15%, transparent), transparent 56%),
-    radial-gradient(900px 560px at -6% 108%, color-mix(in oklch, var(--primary) 10%, transparent), transparent 60%);
+    radial-gradient(1000px 620px at 88% -10%, color-mix(in oklch, var(--primary) 20%, transparent), transparent 58%),
+    radial-gradient(820px 560px at 4% -6%, color-mix(in oklch, var(--crm-violet) 14%, transparent), transparent 60%),
+    radial-gradient(900px 600px at -6% 108%, color-mix(in oklch, var(--crm-cyan) 8%, transparent), transparent 60%),
+    linear-gradient(to bottom, transparent, color-mix(in oklch, black 30%, transparent));
 }
 body.crm::after {
   content: "";
@@ -309,5 +319,180 @@ body.crm::after {
 @media (prefers-reduced-motion: no-preference) {
   body.crm main > * {
     animation: crm-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * CRM surfaces: gradients and glows on the shared pieces (cards, metric
+ * tiles, buttons, badges, inputs, tables, nav, bars). In the components
+ * layer so any utility class a page sets still wins. Glows scale with
+ * --crm-glow (full in dark, softer in light).
+ * ------------------------------------------------------------------------ */
+@layer components {
+  /* Cards: a faint top light and an accent-tinted edge. */
+  body.crm [data-slot="card"] {
+    background-image:
+      radial-gradient(120% 80% at 50% 0%, color-mix(in oklch, var(--primary) calc(7% * var(--crm-glow)), transparent), transparent 70%),
+      linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 3%, transparent), transparent 40%);
+    --tw-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, var(--foreground) 6%, transparent),
+      0 18px 40px -24px color-mix(in oklch, black 70%, transparent);
+  }
+  body.crm.crm-dark [data-slot="card"] {
+    --tw-ring-color: color-mix(in oklch, var(--crm-violet) 18%, transparent);
+  }
+
+  /* Metric tiles: accent hairline on top, glow behind the number. */
+  body.crm .crm-metric {
+    --m: var(--primary);
+    --m2: var(--crm-violet);
+    background-image:
+      radial-gradient(90% 70% at 50% 0%, color-mix(in oklch, var(--m) calc(16% * var(--crm-glow)), transparent), transparent 72%),
+      linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 3%, transparent), transparent 50%);
+    border-color: color-mix(in oklch, var(--m) 26%, var(--border));
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, var(--foreground) 6%, transparent),
+      0 0 0 1px color-mix(in oklch, var(--m) 6%, transparent),
+      0 20px 44px -26px color-mix(in oklch, var(--m) calc(55% * var(--crm-glow)), transparent);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  }
+  body.crm .crm-metric::before {
+    content: "";
+    position: absolute;
+    inset: 0 18% auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--m), var(--m2), transparent);
+    opacity: 0.9;
+  }
+  body.crm .crm-metric:hover {
+    border-color: color-mix(in oklch, var(--m) 45%, var(--border));
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, var(--foreground) 8%, transparent),
+      0 0 0 1px color-mix(in oklch, var(--m) 12%, transparent),
+      0 22px 50px -22px color-mix(in oklch, var(--m) calc(70% * var(--crm-glow)), transparent);
+  }
+  body.crm .crm-metric[data-accent="success"] { --m: var(--brand-success); --m2: var(--crm-cyan); }
+  body.crm .crm-metric[data-accent="violet"] { --m: var(--crm-violet); --m2: var(--primary); }
+  body.crm .crm-metric[data-accent="cyan"] { --m: var(--crm-cyan); --m2: var(--brand-success); }
+  body.crm .crm-metric[data-accent="warning"] { --m: var(--brand-warning); --m2: var(--destructive); }
+  body.crm .crm-metric-value {
+    text-shadow: 0 0 calc(22px * var(--crm-glow)) color-mix(in oklch, var(--m) 45%, transparent);
+  }
+  /* Untoned numbers take the tile's accent as a gradient. */
+  body.crm .crm-metric-value:not([data-tone]) {
+    background-image: linear-gradient(100deg, var(--foreground) 10%, color-mix(in oklch, var(--m) 70%, var(--foreground)) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  body.crm.crm-dark .crm-metric-value:not([data-tone]) {
+    background-image: linear-gradient(100deg, var(--foreground) 0%, color-mix(in oklch, var(--m) 85%, white) 100%);
+  }
+
+  /* Primary buttons: accent gradient with a soft glow. */
+  body.crm [data-slot="button"][data-variant="default"] {
+    background-image: linear-gradient(135deg, color-mix(in oklch, var(--primary) 92%, white), var(--primary) 45%, color-mix(in oklch, var(--crm-violet) 80%, var(--primary)));
+    --tw-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, white 22%, transparent),
+      0 6px 20px -6px color-mix(in oklch, var(--primary) calc(70% * var(--crm-glow)), transparent);
+  }
+  body.crm [data-slot="button"][data-variant="default"]:hover {
+    filter: brightness(1.08) saturate(1.05);
+    --tw-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, white 26%, transparent),
+      0 8px 28px -6px color-mix(in oklch, var(--primary) calc(85% * var(--crm-glow)), transparent);
+  }
+  body.crm [data-slot="button"][data-variant="destructive"] {
+    --tw-shadow: 0 0 0 1px color-mix(in oklch, var(--destructive) 25%, transparent);
+  }
+  body.crm [data-slot="button"][data-variant="outline"]:hover {
+    border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+  }
+
+  /* Inputs: accent focus glow. */
+  body.crm :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible {
+    --tw-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) calc(18% * var(--crm-glow)), transparent), 0 0 18px -4px color-mix(in oklch, var(--primary) calc(45% * var(--crm-glow)), transparent);
+  }
+
+  /* Tables: mono headers, accent hover. */
+  body.crm [data-slot="table-head"] {
+    font-family: var(--font-geist-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  body.crm [data-slot="table-row"]:hover {
+    background-color: color-mix(in oklch, var(--primary) 6%, transparent);
+  }
+
+  /* Bars and fills: accent gradient. */
+  body.crm .bg-brand-gold {
+    background-image: linear-gradient(90deg, var(--primary), var(--crm-violet));
+    box-shadow: 0 0 calc(12px * var(--crm-glow)) color-mix(in oklch, var(--primary) 45%, transparent);
+  }
+  body.crm .bg-brand-success {
+    box-shadow: 0 0 calc(12px * var(--crm-glow)) color-mix(in oklch, var(--brand-success) 45%, transparent);
+  }
+  body.crm .text-brand-success,
+  body.crm .text-brand-gold {
+    text-shadow: 0 0 calc(14px * var(--crm-glow)) color-mix(in oklch, currentColor 40%, transparent);
+  }
+
+  /* Status dots glow in their own colour. */
+  body.crm span.rounded-full.size-2:is(.bg-brand-warning, .bg-primary\/60) {
+    box-shadow: 0 0 calc(8px * var(--crm-glow)) currentColor;
+  }
+  body.crm span.rounded-full.size-2.bg-brand-warning { color: var(--brand-warning); }
+  body.crm span.rounded-full.size-2.bg-primary\/60 { color: var(--primary); }
+
+  /* Order stage badges: one colour per stage. */
+  body.crm [data-slot="badge"][data-stage] {
+    --s: var(--muted-foreground);
+    color: color-mix(in oklch, var(--s) 85%, var(--foreground));
+    border-color: color-mix(in oklch, var(--s) 40%, transparent);
+    background-color: color-mix(in oklch, var(--s) 12%, transparent);
+    box-shadow: 0 0 calc(12px * var(--crm-glow)) -2px color-mix(in oklch, var(--s) 40%, transparent);
+  }
+  body.crm [data-slot="badge"][data-stage="awaiting_payment"] { --s: var(--brand-warning); }
+  body.crm [data-slot="badge"][data-stage="sourcing"] { --s: var(--crm-violet); }
+  body.crm [data-slot="badge"][data-stage="credentials_ready"] { --s: var(--crm-cyan); }
+  body.crm [data-slot="badge"][data-stage="warranty_active"] { --s: var(--brand-success); }
+  body.crm [data-slot="badge"][data-stage="refunded"],
+  body.crm [data-slot="badge"][data-stage="cancelled"] { --s: var(--destructive); }
+  body.crm [data-slot="badge"][data-stage="warranty_expired"] { box-shadow: none; }
+
+  /* Top menu: the current page gets an accent wash and underline glow. */
+  body.crm header a[aria-current="page"] {
+    position: relative;
+  }
+  body.crm header nav a[aria-current="page"]:not(.font-mono)::after {
+    content: "";
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    bottom: 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--primary), var(--crm-violet));
+    box-shadow: 0 0 calc(10px * var(--crm-glow)) var(--primary);
+  }
+  body.crm header {
+    box-shadow: 0 1px 0 0 color-mix(in oklch, var(--primary) 10%, transparent), 0 12px 30px -20px color-mix(in oklch, black 80%, transparent);
+  }
+
+  /* Dialogs and menus float on the same deep surface. */
+  body.crm :is([data-slot="dialog-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"]) {
+    background-image: radial-gradient(120% 60% at 50% 0%, color-mix(in oklch, var(--primary) calc(8% * var(--crm-glow)), transparent), transparent 70%);
+    --tw-shadow: 0 24px 60px -20px color-mix(in oklch, black 75%, transparent), 0 0 0 1px color-mix(in oklch, var(--crm-violet) 14%, transparent);
+  }
+
+  /* Page title: a subtle gradient. */
+  body.crm main h1 {
+    background-image: linear-gradient(100deg, var(--foreground) 30%, color-mix(in oklch, var(--primary) 60%, var(--foreground)) 70%, color-mix(in oklch, var(--crm-violet) 55%, var(--foreground)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 }

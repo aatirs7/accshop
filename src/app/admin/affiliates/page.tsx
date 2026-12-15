@@ -22,10 +22,10 @@ import { ConfirmAction } from "@/components/admin/affiliates/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/crm/page-header";
-import { MetricCard } from "@/components/crm/metric-card";
+import { MetricCard, type MetricAccent } from "@/components/crm/metric-card";
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return <MetricCard label={label} value={value} sub={hint} />;
+function Stat({ label, value, hint, accent }: { label: string; value: string; hint?: string; accent?: MetricAccent }) {
+  return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
 }
 
 function dayLabel(dayKey: string): string {
@@ -195,20 +195,23 @@ export default async function AdminAffiliatesPage() {
         />
         <Stat
           label="Affiliate sales"
+          accent="violet"
           value={String(salesCount)}
           hint={`${accountsSold} account${accountsSold === 1 ? "" : "s"} sold, not counting reversals`}
         />
         <Stat
           label="Pending approval"
+          accent="warning"
           value={formatMoney(pendingCents)}
           hint={`${pendingQueue.length} commission${pendingQueue.length === 1 ? "" : "s"}`}
         />
         <Stat
           label="Approved, awaiting payout"
+          accent="cyan"
           value={formatMoney(approvedCents)}
           hint={`${approvedQueue.length} commission${approvedQueue.length === 1 ? "" : "s"}`}
         />
-        <Stat label="Paid out" value={formatMoney(paidCents)} hint="All time" />
+        <Stat accent="success" label="Paid out" value={formatMoney(paidCents)} hint="All time" />
         <Stat
           label="LIVE this week"
           value={formatDuration(weekMinutes)}

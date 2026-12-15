@@ -104,7 +104,7 @@ export function AppNav({
                   <DropdownMenuTrigger
                     className={cn(
                       "flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[14px] font-medium outline-none transition-colors xl:px-3 xl:text-[15px]",
-                      current ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+                      current ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {m.label}
@@ -165,9 +165,10 @@ export function AppNav({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center rounded-md px-3 py-2.5 font-mono text-[13px] uppercase tracking-[0.12em] transition-colors",
-                  active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                 )}
               >
                 {active && <span className="mr-2 text-primary">▸</span>}
@@ -188,7 +189,7 @@ function NavLink({ item, active }: { item: Item; active: boolean }) {
       aria-current={active ? "page" : undefined}
       className={cn(
         "rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors xl:px-3 xl:text-[15px]",
-        active ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+        active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {item.label}
