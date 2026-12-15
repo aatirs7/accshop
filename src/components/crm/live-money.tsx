@@ -19,15 +19,17 @@ function prefersReducedMotion(): boolean {
 /**
  * A money stat that counts up when it grows.
  *
- * On open it counts from (total minus what came in today) up to the total,
- * so a day with sales replays that day's gain. While the page stays open,
- * any later increase (a refresh after a sale) counts up from the number on
- * screen. Each rise gives the stat tile a short green glow. Decreases and
- * reduced-motion users just get the new number. Screen readers always read
- * the real total.
+ * On open it always counts up. When money came in over the last 24 hours it
+ * counts from (total minus that gain) up to the total with a green glow, so
+ * the owner sees how much the number grew. With no gain it counts up from
+ * zero without the glow. While the page stays open, any later increase (a
+ * refresh after a sale) counts up from the number on screen with the glow.
+ * Decreases and reduced-motion users just get the new number. Screen readers
+ * always read the real total.
  */
 export function LiveMoney({ cents, todayCents = 0 }: { cents: number; todayCents?: number }) {
-  const start = todayCents > 0 ? cents - todayCents : cents;
+  const gained = todayCents > 0;
+  const start = gained ? Math.max(0, cents - todayCents) : Math.min(0, cents);
   // What the server paints before hydration, so the count-up starts clean
   // instead of flashing the total first. Kept fixed so React never rewrites
   // the text the animation owns.
@@ -50,7 +52,9 @@ export function LiveMoney({ cents, todayCents = 0 }: { cents: number; todayCents
     }
 
     const duration = opening ? OPEN_MS : LIVE_MS;
-    if (tile) {
+    // Green glow only for a real increase, not the plain reveal on open.
+    const glow = !opening || gained;
+    if (tile && glow) {
       clearTimeout(glowTimer.current);
       tile.dataset.rising = "";
     }
@@ -85,7 +89,7 @@ export function LiveMoney({ cents, todayCents = 0 }: { cents: number; todayCents
     frame = requestAnimationFrame(tick);
     endGlow(duration + GLOW_TAIL_MS);
     return () => cancelAnimationFrame(frame);
-  }, [cents, start]);
+  }, [cents, start, gained]);
 
   return (
     <>

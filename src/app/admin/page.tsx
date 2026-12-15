@@ -44,7 +44,6 @@ import { PageHeader } from "@/components/crm/page-header";
 import { MetricCard, type MetricAccent } from "@/components/crm/metric-card";
 import { LiveMoney } from "@/components/crm/live-money";
 import { DashboardLive } from "@/components/crm/dashboard-live";
-import { shopDayStart } from "@/lib/orders/status";
 
 function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: string; accent?: MetricAccent }) {
   return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
@@ -99,9 +98,14 @@ function profitHint(
   return replCents > 0 ? `${base} · −${formatMoney(replCents)} repl` : base;
 }
 
-/** True when the metrics window includes the whole shop day so far. */
-function coversToday(range: MetricsRange, todayStart: Date): boolean {
-  return (!range.from || range.from <= todayStart) && (!range.to || range.to.getTime() > Date.now());
+/** Start of the rolling last 24 hours that the count-up replays. */
+function last24hStart(): Date {
+  return new Date(Date.now() - 24 * 60 * 60 * 1000);
+}
+
+/** True when the metrics window runs up to now, so recent sales are in it. */
+function coversToday(range: MetricsRange): boolean {
+  return !range.to || range.to.getTime() > Date.now();
 }
 
 export default async function AdminOverviewPage({
@@ -118,7 +122,9 @@ export default async function AdminOverviewPage({
   // Remount the money stats when the owner picks another window, so they
   // replay today's gain rather than "counting up" between ranges.
   const rangeKey = ["range", "from", "to"].map((k) => String(params[k] ?? "")).join("|");
-  const todayStart = shopDayStart();
+  // The count-up shows what came in over the last 24 hours (rolling, like the
+  // Today filter), so it plays at any hour, not only after a New York midnight.
+  const todayStart = last24hStart();
 
   const [
     allTime,
@@ -181,9 +187,9 @@ export default async function AdminOverviewPage({
     manualAllTime.profitCents -
     replAllTime.costCents;
 
-  // What came in today (shop day, New York). The money stats count up by
-  // this much when the Overview opens. The range tiles only replay it when
-  // their window covers the whole of today.
+  // What came in over the last 24 hours. The money stats count up by this
+  // much when the Overview opens. The range tiles only replay it when their
+  // window runs up to now (a shorter window counts up from zero).
   const todayRevenue =
     siteToday.revenueCents + bulkToday.revenueCents + manualToday.amountCents;
   const todayProfit =
@@ -191,7 +197,7 @@ export default async function AdminOverviewPage({
     bulkToday.profitCents +
     manualToday.profitCents -
     replToday.costCents;
-  const rangeCoversToday = coversToday(range, todayStart);
+  const rangeCoversToday = coversToday(range);
   const periodTodayRevenue = rangeCoversToday ? todayRevenue : 0;
   const periodTodayProfit = rangeCoversToday ? todayProfit : 0;
 
