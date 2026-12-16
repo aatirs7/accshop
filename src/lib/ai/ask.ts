@@ -15,7 +15,6 @@ import {
   orders,
   partnerApplications,
   products,
-  promoCodeSettings,
   stockAccounts,
   suppliers,
   users,
@@ -30,7 +29,7 @@ import {
   topCustomers,
 } from "@/lib/db/queries/reporting";
 import { demoUserIds, testBuyerUserIds } from "@/lib/db/queries/demo-exclusion";
-import { PROMO_CODES } from "@/lib/promo-codes";
+import { allPromoCodes } from "@/lib/promo-status";
 import { WARRANTY_DAYS } from "@/lib/orders/status";
 import { env } from "@/lib/env";
 import { recordUsage } from "./usage";
@@ -396,14 +395,14 @@ const LOOKUPS: Lookup[] = [
   {
     tool: tool("promo_codes", "Promo codes: how much each takes off, whether it is on or off, and how many paid orders used it.", {}),
     run: async () => {
-      const [settings, used] = await Promise.all([
-        db.select().from(promoCodeSettings),
+      const [codes, used] = await Promise.all([
+        allPromoCodes(),
         db.select({ code: orders.discountCode, n: count() }).from(orders).where(and(eq(orders.paymentStatus, "paid"), sql`${orders.discountCode} is not null`)).groupBy(orders.discountCode),
       ]);
-      return Object.entries(PROMO_CODES).map(([code, cents]) => ({
+      return codes.map(({ code, cents, active }) => ({
         code,
         takes_off: money(cents),
-        on: settings.find((s) => s.code === code)?.active ?? true,
+        on: active,
         paid_orders: Number(used.find((u) => (u.code ?? "").toUpperCase() === code)?.n ?? 0),
       }));
     },

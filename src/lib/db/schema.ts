@@ -833,6 +833,12 @@ export const promoCodeSettings = pgTable("promo_code_settings", {
   code: text("code").primaryKey(),
   active: boolean("active").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).defaultNow(),
+  /**
+   * Set only for codes the owner created in admin: how much the code takes
+   * off, in cents. Null for the built-in codes in `PROMO_CODES`, whose rows
+   * only carry the on/off switch.
+   */
+  amountCents: integer("amount_cents"),
 });
 
 // ---------------------------------------------------------------------------

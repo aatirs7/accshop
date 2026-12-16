@@ -1,0 +1,1 @@
+ALTER TABLE "promo_code_settings" ADD COLUMN "amount_cents" integer;

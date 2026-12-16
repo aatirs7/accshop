@@ -3,10 +3,10 @@ import { and, count, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { formatMoney } from "@/lib/format";
-import { PROMO_CODES } from "@/lib/promo-codes";
-import { disabledPromoCodes } from "@/lib/promo-status";
+import { allPromoCodes } from "@/lib/promo-status";
 import { setPromoCodeActive } from "@/actions/admin/promo-codes";
 import { ActionButton } from "@/components/admin/action-button";
+import { PromoCodeForm } from "@/components/admin/promo-code-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -23,8 +23,8 @@ export const metadata = { title: "Promo codes" };
 
 export default async function PromoCodesPage() {
   await requireAdminPage();
-  const [off, uses] = await Promise.all([
-    disabledPromoCodes(),
+  const [all, uses] = await Promise.all([
+    allPromoCodes(),
     db
       .select({ code: orders.discountCode, n: count() })
       .from(orders)
@@ -32,15 +32,24 @@ export default async function PromoCodesPage() {
       .groupBy(orders.discountCode),
   ]);
   const usedBy = new Map(uses.map((u) => [u.code, u.n]));
-  const codes = Object.entries(PROMO_CODES).sort((a, b) => a[1] - b[1]);
+  const codes = all.sort((a, b) => a.cents - b.cents || a.code.localeCompare(b.code));
+  const onCount = codes.filter((c) => c.active).length;
 
   return (
     <div className="space-y-8">
-      <PageHeader marker="promo codes" title="Promo codes" description={<>Turn a code off and it stops working at checkout right away. Turn it back on any time.</>} />
+      <PageHeader marker="promo codes" title="Promo codes" description={<>Make a new code any time and it works at checkout right away. Turn a code off and it stops working; turn it back on any time.</>} />
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">New promo code</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <PromoCodeForm />
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {codes.length - off.size} of {codes.length} codes on
+            {onCount} of {codes.length} codes on
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -55,8 +64,7 @@ export default async function PromoCodesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {codes.map(([code, cents]) => {
-                const on = !off.has(code);
+              {codes.map(({ code, cents, active: on }) => {
                 return (
                   <TableRow key={code}>
                     <TableCell className="font-mono text-brand-gold">{code}</TableCell>
