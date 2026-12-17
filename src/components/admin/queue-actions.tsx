@@ -16,7 +16,6 @@ import {
   approveSubmission,
   createSupplier,
   createTestimonial,
-  deleteStockAccount,
   rejectSubmission,
   resetSupplierAccessLink,
   toggleSupplierActive,
@@ -680,45 +679,5 @@ export function TestimonialAdminItem({
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-export function StockAccountRow({
-  id,
-  productName,
-  supplierName,
-  fingerprint,
-  addedLabel,
-  used,
-}: {
-  id: string;
-  productName: string;
-  supplierName: string;
-  fingerprint: string | null;
-  addedLabel: string;
-  used: boolean;
-}) {
-  return (
-    <TableRow>
-      <TableCell className="font-medium">{productName}</TableCell>
-      <TableCell className="text-muted-foreground">{supplierName}</TableCell>
-      <TableCell className="text-muted-foreground">{fingerprint ?? "-"}</TableCell>
-      <TableCell className="text-muted-foreground">{addedLabel}</TableCell>
-      <TableCell>
-        <Badge variant="outline">{used ? "Assigned" : "In stock"}</Badge>
-      </TableCell>
-      <TableCell className="text-right">
-        {!used && (
-          <ActionButton
-            action={deleteStockAccount.bind(null, id)}
-            variant="destructive"
-            confirmText="Remove this account from stock?"
-            successText="Removed"
-          >
-            Delete
-          </ActionButton>
-        )}
-      </TableCell>
-    </TableRow>
   );
 }

@@ -170,7 +170,7 @@ export async function resetSupplierAccessLink(
   return { ok: true };
 }
 
-/** Removes a bad/duplicate stock entry a supplier loaded in by mistake. */
+/** Removes a rejected stock entry a supplier loaded in by mistake. */
 export async function deleteStockAccount(stockId: string): Promise<ActionResult> {
   const admin = await requireAdmin();
   const row = await db.query.stockAccounts.findFirst({
@@ -178,6 +178,8 @@ export async function deleteStockAccount(stockId: string): Promise<ActionResult>
   });
   if (!row) return { ok: false, error: "Not found." };
   if (row.used) return { ok: false, error: "Already assigned to an order." };
+  // Records are kept: only an account already rejected in review can go.
+  if (row.reviewStatus !== "rejected") return { ok: false, error: "Reject it first, then delete." };
   await db.delete(stockAccounts).where(eq(stockAccounts.id, stockId));
   await audit({
     actorUserId: admin.id,

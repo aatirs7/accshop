@@ -114,6 +114,15 @@ export const stockLevel = pgEnum("stock_level", [
   "low",
   "extremely_low",
 ]);
+// Review state of a supplier-loaded stock account. Only "approved" counts as
+// available stock. Rows that existed before review was added default to
+// "legacy_unverified" and must be reviewed before they count.
+export const stockReviewStatus = pgEnum("stock_review_status", [
+  "legacy_unverified",
+  "pending",
+  "approved",
+  "rejected",
+]);
 export const submissionStatus = pgEnum("submission_status", [
   "new",
   "approved",
@@ -280,11 +289,43 @@ export const stockAccounts = pgTable(
     usedByDeliverableId: text("used_by_deliverable_id").references(
       () => deliverables.id,
     ),
+    // --- Review (release 1 of Inventory and Suppliers) ---
+    reviewStatus: stockReviewStatus("review_status")
+      .notNull()
+      .default("legacy_unverified"),
+    // "email" | "phone": which contact the student signs in with.
+    contactKind: text("contact_kind"),
+    // "code_link" | "mailbox_password": how the verification code is reached.
+    codeMethod: text("code_method"),
+    // Keyed HMACs of the normalized username / contact, for duplicate checks
+    // without decrypting. Never the values themselves.
+    usernameHash: text("username_hash"),
+    contactHash: text("contact_hash"),
+    batchId: text("batch_id"),
+    // Set when a submission partly matches an existing account (same
+    // username or same email/phone, not both). Reason is admin-only.
+    flagged: boolean("flagged").notNull().default(false),
+    flagReason: text("flag_reason"),
+    mailboxConfirmed: boolean("mailbox_confirmed").notNull().default(false),
+    checkAccessVerified: boolean("check_access_verified").notNull().default(false),
+    checkShopEligible: boolean("check_shop_eligible").notNull().default(false),
+    checkInboxPrivacy: boolean("check_inbox_privacy").notNull().default(false),
+    checkDevice: boolean("check_device").notNull().default(false),
+    reviewedByUserId: text("reviewed_by_user_id").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
+    // Internal only, never shown to the supplier.
+    rejectionReason: text("rejection_reason"),
     createdAt: createdAt(),
   },
   (t) => [
     index("stock_accounts_product_idx").on(t.productId, t.used),
     index("stock_accounts_supplier_idx").on(t.supplierId),
+    index("stock_accounts_review_idx").on(t.reviewStatus, t.used),
+    index("stock_accounts_username_hash_idx").on(t.usernameHash),
+    index("stock_accounts_contact_hash_idx").on(t.contactHash),
+    // Same username AND same email/phone can only be loaded once, even under
+    // two submissions racing each other.
+    uniqueIndex("stock_accounts_identity_uq").on(t.usernameHash, t.contactHash),
   ],
 );
 

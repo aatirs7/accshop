@@ -1,0 +1,209 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  approveStockAccount,
+  rejectStockAccount,
+  revealStockSecret,
+  setStockCheck,
+} from "@/actions/admin/inventory";
+import { deleteStockAccount } from "@/actions/admin/catalog";
+import { MASK } from "@/lib/inventory/shared";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+
+type Checks = { accessVerified: boolean; shopEligible: boolean; inboxPrivacy: boolean; device: boolean };
+
+/** Copies a value fetched from the server. Uses a pending ClipboardItem so
+ *  iOS Safari keeps the tap as the user gesture. */
+async function copyFromServer(fetchValue: () => Promise<string | null>): Promise<boolean> {
+  let result: string | null = null;
+  const pending = fetchValue().then((v) => {
+    result = v;
+    if (v == null) throw new Error("no value");
+    return new Blob([v], { type: "text/plain" });
+  });
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": pending })]);
+      return true;
+    }
+  } catch {
+    // fall through to writeText
+  }
+  try {
+    await pending.catch(() => null);
+    if (result == null) return false;
+    await navigator.clipboard.writeText(result);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function SecretField({ id, field, label }: { id: string; field: string; label: string }) {
+  const [value, setValue] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const fetchValue = async (mode: "reveal" | "copy") => {
+    const r = await revealStockSecret(id, field, mode);
+    if (!r.ok) {
+      toast.error(r.error);
+      return null;
+    }
+    return r.value;
+  };
+
+  return (
+    <div>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
+      <div className="mt-1 flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 bg-background px-3 py-2 font-mono text-sm">
+          {value ?? MASK}
+        </code>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={async () => {
+            if (value != null) return setValue(null);
+            setBusy(true);
+            setValue(await fetchValue("reveal"));
+            setBusy(false);
+          }}
+        >
+          {value != null ? "Hide" : "Reveal"}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const ok = await copyFromServer(() => fetchValue("copy"));
+            setBusy(false);
+            if (ok) toast.success("Copied");
+          }}
+        >
+          Copy
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function StockReview({
+  id,
+  fields,
+  status,
+  used,
+  checks,
+  checkLabels,
+}: {
+  id: string;
+  fields: { field: string; label: string }[];
+  status: string;
+  used: boolean;
+  checks: Checks;
+  checkLabels: Record<keyof Checks, string>;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [reason, setReason] = useState("");
+  const underReview = !used && (status === "pending" || status === "legacy_unverified");
+  const allChecked = Object.values(checks).every(Boolean);
+
+  const run = (fn: () => Promise<{ ok: boolean; error?: string }>, success: string) =>
+    startTransition(async () => {
+      const r = await fn();
+      if (r.ok) {
+        toast.success(success);
+        router.refresh();
+      } else toast.error(r.error ?? "Something went wrong.");
+    });
+
+  return (
+    <>
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          <p className="text-center text-xs text-muted-foreground">Hidden by default. Each reveal or copy is recorded (who, when, which field), never the value.</p>
+          {fields.map((f) => (
+            <SecretField key={f.field} id={id} field={f.field} label={f.label} />
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          <p className="text-center text-xs uppercase tracking-wider text-muted-foreground">Review checklist</p>
+          <div className="space-y-2">
+            {(Object.keys(checkLabels) as (keyof Checks)[]).map((k) => (
+              <label key={k} className="flex min-h-11 items-center gap-3 rounded-md border border-border/60 px-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0"
+                  checked={checks[k]}
+                  disabled={!underReview || pending}
+                  onChange={(e) => run(() => setStockCheck(id, k, e.target.checked), "Saved")}
+                />
+                {checkLabels[k]}
+              </label>
+            ))}
+          </div>
+
+          {underReview && (
+            <Button
+              className="h-11 w-full"
+              disabled={!allChecked || pending}
+              onClick={() => run(() => approveStockAccount(id), "Approved. It now counts as ready stock.")}
+            >
+              {allChecked ? "Approve" : "Tick all four checks to approve"}
+            </Button>
+          )}
+
+          {!used && status !== "rejected" && (
+            <div className="space-y-2 border-t border-border/60 pt-4">
+              <Textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Reason for rejecting (internal, the supplier doesn't see it)"
+                rows={2}
+              />
+              <Button
+                variant="destructive"
+                className="h-11 w-full"
+                disabled={pending || reason.trim().length < 3}
+                onClick={() => run(() => rejectStockAccount(id, reason), "Rejected")}
+              >
+                {status === "approved" ? "Pull from stock and reject" : "Reject"}
+              </Button>
+            </div>
+          )}
+
+          {!used && status === "rejected" && (
+            <Button
+              variant="outline"
+              className="h-11 w-full"
+              disabled={pending}
+              onClick={() => {
+                if (!window.confirm("Delete this rejected account for good?")) return;
+                startTransition(async () => {
+                  const r = await deleteStockAccount(id);
+                  if (r.ok) {
+                    toast.success("Deleted");
+                    router.push("/admin/inventory");
+                  } else toast.error(r.error);
+                });
+              }}
+            >
+              Delete rejected account
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}
