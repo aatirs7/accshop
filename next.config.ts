@@ -41,6 +41,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Design choices we send the client open on this site's own address.
+  async rewrites() {
+    return [{ source: "/designs/:path*", destination: "https://elysiumbuilds.dev/designs/:path*" }];
+  },
   // PGlite (embedded dev DB) loads WASM from disk — it must not be bundled.
   serverExternalPackages: ["@electric-sql/pglite"],
   // Startup migrations (src/instrumentation.ts) read these raw .sql files
