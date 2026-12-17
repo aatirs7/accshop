@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { checkPromo } from "@/actions/check-promo";
 import { startCheckout, type CheckoutResult } from "@/actions/checkout";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -35,13 +36,12 @@ export function CheckoutForm(props: {
   initialVariantId: string | null;
   initialReferralCode: string | null;
   methods: CheckoutMethod[];
-  /** Promo codes that are switched on, for the price preview only. */
-  promoCodes: Record<string, number>;
 }) {
   const [quantity, setQuantity] = useState(1);
   const [variantId, setVariantId] = useState(props.initialVariantId ?? "");
   const [method, setMethod] = useState(props.methods[0]?.id ?? "");
   const [promoCode, setPromoCode] = useState("");
+  const [checked, setChecked] = useState<{ code: string; cents: number | null } | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [state, action, pending] = useActionState<CheckoutResult | null, FormData>(
     startCheckout,
@@ -62,10 +62,30 @@ export function CheckoutForm(props: {
   const unitCents = baseUnit + (variant?.priceDeltaCents ?? 0);
   const subtotal = unitCents * quantity;
 
-  // Preview only, mirrors the server-side check in startCheckout.
+  // Preview only: startCheckout decides the real discount. The typed code is
+  // checked on the server, so the page never holds the list of codes.
   const appliedCode = promoCode.trim().toUpperCase();
-  const promoValue = props.promoCodes[appliedCode];
-  const promoApplied = Boolean(promoValue);
+  useEffect(() => {
+    if (!appliedCode) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      checkPromo(appliedCode).then(
+        (cents) => {
+          if (!stale) setChecked({ code: appliedCode, cents });
+        },
+        () => {
+          // Offline or a hiccup: no preview. Checkout still applies the code.
+        },
+      );
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [appliedCode]);
+  const promoResult = appliedCode && checked?.code === appliedCode ? checked : null;
+  const promoValue = promoResult?.cents ?? 0;
+  const promoApplied = promoValue > 0;
   const discount = promoApplied ? Math.min(promoValue, subtotal - 100) : 0;
   const total = subtotal - discount;
 
@@ -179,6 +199,11 @@ export function CheckoutForm(props: {
         {promoApplied && (
           <p className="text-xs text-brand-gold">
             {formatMoney(discount)} off applied.
+          </p>
+        )}
+        {promoResult && !promoApplied && (
+          <p className="text-xs text-destructive" role="status">
+            That promo code isn&apos;t valid. Check the spelling or leave it empty.
           </p>
         )}
       </div>
