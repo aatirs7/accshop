@@ -11,6 +11,7 @@ import {
   replacements,
   users,
 } from "@/lib/db/schema";
+import { notChargedAsReplacement } from "@/lib/inventory/slots";
 import { demoUserIds, testBuyerUserIds } from "@/lib/db/queries/demo-exclusion";
 
 const paid = eq(orders.paymentStatus, "paid");
@@ -27,6 +28,8 @@ async function excludeDemo() {
 }
 
 export type DateRange = { from?: Date; to?: Date };
+
+
 
 /**
  * Paid-order totals, optionally limited to a window on `paidAt`. Pass a
@@ -53,7 +56,9 @@ export async function revenueSummary(range?: number | DateRange) {
     .where(and(...filters));
 
   // Cost per delivered account: the per-order override if set, else the
-  // product's cost-per-account basis.
+  // product's cost-per-account basis. A replacement account whose actual cost
+  // is already charged in the replacements ledger (release 2) is left out
+  // here, so its cost counts exactly once.
   const [costRow] = await db
     .select({
       costCents: sql<number>`coalesce(sum(coalesce(${deliverables.costCents}, ${products.costCents})), 0)`,
@@ -61,7 +66,7 @@ export async function revenueSummary(range?: number | DateRange) {
     .from(deliverables)
     .innerJoin(orders, eq(deliverables.orderId, orders.id))
     .innerJoin(products, eq(orders.productId, products.id))
-    .where(and(...filters));
+    .where(and(...filters, notChargedAsReplacement));
 
   return {
     revenueCents: Number(row.revenueCents),

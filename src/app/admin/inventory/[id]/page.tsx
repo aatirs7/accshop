@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { products, stockAccounts, suppliers, users } from "@/lib/db/schema";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
+import { UnitCostForm } from "@/components/admin/account-slot";
 import { CHECK_LABELS, STATUS_LABEL, codeAccessLabel, contactLabel, signInSteps } from "@/lib/inventory/shared";
 import { StockReview } from "@/components/admin/stock-review";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,8 @@ export default async function StockAccountPage({ params }: { params: Promise<{ i
       checkDevice: stockAccounts.checkDevice,
       reviewedAt: stockAccounts.reviewedAt,
       rejectionReason: stockAccounts.rejectionReason,
+      unitCostCents: stockAccounts.unitCostCents,
+      supplierDefaultCostCents: suppliers.defaultCostCents,
       createdAt: stockAccounts.createdAt,
       supplierName: suppliers.name,
       productName: products.name,
@@ -97,6 +100,26 @@ export default async function StockAccountPage({ params }: { params: Promise<{ i
             ))}
           </ol>
           <p className="text-xs text-muted-foreground">Codes are entered by hand at sign-in. They are never fetched or stored here.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-2 pt-6 text-center text-sm">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">Unit cost</p>
+          <p>
+            {row.unitCostCents != null
+              ? formatMoney(row.unitCostCents)
+              : row.supplierDefaultCostCents != null
+                ? `${formatMoney(row.supplierDefaultCostCents)} (supplier default)`
+                : "Not set. Set it before assigning this account to an order."}
+          </p>
+          {!row.used && (
+            <UnitCostForm
+              stockId={row.id}
+              initialDollars={row.unitCostCents != null ? String(row.unitCostCents / 100) : ""}
+            />
+          )}
+          <p className="text-xs text-muted-foreground">Carried onto the order when assigned, and charged as the actual cost of a replacement.</p>
         </CardContent>
       </Card>
 

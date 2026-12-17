@@ -27,6 +27,14 @@ import {
   updateSiteOrder,
 } from "@/actions/admin/order-edits";
 import { OrderManage } from "@/components/admin/order-manage";
+import { SlotControls } from "@/components/admin/account-slot";
+import {
+  accountWarranty,
+  availableStockOptions,
+  perAccountWarranty,
+  slotsForDeliverables,
+} from "@/lib/inventory/slots";
+import { assignedLabel, stockOptionLabels, warrantyText } from "@/lib/inventory/slot-view";
 import {
   ActionButton,
   PromptActionButton,
@@ -71,6 +79,13 @@ export default async function AdminOrderDetailPage({
       orderBy: asc(suppliers.name),
     }),
   ]);
+
+  const [slotMap, stockRows] = await Promise.all([
+    slotsForDeliverables(db, items.map((d) => d.id)),
+    order.paymentStatus === "paid" ? availableStockOptions(db) : Promise.resolve([]),
+  ]);
+  const stockOptions = stockOptionLabels(stockRows);
+  const perAccount = perAccountWarranty(order.createdAt);
 
   // Cost = per-account override where set, else the product's cost basis.
   const costCents =
@@ -295,6 +310,53 @@ export default async function AdminOrderDetailPage({
                       Sourced from {d.supplier.name}
                       {d.costCents != null && ` for ${formatMoney(d.costCents)}`}
                     </p>
+                  )}
+
+                  {d.status === "replaced" ? (
+                    <p className="text-center text-xs text-muted-foreground">
+                      Replaced. Its one replacement is listed on this order.
+                    </p>
+                  ) : (
+                    (() => {
+                      const slot = slotMap.get(d.id);
+                      const original = d.replacesDeliverableId
+                        ? items.find((x) => x.id === d.replacesDeliverableId)
+                        : undefined;
+                      const hasReplacement = items.some((x) => x.replacesDeliverableId === d.id);
+                      return (
+                        <SlotControls
+                          slotRef={`d:${d.id}`}
+                          assigned={
+                            slot?.stockAccountId
+                              ? { label: assignedLabel(slot), href: `/admin/inventory/${slot.stockAccountId}` }
+                              : null
+                          }
+                          deliveredDay={d.deliveredAt ? shopDateString(d.deliveredAt) : null}
+                          deliveredLabel={d.deliveredAt ? formatDate(d.deliveredAt) : null}
+                          minDay={shopDateString(order.paidAt ?? order.createdAt)}
+                          maxDay={shopToday()}
+                          warrantyText={warrantyText(
+                            accountWarranty({
+                              perAccount,
+                              kind: "retail",
+                              deliveredAt: d.deliveredAt,
+                              originalDeliveredAt: original?.deliveredAt ?? null,
+                              isReplacement: Boolean(d.replacesDeliverableId),
+                              orderDeliveredAt: order.deliveredAt,
+                            }),
+                          )}
+                          canAssign={!d.deliveredAt}
+                          canReplace={d.status === "delivered" && !d.replacesDeliverableId && !hasReplacement}
+                          replaceBlockedText={
+                            d.replacesDeliverableId
+                              ? "This is the replacement. One replacement per account."
+                              : null
+                          }
+                          isReplacement={Boolean(d.replacesDeliverableId)}
+                          options={stockOptions}
+                        />
+                      );
+                    })()
                   )}
 
                   {!d.credential && d.status !== "replaced" && (

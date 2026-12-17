@@ -315,6 +315,9 @@ export const stockAccounts = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
     // Internal only, never shown to the supplier.
     rejectionReason: text("rejection_reason"),
+    // What this one account actually cost (release 2). Null falls back to
+    // the supplier's default cost when it is assigned to an order.
+    unitCostCents: integer("unit_cost_cents"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -714,9 +717,9 @@ export const manualOrders = pgTable(
 
 /**
  * Banned accounts the owner had to replace, logged as a cost so profit stays
- * accurate. Each replaced account costs a flat amount (see
- * `REPLACEMENT_COST_CENTS`); `costCents` snapshots the total at entry time so a
- * later rate change never rewrites history. Filtered on `replacedAt` by the
+ * accurate. Older entries were a flat $180 per account; since release 2 each
+ * entry is one replacement account at its actual stock cost (`slotId` set).
+ * `costCents` is a snapshot, so nothing later rewrites history. Filtered on `replacedAt` by the
  * Overview's date range, the same way sales are.
  */
 export const replacements = pgTable(
@@ -728,9 +731,85 @@ export const replacements = pgTable(
     replacedAt: timestamp("replaced_at", { withTimezone: true, mode: "date" }).notNull(),
     notes: text("notes"),
     createdBy: text("created_by").references(() => users.id),
+    // --- Release 2: replacements recorded from inventory ---
+    // The replacement account slot this charge is for. One charge per slot,
+    // whichever path (claim or Overview) recorded it. Null on older entries,
+    // which keep their stored cost.
+    slotId: text("slot_id"),
+    stockAccountId: text("stock_account_id"),
+    // Set when the owner has looked at an older entry flagged as a possible
+    // double count with a claim replacement. Never changes the cost.
+    dupReviewedAt: timestamp("dup_reviewed_at", { withTimezone: true, mode: "date" }),
+    dupReviewedBy: text("dup_reviewed_by").references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index("replacements_replaced_at_idx").on(t.replacedAt)],
+  (t) => [
+    index("replacements_replaced_at_idx").on(t.replacedAt),
+    uniqueIndex("replacements_slot_uq").on(t.slotId),
+  ],
+);
+
+/**
+ * One row per account on an order (release 2 of Inventory and Suppliers).
+ * Site orders get one per deliverable, made the first time an account is
+ * assigned or replaced. Manual and bulk orders, which are totals only, get
+ * theirs when the owner sets them up. A stock account sits in at most one
+ * slot, and a slot has at most one replacement.
+ */
+export const accountSlots = pgTable(
+  "account_slots",
+  {
+    id: id(),
+    // "retail" | "manual" | "bulk"
+    kind: text("kind").notNull(),
+    deliverableId: text("deliverable_id").references(() => deliverables.id, { onDelete: "cascade" }),
+    manualOrderId: text("manual_order_id").references(() => manualOrders.id, { onDelete: "cascade" }),
+    bulkSaleId: text("bulk_sale_id").references(() => bulkSales.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    // Who received it (a student, for bulk orders). Free text.
+    recipient: text("recipient"),
+    stockAccountId: text("stock_account_id").references(() => stockAccounts.id),
+    supplierId: text("supplier_id").references(() => suppliers.id),
+    unitCostCents: integer("unit_cost_cents"),
+    assignedAt: timestamp("assigned_at", { withTimezone: true, mode: "date" }),
+    assignedBy: text("assigned_by").references(() => users.id),
+    // Delivered to the recipient. Site orders keep this on the deliverable.
+    deliveredAt: timestamp("delivered_at", { withTimezone: true, mode: "date" }),
+    replacesSlotId: text("replaces_slot_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("account_slots_deliverable_uq").on(t.deliverableId),
+    uniqueIndex("account_slots_stock_uq").on(t.stockAccountId),
+    uniqueIndex("account_slots_replaces_uq").on(t.replacesSlotId),
+    uniqueIndex("account_slots_manual_pos_uq").on(t.manualOrderId, t.position),
+    uniqueIndex("account_slots_bulk_pos_uq").on(t.bulkSaleId, t.position),
+  ],
+);
+
+/**
+ * Every assign and unassign of a stock account, never edited or deleted.
+ * The idempotency key makes a retried or doubled request a no-op.
+ */
+export const stockAssignments = pgTable(
+  "stock_assignments",
+  {
+    id: id(),
+    slotId: text("slot_id").notNull(),
+    stockAccountId: text("stock_account_id").notNull(),
+    // "assign" | "unassign"
+    action: text("action").notNull(),
+    supplierId: text("supplier_id"),
+    costCents: integer("cost_cents"),
+    actorUserId: text("actor_user_id").references(() => users.id),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("stock_assignments_slot_idx").on(t.slotId),
+    index("stock_assignments_stock_idx").on(t.stockAccountId),
+    uniqueIndex("stock_assignments_key_uq").on(t.idempotencyKey),
+  ],
 );
 
 // ---------------------------------------------------------------------------

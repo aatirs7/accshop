@@ -30,7 +30,16 @@ import {
   EditBulkSaleButton,
   EditManualOrderButton,
 } from "@/components/admin/edit-entry-buttons";
-import { ReplacementForm } from "@/components/admin/replacement-form";
+import { OverviewReplacementForm } from "@/components/admin/account-slot";
+import Link from "next/link";
+import { db } from "@/lib/db";
+import {
+  availableStockOptions,
+  replaceableAccounts,
+  suspectedDuplicateReplacements,
+} from "@/lib/inventory/slots";
+import { stockOptionLabels } from "@/lib/inventory/slot-view";
+import { markDuplicateReviewedAction } from "@/actions/admin/slots";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -167,6 +176,25 @@ export default async function AdminOverviewPage({
     manualOrdersSummary({ from: todayStart }),
     replacementsSummary({ from: todayStart }),
   ]);
+
+  const [replaceable, stockRows, suspectedDupes] = await Promise.all([
+    replaceableAccounts(db),
+    availableStockOptions(db),
+    suspectedDuplicateReplacements(db),
+  ]);
+  const replaceOptions = [
+    ...replaceable.site.map((d) => ({
+      id: `d:${d.id}`,
+      label: `${d.orderCode} · delivered ${d.deliveredAt ? formatDate(d.deliveredAt) : ""}`,
+    })),
+    ...replaceable.other.map((sl) => ({
+      id: `s:${sl.id}`,
+      label: `${sl.kind === "bulk" ? `Bulk, ${sl.coach ?? ""}` : `Manual, ${sl.customer ?? ""}`} · account ${sl.position}${
+        sl.recipient ? ` (${sl.recipient})` : ""
+      } · delivered ${sl.deliveredAt ? formatDate(sl.deliveredAt) : ""}`,
+    })),
+  ];
+  const stockOptions = stockOptionLabels(stockRows);
 
   const totalRailRevenue = rails.reduce((s, r) => s + Number(r.revenueCents), 0);
 
@@ -306,6 +334,9 @@ export default async function AdminOverviewPage({
                       {o.profitCents ? formatMoney(o.profitCents) : "—"}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
+                      <Link href={`/admin/allocations/manual/${o.id}`} className="mr-2 text-xs underline">
+                        Accounts
+                      </Link>
                       <EditManualOrderButton
                         entry={{
                           id: o.id,
@@ -384,6 +415,9 @@ export default async function AdminOverviewPage({
                       {formatMoney(b.profitCents)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
+                      <Link href={`/admin/allocations/bulk/${b.id}`} className="mr-2 text-xs underline">
+                        Accounts
+                      </Link>
                       <EditBulkSaleButton
                         entry={{
                           id: b.id,
@@ -417,17 +451,52 @@ export default async function AdminOverviewPage({
           <CardTitle className="text-base">
             Replacements
             <span className="ml-2 text-xs font-normal text-muted-foreground">
-              (banned accounts you had to replace — $180 each, taken off profit)
+              (the replacement account&apos;s actual cost, taken off profit once)
             </span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          <ReplacementForm />
+          <OverviewReplacementForm accounts={replaceOptions} options={stockOptions} />
+          <p className="text-center text-xs text-muted-foreground">
+            A Replace on a claim or on an order counts here too, once, at the actual cost. Older entries keep the cost they were saved with.
+          </p>
+
+          {suspectedDupes.length > 0 && (
+            <div className="space-y-3 rounded-md border border-brand-warning/50 p-4 text-center">
+              <p className="text-sm font-medium text-brand-warning">
+                Check these: an older replacement entry and a claim replacement on the same days may be the same event
+              </p>
+              <ul className="space-y-3 text-sm">
+                {suspectedDupes.map((d) => (
+                  <li key={`${d.replacementId}-${d.claimId}`} className="space-y-1">
+                    <p>
+                      Entry {formatDate(d.replacedAt)}, {d.accounts} account{d.accounts === 1 ? "" : "s"}, {formatMoney(d.costCents)}
+                      {" "}and claim on{" "}
+                      <Link href={`/admin/orders/${d.orderCode}`} className="underline">
+                        {d.orderCode}
+                      </Link>{" "}
+                      replaced {d.claimResolvedAt ? formatDate(d.claimResolvedAt) : ""}
+                      {d.claimReplacementCostCents != null ? ` (that account cost ${formatMoney(d.claimReplacementCostCents)} in site cost)` : ""}.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Nothing has been changed. If it is a double count, remove the entry below.
+                    </p>
+                    <ActionButton
+                      action={markDuplicateReviewedAction.bind(null, d.replacementId)}
+                      variant="outline"
+                      successText="Marked reviewed"
+                    >
+                      Reviewed, keep both
+                    </ActionButton>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {replEntries.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No replacements logged. Add one above whenever you replace a banned
-              account and its cost comes off the profit numbers at the top.
+              No replacements logged yet.
             </p>
           ) : (
             <Table>
@@ -454,6 +523,9 @@ export default async function AdminOverviewPage({
                       {r.notes}
                     </TableCell>
                     <TableCell className="text-right">
+                      {r.slotId ? (
+                        <span className="whitespace-nowrap text-xs text-muted-foreground">From inventory</span>
+                      ) : (
                       <ActionButton
                         action={deleteReplacement.bind(null, r.id)}
                         variant="ghost"
@@ -462,6 +534,7 @@ export default async function AdminOverviewPage({
                       >
                         Remove
                       </ActionButton>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

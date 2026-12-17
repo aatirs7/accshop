@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { deliverables, warrantyClaims } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { warrantyState } from "@/lib/orders/status";
+import { warrantyStartForDeliverable } from "@/lib/inventory/slots";
 import { adminEmails, env } from "@/lib/env";
 import { sendEmail } from "@/lib/email/resend";
 import { AdminNotifyEmail } from "@/lib/email/templates";
@@ -39,7 +40,9 @@ export async function submitWarrantyClaim(
     return { ok: false, error: "Account not found on your orders." };
   }
 
-  const warranty = warrantyState(deliverable.deliveredAt);
+  const warranty = warrantyState(
+    await warrantyStartForDeliverable(db, deliverable, deliverable.order.createdAt),
+  );
   if (warranty.status !== "active") {
     return {
       ok: false,

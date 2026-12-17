@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { deliverables, warrantyClaims } from "@/lib/db/schema";
+import { warrantyClaims } from "@/lib/db/schema";
+import { SlotRefusal, replaceForClaim } from "@/lib/inventory/slots";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { env } from "@/lib/env";
 import { sendEmail } from "@/lib/email/resend";
@@ -20,8 +21,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 /**
  * Resolve a warranty claim. "replaced" creates a fresh deliverable linked to
- * the failed one; it re-enters the sourcing pipeline and the admin attaches
- * new credentials as usual.
+ * the failed one (or links an existing replacement); the admin then assigns
+ * approved stock to it on the order, which charges its actual cost once.
  */
 export async function resolveClaim(
   claimId: string,
@@ -40,19 +41,19 @@ export async function resolveClaim(
 
   let replacementDeliverableId: string | null = null;
   if (resolution === "replaced") {
-    const [replacement] = await db
-      .insert(deliverables)
-      .values({
-        orderId: claim.orderId,
-        status: "pending",
-        replacesDeliverableId: claim.deliverableId,
-      })
-      .returning();
-    replacementDeliverableId = replacement.id;
-    await db
-      .update(deliverables)
-      .set({ status: "replaced" })
-      .where(eq(deliverables.id, claim.deliverableId));
+    // Same rules as Replace on an order or the Overview: one replacement per
+    // account, and if the account was already replaced elsewhere the claim
+    // is linked to that replacement instead of making a second one. The
+    // actual cost is charged once, when stock is assigned to it.
+    try {
+      const r = await db.transaction((tx) =>
+        replaceForClaim(tx, { deliverableId: claim.deliverableId, orderId: claim.orderId }),
+      );
+      replacementDeliverableId = r.replacementDeliverableId;
+    } catch (err) {
+      if (err instanceof SlotRefusal) return { ok: false, error: err.message };
+      throw err;
+    }
   }
 
   await db
