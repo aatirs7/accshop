@@ -1,3 +1,4 @@
+import { availableStock } from "@/lib/inventory/store";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -349,10 +350,10 @@ const LOOKUPS: Lookup[] = [
     run: async () => (await topCustomers(MAX_ROWS)).map((c) => ({ customer: c.name || c.email, email: c.email, spend: money(Number(c.ltvCents)), orders: Number(c.orderCount), accounts: Number(c.accountsBought) })),
   },
   {
-    tool: tool("inventory", "Accounts in stock waiting to be handed to a buyer, per product, plus the stock label shown on the site.", {}),
+    tool: tool("inventory", "Approved accounts in stock waiting to be handed to a buyer, per product, plus the stock label shown on the site.", {}),
     run: async () => {
       const prods = await db.select({ id: products.id, name: products.name, label: products.stockLabel, active: products.active }).from(products);
-      const counts = await db.select({ id: stockAccounts.productId, n: count() }).from(stockAccounts).where(eq(stockAccounts.used, false)).groupBy(stockAccounts.productId);
+      const counts = await db.select({ id: stockAccounts.productId, n: count() }).from(stockAccounts).where(availableStock).groupBy(stockAccounts.productId);
       return prods.map((p) => ({ product: p.name, in_stock: Number(counts.find((c) => c.id === p.id)?.n ?? 0), site_label: p.label.replace("_", " "), on_sale: p.active }));
     },
   },
@@ -427,7 +428,7 @@ const LOOKUPS: Lookup[] = [
       const list = await db.select({ id: suppliers.id, name: suppliers.name, active: suppliers.active, cost: suppliers.defaultCostCents }).from(suppliers);
       const [del, stock] = await Promise.all([
         db.select({ id: deliverables.supplierId, n: count() }).from(deliverables).where(eq(deliverables.status, "delivered")).groupBy(deliverables.supplierId),
-        db.select({ id: stockAccounts.supplierId, n: count() }).from(stockAccounts).where(eq(stockAccounts.used, false)).groupBy(stockAccounts.supplierId),
+        db.select({ id: stockAccounts.supplierId, n: count() }).from(stockAccounts).where(availableStock).groupBy(stockAccounts.supplierId),
       ]);
       return list.map((s) => ({ supplier: s.name, active: s.active, default_cost: s.cost != null ? money(s.cost) : null, delivered: Number(del.find((d) => d.id === s.id)?.n ?? 0), in_stock: Number(stock.find((d) => d.id === s.id)?.n ?? 0) }));
     },

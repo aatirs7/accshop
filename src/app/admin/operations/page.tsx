@@ -1,3 +1,4 @@
+import { availableStock } from "@/lib/inventory/store";
 import Link from "next/link";
 import { and, asc, count, desc, eq, inArray, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { ArrowRight } from "lucide-react";
@@ -47,7 +48,7 @@ export default async function OperationsPage() {
   const notDemo = demoIds.length ? notInArray(orders.userId, demoIds) : undefined;
   const today = nyToday();
 
-  const [payments, undelivered, claims, commissions, apps, inquiries, tasks, chase, stock, botQueue] = await Promise.all([
+  const [payments, undelivered, claims, commissions, apps, inquiries, tasks, chase, stock, botQueue, toReview] = await Promise.all([
     db
       .select({ o: orders, email: users.email, name: users.name })
       .from(orders)
@@ -81,13 +82,17 @@ export default async function OperationsPage() {
       .from(dailyFulfillments)
       .where(and(lte(dailyFulfillments.opDate, today), or(isNull(dailyFulfillments.fulfilledOn), sql`${dailyFulfillments.fulfilledOn} > ${today}`)))
       .orderBy(asc(dailyFulfillments.opDate)),
-    db.select({ n: count() }).from(stockAccounts).where(eq(stockAccounts.used, false)),
+    db.select({ n: count() }).from(stockAccounts).where(availableStock),
     db
       .select({ d: supportDrafts, name: supportTickets.name, opener: supportTickets.openerName })
       .from(supportDrafts)
       .innerJoin(supportTickets, eq(supportTickets.id, supportDrafts.ticketId))
       .where(eq(supportDrafts.status, "pending"))
       .orderBy(desc(supportDrafts.escalate), asc(supportDrafts.createdAt)),
+    db
+      .select({ n: count() })
+      .from(stockAccounts)
+      .where(and(eq(stockAccounts.used, false), inArray(stockAccounts.reviewStatus, ["pending", "legacy_unverified"]))),
   ]);
 
   const toApprove = commissions.filter((c) => c.status === "pending" || c.status === "accrued");
@@ -96,6 +101,7 @@ export default async function OperationsPage() {
   const sumC = (rows: typeof commissions) => rows.reduce((s, r) => s + Number(r.cents), 0);
   const late = undelivered.filter((u) => since(u.o.paidAt) > 5 * 3_600_000);
   const inStock = Number(stock[0]?.n ?? 0);
+  const stockToReview = Number(toReview[0]?.n ?? 0);
   const total = payments.length + undelivered.length + claims.length + sumN(toApprove) + apps.length + inquiries.length + tasks.length + chase.length + botQueue.length;
 
   return (
@@ -110,7 +116,7 @@ export default async function OperationsPage() {
         <MetricCard label="Payments to confirm" value={payments.length} sub={payments.length ? `oldest ${age(payments[0].o.createdAt)}` : "none waiting"} tone={payments.length ? "text-brand-warning" : undefined} />
         <MetricCard label="Paid, not delivered" value={undelivered.length} sub={late.length ? `${late.length} past 5 hours` : "none late"} tone={late.length ? "text-brand-warning" : undefined} />
         <MetricCard accent="violet" label="Open warranty claims" value={claims.length} sub={claims.length ? `oldest ${age(claims[0].c.createdAt)}` : "none open"} />
-        <MetricCard label="Accounts in stock" value={inStock} sub={inStock ? "ready to hand out" : "add stock from a supplier"} tone={inStock ? undefined : "text-brand-warning"} accent={inStock ? "success" : "warning"} />
+        <MetricCard label="Accounts in stock" value={inStock} sub={stockToReview ? `${stockToReview} waiting for review` : inStock ? "approved, ready to hand out" : "add stock from a supplier"} tone={inStock ? undefined : "text-brand-warning"} accent={inStock ? "success" : "warning"} />
       </div>
 
       <Section title="discord tickets" href="/admin/support" empty="No bot replies waiting and no tickets that need you." count={botQueue.length}>
