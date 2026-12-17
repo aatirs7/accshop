@@ -17,6 +17,12 @@ export async function sendEmail(opts: {
   text: string;
 }): Promise<void> {
   if (!resend) {
+    // The text can hold account logins and sign-in links, so it is only ever
+    // printed on a developer's machine.
+    if (env.NODE_ENV === "production") {
+      console.error("Email not sent: email sending is not switched on.");
+      return;
+    }
     console.log(
       `\n--- EMAIL (dev fallback) ---\nTo: ${opts.to}\nSubject: ${opts.subject}\n${opts.text}\n----------------------------\n`,
     );
@@ -35,3 +41,6 @@ export async function sendEmail(opts: {
     console.error("Email send failed:", err);
   }
 }
+
+/** Whether emails can be sent. Check before anything that depends on one arriving. */
+export const emailConfigured = () => !!resend;
