@@ -162,6 +162,13 @@
       "when": 1797543589095,
       "tag": "0022_stock_review",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797546006174,
+      "tag": "0023_inventory_slots",
+      "breakpoints": true
     }
   ]
 }

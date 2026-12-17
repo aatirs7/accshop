@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { deliverables } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { warrantyState } from "@/lib/orders/status";
+import { warrantyStartForDeliverable } from "@/lib/inventory/slots";
 import { WarrantyBadge } from "@/components/dashboard/status-badges";
 import { ClaimForm } from "@/components/dashboard/claim-form";
 
@@ -25,7 +26,8 @@ export default async function NewClaimPage({
   });
   if (!deliverable || deliverable.order.userId !== user.id) notFound();
 
-  const warranty = warrantyState(deliverable.deliveredAt);
+  const warrantyStart = await warrantyStartForDeliverable(db, deliverable, deliverable.order.createdAt);
+  const warranty = warrantyState(warrantyStart);
 
   return (
     <div className="mx-auto max-w-xl">
@@ -42,7 +44,7 @@ export default async function NewClaimPage({
         Order {deliverable.order.orderCode} · {deliverable.order.product.name}
       </p>
       <div className="mt-2">
-        <WarrantyBadge deliveredAt={deliverable.deliveredAt} />
+        <WarrantyBadge deliveredAt={warrantyStart} />
       </div>
 
       <div className="mt-8 rounded-2xl border border-border/60 bg-card/60 p-6">
