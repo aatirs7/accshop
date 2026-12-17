@@ -13,7 +13,7 @@ import {
   type CredentialPayload,
 } from "@/lib/crypto/credentials";
 import { env } from "@/lib/env";
-import { sendEmail } from "@/lib/email/resend";
+import { emailConfigured, sendEmail } from "@/lib/email/resend";
 import { AccountDeliveryEmail } from "@/lib/email/templates";
 import { audit } from "@/lib/audit";
 import type { ActionResult } from "./orders";
@@ -37,6 +37,12 @@ export async function emailAccountToCustomer(
   if (!order) return { ok: false, error: "Order not found." };
   if (order.paymentStatus !== "paid") {
     return { ok: false, error: "Order isn't paid yet." };
+  }
+  if (env.NODE_ENV === "production" && !emailConfigured()) {
+    return {
+      ok: false,
+      error: "Email sending isn't switched on yet. Send the login yourself, then use Mark delivered.",
+    };
   }
   const active = order.deliverables.filter((d) => d.status !== "replaced");
   if (active.length === 0 || active.some((d) => !d.credential)) {
