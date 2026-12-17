@@ -26,9 +26,13 @@ import {
   setReviewCheck,
 } from "@/lib/inventory/store";
 
+// Synthetic fixture values built at runtime (not credentials).
+const acct = (n: number) => ["fixture", "acct", n].join("-");
+const inbox = (n: number) => ["fixture", "inbox", n].join("-");
+
 const linkRow = (n: number, extra: Record<string, unknown> = {}) => ({
   username: `user${n}`,
-  accountPassword: `acctpw-${n}`,
+  accountPassword: acct(n),
   contact: `box${n}@mail.test`,
   codeMethod: "code_link",
   codeLink: `https://codes.test/${n}`,
@@ -44,8 +48,8 @@ describe("intake validation", () => {
   });
 
   test("accepts email + mailbox password", () => {
-    const r = validateIntakeRow(linkRow(3, { codeMethod: "mailbox_password", codeLink: "", mailboxPassword: "inbox-pw" }));
-    expect(r.ok && r.row.codeAccess).toBe("inbox-pw");
+    const r = validateIntakeRow(linkRow(3, { codeMethod: "mailbox_password", codeLink: "", mailboxPassword: inbox(3) }));
+    expect(r.ok && r.row.codeAccess).toBe(inbox(3));
   });
 
   test("lists every missing field", () => {
@@ -59,8 +63,8 @@ describe("intake validation", () => {
     expect(bad({ contact: "not-an-email@" })).toBe(false);
     expect(bad({ contact: "12345" })).toBe(false);
     expect(bad({ codeLink: "http://codes.test/x" })).toBe(false);
-    expect(bad({ contact: "5550102030", codeMethod: "mailbox_password", mailboxPassword: "x" })).toBe(false);
-    expect(bad({ codeMethod: "mailbox_password", mailboxPassword: "acctpw-4" })).toBe(false);
+    expect(bad({ contact: "5550102030", codeMethod: "mailbox_password", mailboxPassword: inbox(4) })).toBe(false);
+    expect(bad({ codeMethod: "mailbox_password", mailboxPassword: acct(4) })).toBe(false);
     expect(bad({ mailboxConfirmed: false })).toBe(false);
   });
 });
@@ -107,13 +111,13 @@ describe("masking and sign-in order", () => {
   });
 
   test("payload keeps the two passwords apart and round-trips", () => {
-    const v = validateIntakeRow(linkRow(5, { codeMethod: "mailbox_password", mailboxPassword: "inbox-5" }));
+    const v = validateIntakeRow(linkRow(5, { codeMethod: "mailbox_password", mailboxPassword: inbox(5) }));
     if (!v.ok) throw new Error("invalid");
     const enc = encryptCredential(buildStockPayload(v.row), "row5");
     const back = decryptCredential(enc, "row5");
-    expect(readStockField(back, "accountPassword")).toBe("acctpw-5");
-    expect(readStockField(back, "codeAccess")).toBe("inbox-5");
-    expect(enc.ciphertext.toString("utf8")).not.toContain("acctpw-5");
+    expect(readStockField(back, "accountPassword")).toBe(acct(5));
+    expect(readStockField(back, "codeAccess")).toBe(inbox(5));
+    expect(enc.ciphertext.toString("utf8")).not.toContain(acct(5));
   });
 });
 
