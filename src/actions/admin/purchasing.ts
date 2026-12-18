@@ -16,6 +16,7 @@ import {
   recordUnitOutcome,
   reversePayment,
 } from "@/lib/purchasing/store";
+import { setLowStockThreshold } from "@/lib/finance/reports";
 
 // Records only. Nothing here pays anyone, contacts a bank or messages a
 // supplier; the supplier's own page never shows any of it.
@@ -204,5 +205,17 @@ export async function reversePaymentAction(paymentId: string, reason: string): P
     await audit({ actorUserId: admin.id, action: "supplier_payment.reversed", entityType: "supplier_payment", entityId: paymentId, metadata: { reversalId: res.id } });
   }
   refresh();
+  return { ok: true };
+}
+
+/** Low-stock threshold for one product. Alerts are shown in the admin only. */
+export async function setLowStockThresholdAction(productId: string, value: string): Promise<PurchasingResult> {
+  const admin = await requireAdmin();
+  const n = Number(String(value).trim());
+  if (!Number.isInteger(n) || n < 0 || n > 10_000) return { ok: false, error: "Enter a whole number of accounts, 0 to turn the alert off." };
+  const ok = await setLowStockThreshold(db, String(productId), n, admin.id);
+  if (!ok) return { ok: false, error: "Unknown product." };
+  await audit({ actorUserId: admin.id, action: "stock_threshold.set", entityType: "product", entityId: productId, metadata: { minReady: n } });
+  revalidatePath("/admin", "layout");
   return { ok: true };
 }

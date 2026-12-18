@@ -12,6 +12,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/crm/page-header";
+import { LowStockBanner } from "@/components/admin/low-stock-banner";
+import { lowStock } from "@/lib/finance/reports";
 
 const PAGE_SIZE = 25;
 
@@ -131,6 +133,8 @@ export default async function AdminInventoryPage({
           </Link>
         }
       />
+
+      <LowStockBanner alerts={(await lowStock(db)).alerts} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((t) => (

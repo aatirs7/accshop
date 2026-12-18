@@ -28,6 +28,8 @@ import {
 } from "@/actions/admin/order-edits";
 import { OrderManage } from "@/components/admin/order-manage";
 import { SlotControls } from "@/components/admin/account-slot";
+import { ProfitCard } from "@/components/admin/profit-card";
+import { retailOrderFinance } from "@/lib/finance/reports";
 import {
   accountWarranty,
   availableStockOptions,
@@ -86,6 +88,8 @@ export default async function AdminOrderDetailPage({
   ]);
   const stockOptions = stockOptionLabels(stockRows);
   const perAccount = perAccountWarranty(order.createdAt);
+  // Actual-cost profit for orders from release 2 on (test and demo buyers are left out).
+  const finance = perAccount ? (await retailOrderFinance(db, [order.id])).get(order.id) ?? null : null;
 
   // Cost = per-account override where set, else the product's cost basis.
   const costCents =
@@ -285,6 +289,8 @@ export default async function AdminOrderDetailPage({
           )}
         </CardContent>
       </Card>
+
+      {finance && <ProfitCard profit={finance.profit} />}
 
       {/* Deliverables workbench */}
       {order.paymentStatus === "paid" && (

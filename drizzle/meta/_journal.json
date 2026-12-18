@@ -176,6 +176,13 @@
       "when": 1797563942288,
       "tag": "0024_purchasing",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797564627536,
+      "tag": "0025_stock_thresholds",
+      "breakpoints": true
     }
   ]
 }

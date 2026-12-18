@@ -15,6 +15,8 @@ import {
 import { assignedLabel, stockOptionLabels, warrantyText } from "@/lib/inventory/slot-view";
 import { RecipientForm, SetUpSlotsForm, SlotControls } from "@/components/admin/account-slot";
 import { Card, CardContent } from "@/components/ui/card";
+import { ProfitCard } from "@/components/admin/profit-card";
+import { NEW_ORDERS_FROM, slotOrderFinance } from "@/lib/finance/reports";
 import { PageHeader } from "@/components/crm/page-header";
 
 /**
@@ -31,6 +33,9 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
   let meta: string;
   let createdAt: Date;
   let defaultCount: number;
+  let revenueCents: number;
+  let typedProfitCents: number;
+  let soldAccounts: number | null;
   if (kind === "bulk") {
     const [b] = await db.select().from(bulkSales).where(eq(bulkSales.id, id));
     if (!b) notFound();
@@ -38,6 +43,9 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
     meta = `Bulk order · ${b.accounts} accounts · ${formatMoney(b.revenueCents)} · ${formatDate(b.soldAt)}`;
     createdAt = b.createdAt;
     defaultCount = b.accounts;
+    revenueCents = b.revenueCents;
+    typedProfitCents = b.profitCents;
+    soldAccounts = b.accounts;
   } else {
     const [m] = await db.select().from(manualOrders).where(eq(manualOrders.id, id));
     if (!m) notFound();
@@ -45,10 +53,15 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
     meta = `Manual order · ${formatMoney(m.amountCents)} · ${formatDate(m.soldAt)}`;
     createdAt = m.createdAt;
     defaultCount = 1;
+    revenueCents = m.amountCents;
+    typedProfitCents = m.profitCents;
+    soldAccounts = null;
   }
 
   const [slots, stockRows] = await Promise.all([slotsForParent(db, kind, id), availableStockOptions(db)]);
   const history = await slotHistory(db, slots.map((s) => s.id));
+  const isNew = createdAt >= NEW_ORDERS_FROM;
+  const profit = isNew ? (await slotOrderFinance(db, kind, [{ id, revenueCents, accounts: soldAccounts }])).get(id) ?? null : null;
   const options = stockOptionLabels(stockRows);
   const perAccount = perAccountWarranty(createdAt);
   const byId = new Map(slots.map((s) => [s.id, s]));
@@ -82,6 +95,8 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
           )}
         </CardContent>
       </Card>
+
+      <ProfitCard profit={profit} typedProfitCents={typedProfitCents} />
 
       {slots.map((s) => {
         const original = s.replacesSlotId ? byId.get(s.replacesSlotId) : undefined;
