@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, lt, notInArray, sql, count } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  accountSlots,
   bulkSales,
   commissions,
   deliverables,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/db/schema";
 import { notChargedAsReplacement } from "@/lib/inventory/slots";
 import { demoUserIds, testBuyerUserIds } from "@/lib/db/queries/demo-exclusion";
+import type { LegacyTotals } from "@/lib/finance/profit";
 
 const paid = eq(orders.paymentStatus, "paid");
 
@@ -27,7 +29,34 @@ async function excludeDemo() {
   return ids.length ? notInArray(orders.userId, ids) : undefined;
 }
 
-export type DateRange = { from?: Date; to?: Date };
+export type DateRange = {
+  from?: Date;
+  to?: Date;
+  /**
+   * Only orders logged before this moment (the legacy part of the Overview).
+   * Newer orders are added up by the shared calculation in
+   * src/lib/finance/reports.ts instead, so nothing counts twice.
+   */
+  createdBefore?: Date;
+};
+
+/**
+ * A replacement-ledger charge tied to an account on an order logged at or
+ * after `cutoff`. Those charges belong to that order's shared calculation,
+ * so the legacy part leaves them out. Older entries (no account) and
+ * replacements on older orders stay in the legacy part, as before.
+ */
+function chargedToOrderFrom(cutoff: Date) {
+  return sql`exists (
+    select 1 from ${accountSlots} s
+    left join ${deliverables} d on d.id = s.deliverable_id
+    left join ${orders} o on o.id = d.order_id
+    left join ${manualOrders} m on m.id = s.manual_order_id
+    left join ${bulkSales} b on b.id = s.bulk_sale_id
+    where s.id = ${replacements.slotId}
+      and coalesce(o.created_at, m.created_at, b.created_at) >= ${cutoff.toISOString()}::timestamptz
+  )`;
+}
 
 
 
@@ -44,8 +73,9 @@ export async function revenueSummary(range?: number | DateRange) {
       : (range ?? {});
   const since = window.from ? gte(orders.paidAt, window.from) : undefined;
   const until = window.to ? lt(orders.paidAt, window.to) : undefined;
+  const older = window.createdBefore ? lt(orders.createdAt, window.createdBefore) : undefined;
   const notDemo = await excludeDemo();
-  const filters = [paid, since, until, notDemo].filter(Boolean);
+  const filters = [paid, since, until, older, notDemo].filter(Boolean);
   const [row] = await db
     .select({
       revenueCents: sql<number>`coalesce(sum(${orders.totalCents}), 0)`,
@@ -86,7 +116,8 @@ export async function revenueSummary(range?: number | DateRange) {
 export async function bulkSalesSummary(range?: DateRange) {
   const since = range?.from ? gte(bulkSales.soldAt, range.from) : undefined;
   const until = range?.to ? lt(bulkSales.soldAt, range.to) : undefined;
-  const filters = [since, until].filter(Boolean);
+  const older = range?.createdBefore ? lt(bulkSales.createdAt, range.createdBefore) : undefined;
+  const filters = [since, until, older].filter(Boolean);
   const [row] = await db
     .select({
       revenueCents: sql<number>`coalesce(sum(${bulkSales.revenueCents}), 0)`,
@@ -122,7 +153,8 @@ export async function recentBulkSales(limit = 20) {
 export async function manualOrdersSummary(range?: DateRange) {
   const since = range?.from ? gte(manualOrders.soldAt, range.from) : undefined;
   const until = range?.to ? lt(manualOrders.soldAt, range.to) : undefined;
-  const filters = [since, until].filter(Boolean);
+  const older = range?.createdBefore ? lt(manualOrders.createdAt, range.createdBefore) : undefined;
+  const filters = [since, until, older].filter(Boolean);
   const [row] = await db
     .select({
       amountCents: sql<number>`coalesce(sum(${manualOrders.amountCents}), 0)`,
@@ -155,7 +187,8 @@ export async function recentManualOrders(limit = 20) {
 export async function replacementsSummary(range?: DateRange) {
   const since = range?.from ? gte(replacements.replacedAt, range.from) : undefined;
   const until = range?.to ? lt(replacements.replacedAt, range.to) : undefined;
-  const filters = [since, until].filter(Boolean);
+  const older = range?.createdBefore ? sql`not ${chargedToOrderFrom(range.createdBefore)}` : undefined;
+  const filters = [since, until, older].filter(Boolean);
   const [row] = await db
     .select({
       costCents: sql<number>`coalesce(sum(${replacements.costCents}), 0)`,
@@ -177,6 +210,35 @@ export async function recentReplacements(limit = 20) {
     .from(replacements)
     .orderBy(desc(replacements.replacedAt), desc(replacements.createdAt))
     .limit(limit);
+}
+
+/**
+ * The legacy part of the Overview for a window: orders logged before
+ * `createdBefore`, added up exactly as the Overview always did (site margin
+ * plus typed manual and bulk profit, minus replacement costs not tied to a
+ * newer order). Nothing here is recalculated or rewritten.
+ */
+export async function legacyTotals(range: DateRange & { createdBefore: Date }): Promise<LegacyTotals> {
+  const [site, bulk, manual, repl] = await Promise.all([
+    revenueSummary(range),
+    bulkSalesSummary(range),
+    manualOrdersSummary(range),
+    replacementsSummary(range),
+  ]);
+  return {
+    siteRevenueCents: site.revenueCents,
+    siteMarginCents: site.marginCents,
+    siteOrders: site.orderCount,
+    siteAccounts: site.accountsSold,
+    bulkRevenueCents: bulk.revenueCents,
+    bulkTypedProfitCents: bulk.profitCents,
+    bulkOrders: bulk.saleCount,
+    bulkAccounts: bulk.accountsSold,
+    manualRevenueCents: manual.amountCents,
+    manualTypedProfitCents: manual.profitCents,
+    manualOrders: manual.orderCount,
+    replacementCents: repl.costCents,
+  };
 }
 
 /** Revenue split per payment rail, the processor-risk gauge. */

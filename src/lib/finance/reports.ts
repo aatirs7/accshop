@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {
   accountSlots,
@@ -21,7 +21,15 @@ import { DEMO_EMAILS, TEST_BUYER_EMAILS } from "@/lib/db/queries/demo-exclusion"
 import { PER_ACCOUNT_WARRANTY_FROM } from "@/lib/inventory/slots";
 import { availableStock } from "@/lib/inventory/store";
 import { supplierBalances } from "@/lib/purchasing/store";
-import { daysBetween, orderProfit, rate, type OrderProfit } from "@/lib/finance/profit";
+import {
+  datedOrderProfit,
+  daysBetween,
+  rate,
+  sumProfit,
+  type DatedOrder,
+  type DateWindow,
+  type OrderProfit,
+} from "@/lib/finance/profit";
 
 /**
  * Finance read models. Read only: nothing here writes, and nothing changes
@@ -53,42 +61,38 @@ export type OrderFinanceRow = {
   at: Date;
   /** Set for orders placed from release 2 on. */
   profit: OrderProfit | null;
-  /** Older manual and bulk orders: the profit typed in, kept as is. */
+  /** Manual and bulk: the profit typed in. Legacy figure on older orders, reference only on newer ones. */
   typedProfitCents: number | null;
   /** Older site orders: revenue minus recorded or default cost, as before. */
   legacyMarginCents: number | null;
   status: string;
 };
 
-/** Sum of replacement-ledger charges and count of unfilled replacements per parent slot list. */
-function replacementFigures(
-  slots: { id: string; replacesSlotId: string | null; stockAccountId: string | null }[],
-  charges: Map<string, number>,
-) {
-  let cost = 0;
-  let pending = 0;
-  for (const s of slots) {
-    if (!s.replacesSlotId) continue;
-    if (charges.has(s.id)) cost += charges.get(s.id)!;
-    else if (!s.stockAccountId) pending += 1;
-  }
-  return { cost, pending };
-}
+type Charge = { at: Date; cents: number };
 
+/** Replacement-ledger charges per replacement slot, with the day each was charged. */
 async function chargesFor(db: Database, slotIds: string[]) {
-  const m = new Map<string, number>();
+  const m = new Map<string, Charge>();
   if (!slotIds.length) return m;
   const rows = await db
-    .select({ slotId: replacements.slotId, c: replacements.costCents })
+    .select({ slotId: replacements.slotId, c: replacements.costCents, at: replacements.replacedAt })
     .from(replacements)
     .where(inArray(replacements.slotId, slotIds));
-  for (const r of rows) if (r.slotId) m.set(r.slotId, (m.get(r.slotId) ?? 0) + r.c);
+  for (const r of rows) {
+    if (!r.slotId) continue;
+    const prev = m.get(r.slotId);
+    m.set(r.slotId, { at: prev?.at ?? r.at, cents: (prev?.cents ?? 0) + r.c });
+  }
   return m;
 }
 
-/** Profit for one site order (any age); null if it isn't a paid or refunded real order. */
-export async function retailOrderFinance(db: Database, orderIds: string[]) {
-  if (!orderIds.length) return new Map<string, { profit: OrderProfit; legacy: boolean }>();
+/**
+ * Site orders as dated orders for the shared calculation. Only paid or
+ * refunded orders from real buyers; test and demo buyers are left out.
+ */
+async function retailDated(db: Database, where: { ids?: string[]; from?: Date }) {
+  const out = new Map<string, { dated: DatedOrder; legacy: boolean }>();
+  if (where.ids && !where.ids.length) return out;
   const excluded = await excludedUserIds(db);
   const ords = await db
     .select({ o: orders, productCost: products.costCents })
@@ -96,17 +100,18 @@ export async function retailOrderFinance(db: Database, orderIds: string[]) {
     .innerJoin(products, eq(products.id, orders.productId))
     .where(
       and(
-        inArray(orders.id, orderIds),
+        where.ids ? inArray(orders.id, where.ids) : undefined,
+        where.from ? gte(orders.createdAt, where.from) : undefined,
         inArray(orders.paymentStatus, ["paid", "refunded"]),
         excluded.length ? notInArray(orders.userId, excluded) : undefined,
       ),
     );
   const ids = ords.map((x) => x.o.id);
-  if (!ids.length) return new Map();
+  if (!ids.length) return out;
   const [ds, slotRows, comm, aff] = await Promise.all([
     db.select().from(deliverables).where(inArray(deliverables.orderId, ids)),
     db
-      .select({ id: accountSlots.id, deliverableId: accountSlots.deliverableId, replacesSlotId: accountSlots.replacesSlotId, stockAccountId: accountSlots.stockAccountId })
+      .select({ id: accountSlots.id, deliverableId: accountSlots.deliverableId })
       .from(accountSlots)
       .innerJoin(deliverables, eq(deliverables.id, accountSlots.deliverableId))
       .where(inArray(deliverables.orderId, ids)),
@@ -126,40 +131,70 @@ export async function retailOrderFinance(db: Database, orderIds: string[]) {
   const commBy = new Map<string, number>();
   for (const r of [...comm, ...aff]) if (r.orderId) commBy.set(r.orderId, (commBy.get(r.orderId) ?? 0) + Number(r.c));
 
-  const out = new Map<string, { profit: OrderProfit; legacy: boolean }>();
   for (const { o, productCost } of ords) {
     const mine = ds.filter((d) => d.orderId === o.id);
     const originals = mine.filter((d) => !d.replacesDeliverableId);
-    const reps = mine.filter((d) => d.replacesDeliverableId);
-    let repCost = 0;
-    let repPending = 0;
-    for (const r of reps) {
+    const reps: DatedOrder["replacements"] = [];
+    for (const r of mine.filter((d) => d.replacesDeliverableId)) {
       const slot = slotByDeliverable.get(r.id);
-      if (slot && charges.has(slot.id)) repCost += charges.get(slot.id)!;
-      else if (r.costCents != null) repCost += r.costCents; // older claim replacement with a recorded cost
-      else repPending += 1;
+      const charge = slot ? charges.get(slot.id) : undefined;
+      if (charge) reps.push(charge);
+      else if (r.costCents != null) reps.push({ at: r.createdAt, cents: r.costCents }); // older claim replacement with a recorded cost
+      else reps.push({ at: r.createdAt, cents: null });
     }
-    const profit = orderProfit({
-      revenueCents: o.totalCents,
-      accountCosts: originals.map((d) => d.costCents ?? null),
-      estimateCents: productCost,
-      replacementCostCents: repCost,
-      pendingReplacements: repPending,
-      refundCents: o.paymentStatus === "refunded" ? o.totalCents : 0,
-      commissionCents: commBy.get(o.id) ?? 0,
+    out.set(o.id, {
+      legacy: o.createdAt < NEW_ORDERS_FROM,
+      dated: {
+        kind: "retail",
+        id: o.id,
+        label: o.orderCode,
+        href: `/admin/orders/${o.orderCode}`,
+        saleAt: o.paidAt ?? o.createdAt,
+        accountsSold: o.quantity,
+        typedProfitCents: null,
+        status: o.paymentStatus === "refunded" ? "Refunded" : "Paid",
+        revenueCents: o.totalCents,
+        accountCosts: originals.map((d) => d.costCents ?? null),
+        estimateCents: productCost,
+        refundCents: o.paymentStatus === "refunded" ? o.totalCents : 0,
+        commissionCents: commBy.get(o.id) ?? 0,
+        replacements: reps,
+      },
     });
-    out.set(o.id, { profit, legacy: o.createdAt < NEW_ORDERS_FROM });
   }
   return out;
 }
 
-/** Profit for manual or bulk orders from their account slots. */
-export async function slotOrderFinance(db: Database, kind: "manual" | "bulk", parents: { id: string; revenueCents: number; accounts: number | null }[]) {
-  const out = new Map<string, OrderProfit>();
+/** Profit for site orders (any age); left out if it isn't a paid or refunded real order. */
+export async function retailOrderFinance(db: Database, orderIds: string[]) {
+  const out = new Map<string, { profit: OrderProfit; legacy: boolean }>();
+  for (const [id, r] of await retailDated(db, { ids: orderIds })) out.set(id, { profit: datedOrderProfit(r.dated), legacy: r.legacy });
+  return out;
+}
+
+type SlotParent = {
+  id: string;
+  revenueCents: number;
+  accounts: number | null;
+  label?: string;
+  saleAt?: Date;
+  typedProfitCents?: number | null;
+};
+
+/** Manual or bulk orders as dated orders, from their account slots. */
+async function slotDated(db: Database, kind: "manual" | "bulk", parents: SlotParent[]) {
+  const out = new Map<string, DatedOrder>();
   if (!parents.length) return out;
   const col = kind === "manual" ? accountSlots.manualOrderId : accountSlots.bulkSaleId;
   const slots = await db
-    .select({ id: accountSlots.id, parentId: col, replacesSlotId: accountSlots.replacesSlotId, stockAccountId: accountSlots.stockAccountId, unitCostCents: accountSlots.unitCostCents })
+    .select({
+      id: accountSlots.id,
+      parentId: col,
+      replacesSlotId: accountSlots.replacesSlotId,
+      stockAccountId: accountSlots.stockAccountId,
+      unitCostCents: accountSlots.unitCostCents,
+      createdAt: accountSlots.createdAt,
+    })
     .from(accountSlots)
     .where(inArray(col, parents.map((p) => p.id)));
   const charges = await chargesFor(db, slots.map((s) => s.id));
@@ -171,46 +206,109 @@ export async function slotOrderFinance(db: Database, kind: "manual" | "bulk", pa
     // Accounts sold but not set up as slots yet are unassigned too.
     const sold = p.accounts ?? originals.length;
     for (let i = costs.length; i < sold; i++) costs.push(null);
-    const rep = replacementFigures(mine, charges);
-    const profit = orderProfit({
-        revenueCents: p.revenueCents,
-        accountCosts: costs,
-        estimateCents: estimate,
-        replacementCostCents: rep.cost,
-        pendingReplacements: rep.pending,
-        refundCents: 0,
-        commissionCents: 0,
+    const reps: DatedOrder["replacements"] = [];
+    for (const s of mine) {
+      if (!s.replacesSlotId) continue;
+      const charge = charges.get(s.id);
+      if (charge) reps.push(charge);
+      else if (!s.stockAccountId) reps.push({ at: s.createdAt, cents: null });
+    }
+    out.set(p.id, {
+      kind,
+      id: p.id,
+      label: p.label ?? "",
+      href: `/admin/allocations/${kind}/${p.id}`,
+      saleAt: p.saleAt ?? new Date(0),
+      accountsSold: kind === "bulk" ? (p.accounts ?? 0) : 0,
+      typedProfitCents: p.typedProfitCents ?? null,
+      status: kind === "bulk" ? "Bulk" : "Manual",
+      revenueCents: p.revenueCents,
+      accountCosts: costs,
+      estimateCents: estimate,
+      refundCents: 0,
+      commissionCents: 0,
+      replacements: reps,
+      // No accounts set up on a manual order: its cost isn't known yet.
+      accountsUnknown: sold === 0,
     });
-    // No accounts set up on a manual order: its cost isn't known yet.
-    if (sold === 0) profit.reconciled = false;
-    out.set(p.id, profit);
   }
   return out;
 }
 
+/** Profit for manual or bulk orders from their account slots. */
+export async function slotOrderFinance(db: Database, kind: "manual" | "bulk", parents: SlotParent[]) {
+  const out = new Map<string, OrderProfit>();
+  for (const [id, d] of await slotDated(db, kind, parents)) out.set(id, datedOrderProfit(d));
+  return out;
+}
+
+/**
+ * Every real order from the cutoff on (site, manual and bulk), dated for the
+ * shared calculation. The Overview, the order pages and Supplier finance all
+ * add these up the same way. Older orders are never in here.
+ */
+export async function newOrders(db: Database): Promise<DatedOrder[]> {
+  const [retail, manual, bulk] = await Promise.all([
+    retailDated(db, { from: NEW_ORDERS_FROM }),
+    db.select().from(manualOrders).where(gte(manualOrders.createdAt, NEW_ORDERS_FROM)),
+    db.select().from(bulkSales).where(gte(bulkSales.createdAt, NEW_ORDERS_FROM)),
+  ]);
+  const [m, b] = await Promise.all([
+    slotDated(
+      db,
+      "manual",
+      manual.map((x) => ({ id: x.id, revenueCents: x.amountCents, accounts: null, label: x.customerName, saleAt: x.soldAt, typedProfitCents: x.profitCents })),
+    ),
+    slotDated(
+      db,
+      "bulk",
+      bulk.map((x) => ({ id: x.id, revenueCents: x.revenueCents, accounts: x.accounts, label: `${x.coachName} (${x.accounts})`, saleAt: x.soldAt, typedProfitCents: x.profitCents })),
+    ),
+  ]);
+  return [...[...retail.values()].map((r) => r.dated), ...m.values(), ...b.values()].sort((x, y) => y.saleAt.getTime() - x.saleAt.getTime());
+}
+
+/** Totals of the newer orders for a window, the same figures the Overview shows. */
+export async function newOrderTotals(db: Database, w?: DateWindow) {
+  return sumProfit(await newOrders(db), w);
+}
+
 /**
  * Reconciliation by order, newest first: site, manual and bulk orders.
- * Newer orders get the actual-cost profit; older ones keep their legacy
- * figure, labelled, untouched.
+ * Newer orders get the shared actual-cost profit; older ones keep their
+ * legacy figure, labelled, untouched.
  */
 export async function orderReconciliation(db: Database, limit = 60): Promise<OrderFinanceRow[]> {
   const excluded = await excludedUserIds(db);
-  const [retail, manual, bulk] = await Promise.all([
+  const [fresh, retail, manual, bulk] = await Promise.all([
+    newOrders(db),
     db
-      .select({ id: orders.id, code: orders.orderCode, at: orders.paidAt, createdAt: orders.createdAt, status: orders.paymentStatus, total: orders.totalCents })
+      .select({ id: orders.id, code: orders.orderCode, at: orders.paidAt, createdAt: orders.createdAt, status: orders.paymentStatus })
       .from(orders)
-      .where(and(inArray(orders.paymentStatus, ["paid", "refunded"]), excluded.length ? notInArray(orders.userId, excluded) : undefined))
+      .where(
+        and(
+          inArray(orders.paymentStatus, ["paid", "refunded"]),
+          lt(orders.createdAt, NEW_ORDERS_FROM),
+          excluded.length ? notInArray(orders.userId, excluded) : undefined,
+        ),
+      )
       .orderBy(desc(orders.createdAt))
       .limit(limit),
-    db.select().from(manualOrders).orderBy(desc(manualOrders.soldAt)).limit(limit),
-    db.select().from(bulkSales).orderBy(desc(bulkSales.soldAt)).limit(limit),
+    db.select().from(manualOrders).where(lt(manualOrders.createdAt, NEW_ORDERS_FROM)).orderBy(desc(manualOrders.soldAt)).limit(limit),
+    db.select().from(bulkSales).where(lt(bulkSales.createdAt, NEW_ORDERS_FROM)).orderBy(desc(bulkSales.soldAt)).limit(limit),
   ]);
-  const [retailFin, manualFin, bulkFin] = await Promise.all([
-    retailOrderFinance(db, retail.map((r) => r.id)),
-    slotOrderFinance(db, "manual", manual.filter((m) => m.createdAt >= NEW_ORDERS_FROM).map((m) => ({ id: m.id, revenueCents: m.amountCents, accounts: null }))),
-    slotOrderFinance(db, "bulk", bulk.filter((b) => b.createdAt >= NEW_ORDERS_FROM).map((b) => ({ id: b.id, revenueCents: b.revenueCents, accounts: b.accounts }))),
-  ]);
-  const rows: OrderFinanceRow[] = [];
+  const retailFin = await retailOrderFinance(db, retail.map((r) => r.id));
+  const rows: OrderFinanceRow[] = fresh.map((o) => ({
+    kind: o.kind,
+    id: o.id,
+    label: o.label,
+    href: o.href,
+    at: o.saleAt,
+    profit: datedOrderProfit(o),
+    typedProfitCents: o.typedProfitCents,
+    legacyMarginCents: null,
+    status: o.status,
+  }));
   for (const r of retail) {
     const f = retailFin.get(r.id);
     if (!f) continue;
@@ -220,39 +318,17 @@ export async function orderReconciliation(db: Database, limit = 60): Promise<Ord
       label: r.code,
       href: `/admin/orders/${r.code}`,
       at: r.at ?? r.createdAt,
-      profit: f.legacy ? null : f.profit,
+      profit: null,
       typedProfitCents: null,
-      legacyMarginCents: f.legacy ? f.profit.grossMarginCents : null,
+      legacyMarginCents: f.profit.grossMarginCents,
       status: r.status === "refunded" ? "Refunded" : "Paid",
     });
   }
   for (const m of manual) {
-    const isNew = m.createdAt >= NEW_ORDERS_FROM;
-    rows.push({
-      kind: "manual",
-      id: m.id,
-      label: m.customerName,
-      href: `/admin/allocations/manual/${m.id}`,
-      at: m.soldAt,
-      profit: isNew ? manualFin.get(m.id) ?? null : null,
-      typedProfitCents: m.profitCents,
-      legacyMarginCents: null,
-      status: "Manual",
-    });
+    rows.push({ kind: "manual", id: m.id, label: m.customerName, href: `/admin/allocations/manual/${m.id}`, at: m.soldAt, profit: null, typedProfitCents: m.profitCents, legacyMarginCents: null, status: "Manual" });
   }
   for (const b of bulk) {
-    const isNew = b.createdAt >= NEW_ORDERS_FROM;
-    rows.push({
-      kind: "bulk",
-      id: b.id,
-      label: `${b.coachName} (${b.accounts})`,
-      href: `/admin/allocations/bulk/${b.id}`,
-      at: b.soldAt,
-      profit: isNew ? bulkFin.get(b.id) ?? null : null,
-      typedProfitCents: b.profitCents,
-      legacyMarginCents: null,
-      status: "Bulk",
-    });
+    rows.push({ kind: "bulk", id: b.id, label: `${b.coachName} (${b.accounts})`, href: `/admin/allocations/bulk/${b.id}`, at: b.soldAt, profit: null, typedProfitCents: b.profitCents, legacyMarginCents: null, status: "Bulk" });
   }
   return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
 }

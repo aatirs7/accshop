@@ -1,14 +1,11 @@
 import { auth } from "@/lib/auth";
 import {
-  bulkSalesSummary,
   commissionSummary,
-  manualOrdersSummary,
+  legacyTotals,
   railMix,
   recentBulkSales,
   recentManualOrders,
   recentReplacements,
-  replacementsSummary,
-  revenueSummary,
   sourceMix,
   topCustomers,
 } from "@/lib/db/queries/reporting";
@@ -54,9 +51,11 @@ import { MetricCard, type MetricAccent } from "@/components/crm/metric-card";
 import { LiveMoney } from "@/components/crm/live-money";
 import { DashboardLive } from "@/components/crm/dashboard-live";
 import { LowStockBanner } from "@/components/admin/low-stock-banner";
-import { lowStock } from "@/lib/finance/reports";
+import { NEW_ORDERS_FROM, lowStock, newOrders } from "@/lib/finance/reports";
+import { overviewProfit, sumProfit } from "@/lib/finance/profit";
+import { OverviewProfitCard, OrderProfitCell } from "@/components/admin/profit-breakdown";
 
-function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: string; accent?: MetricAccent }) {
+function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: React.ReactNode; accent?: MetricAccent }) {
   return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
 }
 
@@ -89,24 +88,15 @@ function describeRange(range: MetricsRange): string {
   return `Paid orders, manual orders, and bulk orders in the ${rangeLabel(range)}.`;
 }
 
-/**
- * "$1,200 site · $800 bulk · $300 manual" style breakdown under a combined
- * stat. Hand-entered orders are only listed once there are some.
- */
-function splitHint(siteCents: number, bulkCents: number, manualCents: number): string {
-  const base = `${formatMoney(siteCents)} site · ${formatMoney(bulkCents)} bulk`;
-  return manualCents !== 0 ? `${base} · ${formatMoney(manualCents)} manual` : base;
+/** "12 orders · 2 bulk · 1 manual · 20 accounts" under a revenue stat. */
+function countsHint(o: { site: number; bulk: number; manual: number; accounts: number }, refundCents: number): string {
+  const base = `${o.site} orders · ${o.bulk} bulk${o.manual ? ` · ${o.manual} manual` : ""} · ${o.accounts} accounts`;
+  return refundCents > 0 ? `${base} · after ${formatMoney(refundCents)} refunded` : base;
 }
 
-/** Profit breakdown, showing the replacement cost taken off when there is any. */
-function profitHint(
-  siteCents: number,
-  bulkCents: number,
-  manualCents: number,
-  replCents: number,
-): string {
-  const base = splitHint(siteCents, bulkCents, manualCents);
-  return replCents > 0 ? `${base} · −${formatMoney(replCents)} repl` : base;
+/** Under a contribution stat: what it is made of, and the gross margin of newer orders. */
+function contributionHint(p: { basis: string; fresh: { orders: number; grossMarginCents: number } }): string {
+  return p.fresh.orders > 0 ? `${p.basis} · newer orders gross margin ${formatMoney(p.fresh.grossMarginCents)}` : p.basis;
 }
 
 /** Start of the rolling last 24 hours that the count-up replays. */
@@ -137,47 +127,39 @@ export default async function AdminOverviewPage({
   // Today filter), so it plays at any hour, not only after a New York midnight.
   const todayStart = last24hStart();
 
+  // Orders logged before the cutoff keep their legacy figures, added up as
+  // before. Newer orders go through the shared calculation that the order
+  // pages and Supplier finance use, so the numbers match everywhere.
+  const createdBefore = NEW_ORDERS_FROM;
   const [
-    allTime,
-    period,
-    bulkAllTime,
-    bulkPeriod,
+    legacyAll,
+    legacyPeriod,
+    legacyToday,
+    fresh,
     bulkEntries,
-    manualAllTime,
-    manualPeriod,
     manualEntries,
-    replAllTime,
-    replPeriod,
     replEntries,
     rails,
     sources,
     customers,
     comms,
-    siteToday,
-    bulkToday,
-    manualToday,
-    replToday,
   ] = await Promise.all([
-    revenueSummary(),
-    revenueSummary({ from: range.from, to: range.to }),
-    bulkSalesSummary(),
-    bulkSalesSummary({ from: range.from, to: range.to }),
+    legacyTotals({ createdBefore }),
+    legacyTotals({ from: range.from, to: range.to, createdBefore }),
+    legacyTotals({ from: todayStart, createdBefore }),
+    newOrders(db),
     recentBulkSales(20),
-    manualOrdersSummary(),
-    manualOrdersSummary({ from: range.from, to: range.to }),
     recentManualOrders(20),
-    replacementsSummary(),
-    replacementsSummary({ from: range.from, to: range.to }),
     recentReplacements(20),
     railMix(),
     sourceMix(),
     topCustomers(8),
     commissionSummary(),
-    revenueSummary({ from: todayStart }),
-    bulkSalesSummary({ from: todayStart }),
-    manualOrdersSummary({ from: todayStart }),
-    replacementsSummary({ from: todayStart }),
   ]);
+  const all = overviewProfit(legacyAll, sumProfit(fresh));
+  const period = overviewProfit(legacyPeriod, sumProfit(fresh, { from: range.from, to: range.to }));
+  const today = overviewProfit(legacyToday, sumProfit(fresh, { from: todayStart }));
+  const freshById = new Map(fresh.map((o) => [o.id, o]));
 
   const [replaceable, stockRows, suspectedDupes] = await Promise.all([
     replaceableAccounts(db),
@@ -200,33 +182,11 @@ export default async function AdminOverviewPage({
 
   const totalRailRevenue = rails.reduce((s, r) => s + Number(r.revenueCents), 0);
 
-  // Headline numbers combine site checkout with hand-entered bulk and single
-  // orders, then take off the cost of any accounts that had to be replaced.
-  const periodRevenue =
-    period.revenueCents + bulkPeriod.revenueCents + manualPeriod.amountCents;
-  const periodProfit =
-    period.marginCents +
-    bulkPeriod.profitCents +
-    manualPeriod.profitCents -
-    replPeriod.costCents;
-  const allRevenue =
-    allTime.revenueCents + bulkAllTime.revenueCents + manualAllTime.amountCents;
-  const allProfit =
-    allTime.marginCents +
-    bulkAllTime.profitCents +
-    manualAllTime.profitCents -
-    replAllTime.costCents;
-
   // What came in over the last 24 hours. The money stats count up by this
   // much when the Overview opens. The range tiles only replay it when their
   // window runs up to now (a shorter window counts up from zero).
-  const todayRevenue =
-    siteToday.revenueCents + bulkToday.revenueCents + manualToday.amountCents;
-  const todayProfit =
-    siteToday.marginCents +
-    bulkToday.profitCents +
-    manualToday.profitCents -
-    replToday.costCents;
+  const todayRevenue = today.revenueCents;
+  const todayProfit = today.contributionCents;
   const rangeCoversToday = coversToday(range);
   const { alerts: lowStockAlerts } = await lowStock(db);
   const periodTodayRevenue = rangeCoversToday ? todayRevenue : 0;
@@ -250,44 +210,30 @@ export default async function AdminOverviewPage({
       <div key={rangeKey} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label={`Revenue (${label})`}
-          value={<LiveMoney cents={periodRevenue} todayCents={periodTodayRevenue} />}
-          hint={`${period.orderCount} orders · ${bulkPeriod.saleCount} bulk${
-            manualPeriod.orderCount ? ` · ${manualPeriod.orderCount} manual` : ""
-          } · ${period.accountsSold + bulkPeriod.accountsSold} accounts`}
+          value={<LiveMoney cents={period.revenueCents} todayCents={periodTodayRevenue} />}
+          hint={countsHint(period.orders, period.fresh.refundCents)}
         />
         <Stat
-          label={`Profit (${label})`}
+          label={`Contribution (${label})`}
           accent="success"
-          value={<LiveMoney cents={periodProfit} todayCents={periodTodayProfit} />}
-          hint={profitHint(
-            period.marginCents,
-            bulkPeriod.profitCents,
-            manualPeriod.profitCents,
-            replPeriod.costCents,
-          )}
+          value={<LiveMoney cents={period.contributionCents} todayCents={periodTodayProfit} />}
+          hint={contributionHint(period)}
         />
         <Stat
           label="Revenue (all time)"
           accent="violet"
-          value={<LiveMoney cents={allRevenue} todayCents={todayRevenue} />}
-          hint={`${allTime.accountsSold + bulkAllTime.accountsSold} accounts sold · ${splitHint(
-            allTime.revenueCents,
-            bulkAllTime.revenueCents,
-            manualAllTime.amountCents,
-          )}`}
+          value={<LiveMoney cents={all.revenueCents} todayCents={todayRevenue} />}
+          hint={countsHint(all.orders, all.fresh.refundCents)}
         />
         <Stat
-          label="Profit (all time)"
+          label="Contribution (all time)"
           accent="cyan"
-          value={<LiveMoney cents={allProfit} todayCents={todayProfit} />}
-          hint={profitHint(
-            allTime.marginCents,
-            bulkAllTime.profitCents,
-            manualAllTime.profitCents,
-            replAllTime.costCents,
-          )}
+          value={<LiveMoney cents={all.contributionCents} todayCents={todayProfit} />}
+          hint={contributionHint(all)}
         />
       </div>
+
+      <OverviewProfitCard periodLabel={label} period={period} all={all} cutoff={NEW_ORDERS_FROM} />
 
       <Card>
         <CardHeader>
@@ -313,7 +259,7 @@ export default async function AdminOverviewPage({
                   <TableHead>Date</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Profit (typed)</TableHead>
+                  <TableHead className="text-right">Profit</TableHead>
                   <TableHead className="w-0" />
                 </TableRow>
               </TableHeader>
@@ -334,8 +280,8 @@ export default async function AdminOverviewPage({
                     <TableCell className="text-right">
                       {formatMoney(o.amountCents)}
                     </TableCell>
-                    <TableCell className="text-right font-medium text-brand-gold">
-                      {o.profitCents ? formatMoney(o.profitCents) : "—"}
+                    <TableCell className="text-right">
+                      <OrderProfitCell order={freshById.get(o.id)} typedProfitCents={o.profitCents} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <Link href={`/admin/allocations/manual/${o.id}`} className="mr-2 text-xs underline">
@@ -393,7 +339,7 @@ export default async function AdminOverviewPage({
                   <TableHead>Coach</TableHead>
                   <TableHead className="text-right">Accounts</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
-                  <TableHead className="text-right">Profit (typed)</TableHead>
+                  <TableHead className="text-right">Profit</TableHead>
                   <TableHead className="w-0" />
                 </TableRow>
               </TableHeader>
@@ -415,8 +361,8 @@ export default async function AdminOverviewPage({
                     <TableCell className="text-right">
                       {formatMoney(b.revenueCents)}
                     </TableCell>
-                    <TableCell className="text-right font-medium text-brand-gold">
-                      {formatMoney(b.profitCents)}
+                    <TableCell className="text-right">
+                      <OrderProfitCell order={freshById.get(b.id)} typedProfitCents={b.profitCents} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <Link href={`/admin/allocations/bulk/${b.id}`} className="mr-2 text-xs underline">
