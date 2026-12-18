@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import { asc, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -34,7 +35,15 @@ export default async function AdminSuppliersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader marker="suppliers" title="Suppliers" description="Who fulfilled what, at what cost." action={<SupplierForm />} />
+      <PageHeader marker="suppliers" title="Suppliers" description="Who fulfilled what, at what cost." action={
+          <>
+            <SupplierForm />
+            <Link href="/admin/purchasing" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">
+              Purchasing
+            </Link>
+          </>
+        }
+      />
       <Card>
         <CardContent className="pt-6">
           <Table>

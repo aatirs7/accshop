@@ -43,6 +43,7 @@ const MENUS: { label: string; items: Item[] }[] = [
       { href: "/admin/products", label: "Products", hint: "What you sell and the prices" },
       { href: "/admin/inventory", label: "Inventory", hint: "Accounts in stock" },
       { href: "/admin/suppliers", label: "Suppliers", hint: "Who you buy accounts from" },
+      { href: "/admin/purchasing", label: "Purchasing", hint: "Purchase orders and supplier payments" },
       { href: "/admin/claims", label: "Claims", hint: "Warranty claims and replacements" },
       { href: "/admin/inquiries", label: "Inquiries", hint: "Bulk order requests" },
       { href: "/admin/testimonials", label: "Testimonials", hint: "Reviews shown on the site" },

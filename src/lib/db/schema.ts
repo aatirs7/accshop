@@ -318,10 +318,14 @@ export const stockAccounts = pgTable(
     // What this one account actually cost (release 2). Null falls back to
     // the supplier's default cost when it is assigned to an order.
     unitCostCents: integer("unit_cost_cents"),
+    // Purchasing: the supplier delivery (receipt) this account arrived in.
+    // Null for accounts loaded outside a purchase order.
+    purchaseReceiptId: text("purchase_receipt_id"),
     createdAt: createdAt(),
   },
   (t) => [
     index("stock_accounts_product_idx").on(t.productId, t.used),
+    index("stock_accounts_receipt_idx").on(t.purchaseReceiptId),
     index("stock_accounts_supplier_idx").on(t.supplierId),
     index("stock_accounts_review_idx").on(t.reviewStatus, t.used),
     index("stock_accounts_username_hash_idx").on(t.usernameHash),
@@ -1308,3 +1312,149 @@ export const paymentSettings = pgTable("payment_settings", {
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// Purchasing: supplier purchase orders, deliveries against them, and a
+// manually recorded payment ledger. Records only: nothing here moves money,
+// talks to a bank or messages a supplier.
+// ---------------------------------------------------------------------------
+
+/**
+ * One purchase order to one supplier: units at an agreed unit price.
+ * `status` is draft | ordered | partial | received | cancelled. Quantity and
+ * price can change only while draft; every change is in the events table.
+ */
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: id(),
+    reference: text("reference").notNull(),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    units: integer("units").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    // prepay | after_receipt
+    paymentTerms: text("payment_terms").notNull().default("prepay"),
+    expectedOn: date("expected_on", { mode: "string" }),
+    notes: text("notes"),
+    status: text("status").notNull().default("draft"),
+    orderedAt: timestamp("ordered_at", { withTimezone: true, mode: "date" }),
+    // Set on cancel: the units still owed at that moment, no longer expected.
+    unitsCancelled: integer("units_cancelled").notNull().default(0),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    cancelReason: text("cancel_reason"),
+    // Excluded from finance figures (synthetic or practice entries).
+    isTest: boolean("is_test").notNull().default(false),
+    createdBy: text("created_by").references(() => users.id),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("purchase_orders_reference_uq").on(t.reference),
+    uniqueIndex("purchase_orders_key_uq").on(t.idempotencyKey),
+    index("purchase_orders_supplier_idx").on(t.supplierId),
+  ],
+);
+
+/** Append-only history of every purchase order change. Never updated. */
+export const purchaseOrderEvents = pgTable(
+  "purchase_order_events",
+  {
+    id: id(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id),
+    action: text("action").notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+    actorUserId: text("actor_user_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("purchase_order_events_po_idx").on(t.purchaseOrderId, t.createdAt)],
+);
+
+/**
+ * One delivery from a supplier against a purchase order. The accounts in it
+ * are ordinary stock rows (purchase_receipt_id), reviewed and approved on
+ * Inventory as before; submitted, pending, accepted and rejected counts are
+ * read from those rows.
+ */
+export const purchaseReceipts = pgTable(
+  "purchase_receipts",
+  {
+    id: id(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id),
+    receivedOn: date("received_on", { mode: "string" }).notNull(),
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("purchase_receipts_po_idx").on(t.purchaseOrderId),
+    uniqueIndex("purchase_receipts_key_uq").on(t.idempotencyKey),
+  ],
+);
+
+/**
+ * What happens to one rejected unit: replace (the supplier sends another,
+ * still owed), credit (not owed; any money paid for it stays with the
+ * supplier as credit), refund (not owed; cash expected back and recorded in
+ * the ledger when it lands) or write_off. One outcome per unit, so it is
+ * never counted twice. Money moves only through supplier_payments.
+ */
+export const purchaseUnitOutcomes = pgTable(
+  "purchase_unit_outcomes",
+  {
+    id: id(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id),
+    stockAccountId: text("stock_account_id")
+      .notNull()
+      .references(() => stockAccounts.id),
+    outcome: text("outcome").notNull(),
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("purchase_unit_outcomes_stock_uq").on(t.stockAccountId)],
+);
+
+/**
+ * Manually recorded money between the shop and a supplier, in USD cents.
+ * kind: advance | payment (cash to the supplier), refund (cash back from
+ * the supplier), credit (supplier credit note, no cash). Append-only: a
+ * mistake is fixed by a reversal row (`reversesId`, negative amount) and,
+ * if needed, a new entry. One reversal per entry.
+ */
+export const supplierPayments = pgTable(
+  "supplier_payments",
+  {
+    id: id(),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    purchaseOrderId: text("purchase_order_id").references(() => purchaseOrders.id),
+    kind: text("kind").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    currency: text("currency").notNull().default("USD"),
+    method: text("method"),
+    reference: text("reference"),
+    paidOn: date("paid_on", { mode: "string" }).notNull(),
+    note: text("note"),
+    reversesId: text("reverses_id"),
+    isTest: boolean("is_test").notNull().default(false),
+    createdBy: text("created_by").references(() => users.id),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("supplier_payments_supplier_idx").on(t.supplierId, t.paidOn),
+    index("supplier_payments_po_idx").on(t.purchaseOrderId),
+    uniqueIndex("supplier_payments_key_uq").on(t.idempotencyKey),
+    uniqueIndex("supplier_payments_reverses_uq").on(t.reversesId),
+  ],
+);

@@ -169,6 +169,13 @@
       "when": 1797546006174,
       "tag": "0023_inventory_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797563942288,
+      "tag": "0024_purchasing",
+      "breakpoints": true
     }
   ]
 }

@@ -180,6 +180,9 @@ export async function deleteStockAccount(stockId: string): Promise<ActionResult>
   if (row.used) return { ok: false, error: "Already assigned to an order." };
   // Records are kept: only an account already rejected in review can go.
   if (row.reviewStatus !== "rejected") return { ok: false, error: "Reject it first, then delete." };
+  // Rejected units on a purchase order delivery stay on record for the
+  // supplier's history and the order's counts.
+  if (row.purchaseReceiptId) return { ok: false, error: "This account arrived on a purchase order, so it stays on record." };
   await db.delete(stockAccounts).where(eq(stockAccounts.id, stockId));
   await audit({
     actorUserId: admin.id,
