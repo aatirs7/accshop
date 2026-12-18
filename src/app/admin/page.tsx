@@ -66,7 +66,7 @@ function Stat({ label, value, hint, accent }: { label: string; value: React.Reac
 function formatDay(day: string | undefined, fallback: Date | undefined): string {
   if (day) {
     const [y, m, d] = day.split("-").map(Number);
-    return formatDate(new Date(y, m - 1, d));
+    return formatDate(new Date(Date.UTC(y, m - 1, d, 12)));
   }
   return fallback ? formatDate(fallback) : "";
 }

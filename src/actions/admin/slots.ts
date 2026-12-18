@@ -65,6 +65,7 @@ export async function markAccountDeliveredAction(ref: string, day: string): Prom
   if (!at) return { ok: false, error: "Pick a valid date that isn't in the future." };
   const res = await markAccountDelivered(db, { ref: r, at });
   if (!res.ok) return res;
+  if (res.already) return { ok: true }; // same day as before: nothing changed
   await audit({ actorUserId: admin.id, action: "account.delivered_marked", entityType: "deliverableId" in r ? "deliverable" : "account_slot", entityId: "deliverableId" in r ? r.deliverableId : r.slotId, metadata: { day } });
   refresh();
   return { ok: true };

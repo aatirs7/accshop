@@ -239,7 +239,27 @@ export default async function AdminOrderDetailPage({
               {order.deliveredAt ? ` on ${formatDate(order.deliveredAt)}` : ""}.
             </p>
           )}
-          {order.paymentStatus === "paid" && (
+          {order.paymentStatus === "paid" && perAccount && order.deliveredAt && (
+            <p className="text-sm text-muted-foreground">
+              Each account on this order keeps its own delivery date and 14-day warranty. To correct a date, change it on that account below.
+            </p>
+          )}
+          {order.paymentStatus === "paid" && perAccount && !order.deliveredAt && (
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">
+                Already sent them? Pick the day you did. This marks the accounts not delivered yet on that day; dates already set on an account stay as they are.
+              </p>
+              <FulfilledDateForm
+                orderId={order.id}
+                defaultDay={shopToday()}
+                minDay={shopDateString(order.paidAt ?? order.createdAt)}
+                maxDay={shopToday()}
+                label="Mark remaining accounts fulfilled"
+                variant="outline"
+              />
+            </div>
+          )}
+          {order.paymentStatus === "paid" && !perAccount && (
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">
                 {order.deliveredAt

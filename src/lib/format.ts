@@ -6,11 +6,17 @@ export function formatMoney(cents: number): string {
   }).format(cents / 100);
 }
 
+/**
+ * A moment as "Dec 16, 2026" on New York time, the same clock the admin date
+ * boxes use. Without a timezone this followed the server clock (UTC), so an
+ * evening delivery read as the next day.
+ */
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "America/New_York",
   }).format(date);
 }
 

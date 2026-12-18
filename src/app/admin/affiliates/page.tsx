@@ -30,7 +30,7 @@ function Stat({ label, value, hint, accent }: { label: string; value: string; hi
 
 function dayLabel(dayKey: string): string {
   const [y, m, d] = dayKey.split("-").map(Number);
-  return formatDate(new Date(y, m - 1, d));
+  return formatDate(new Date(Date.UTC(y, m - 1, d, 12)));
 }
 
 /** Every pending and approved commission, oldest first, with who to pay. */
