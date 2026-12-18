@@ -1,18 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { credentials, deliverables, orders } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import {
   canAdvanceFulfillment,
-  fulfilledDateToInstant,
-  shopDateString,
   type FulfillmentStatus,
 } from "@/lib/orders/status";
 import { markOrderPaid } from "@/lib/payments/mark-paid";
+import { applyFulfilledDate } from "@/lib/orders/fulfilled-date";
 import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
 import { sendEmail } from "@/lib/email/resend";
@@ -341,47 +340,21 @@ export async function setFulfilledDate(
   day: string,
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
-  const order = await db.query.orders.findFirst({
-    where: eq(orders.id, orderId),
-  });
-  if (!order) return { ok: false, error: "Order not found." };
-  if (order.paymentStatus !== "paid") {
-    return { ok: false, error: "Order isn't paid." };
-  }
-  const deliveredAt = fulfilledDateToInstant(day);
-  if (!deliveredAt) {
-    return { ok: false, error: "Pick a valid date that isn't in the future." };
-  }
-  const placedDay = shopDateString(order.paidAt ?? order.createdAt);
-  if (day < placedDay) {
-    return { ok: false, error: "The fulfilled date can't be before the order was paid." };
-  }
-
-  await db
-    .update(deliverables)
-    .set({ status: "delivered", deliveredAt })
-    .where(
-      and(
-        eq(deliverables.orderId, orderId),
-        inArray(deliverables.status, ["pending", "ready", "delivered"]),
-      ),
-    );
-  await db
-    .update(orders)
-    .set({ fulfillmentStatus: "delivered", deliveredAt })
-    .where(eq(orders.id, orderId));
+  const res = await applyFulfilledDate(db, { orderId, day });
+  if (!res.ok) return res;
+  if (res.unchanged) return { ok: true };
   await audit({
     actorUserId: admin.id,
     action: "order.fulfilled_date_set",
     entityType: "order",
     entityId: orderId,
     metadata: {
-      orderCode: order.orderCode,
+      orderCode: res.orderCode,
       day,
-      previous: order.deliveredAt?.toISOString() ?? null,
+      previous: res.previous?.toISOString() ?? null,
     },
   });
-  revalidatePath(`/admin/orders/${order.orderCode}`);
+  revalidatePath(`/admin/orders/${res.orderCode}`);
   revalidatePath("/admin/orders");
   return { ok: true };
 }

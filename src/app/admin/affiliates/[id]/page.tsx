@@ -27,7 +27,7 @@ import { MetricCard } from "@/components/crm/metric-card";
 
 function dayLabel(dayKey: string): string {
   const [y, m, d] = dayKey.split("-").map(Number);
-  return formatDate(new Date(y, m - 1, d));
+  return formatDate(new Date(Date.UTC(y, m - 1, d, 12)));
 }
 
 function shortDay(dayKey: string): string {

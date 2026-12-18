@@ -12,7 +12,7 @@ import {
   suppliers,
   warrantyClaims,
 } from "@/lib/db/schema";
-import { WARRANTY_DAYS } from "@/lib/orders/status";
+import { WARRANTY_DAYS, sameShopDay } from "@/lib/orders/status";
 
 /**
  * Release 2 of Inventory and Suppliers: approved stock goes into account
@@ -302,6 +302,20 @@ export async function markAccountDelivered(
   input: { ref: SlotRef; at: Date },
 ): Promise<SlotResult> {
   return runRefusable(db, null, async (tx) => {
+    // Saving the same New York day again is a true no-op: the exact stored
+    // moment, and the warranty end that runs from it, stay as they are.
+    const current =
+      "deliverableId" in input.ref
+        ? (
+            await tx
+              .select({ at: deliverables.deliveredAt, status: deliverables.status })
+              .from(deliverables)
+              .where(eq(deliverables.id, input.ref.deliverableId))
+          )[0]
+        : (await tx.select({ at: accountSlots.deliveredAt }).from(accountSlots).where(eq(accountSlots.id, input.ref.slotId)))[0];
+    if (current?.at && sameShopDay(current.at, input.at) && (!("status" in current) || current.status === "delivered")) {
+      return { ok: true, slotId: "slotId" in input.ref ? input.ref.slotId : "", already: true };
+    }
     if ("deliverableId" in input.ref) {
       const [d] = await tx
         .update(deliverables)

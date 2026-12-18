@@ -114,3 +114,8 @@ export function fulfilledDateToInstant(
   const instant = new Date(`${day}T16:00:00Z`); // midday Eastern
   return Number.isNaN(instant.getTime()) ? null : instant;
 }
+
+/** True when two moments fall on the same New York calendar day. */
+export function sameShopDay(a: Date, b: Date): boolean {
+  return shopDateString(a) === shopDateString(b);
+}
