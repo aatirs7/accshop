@@ -53,6 +53,8 @@ import { PageHeader } from "@/components/crm/page-header";
 import { MetricCard, type MetricAccent } from "@/components/crm/metric-card";
 import { LiveMoney } from "@/components/crm/live-money";
 import { DashboardLive } from "@/components/crm/dashboard-live";
+import { LowStockBanner } from "@/components/admin/low-stock-banner";
+import { lowStock } from "@/lib/finance/reports";
 
 function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: string; accent?: MetricAccent }) {
   return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
@@ -226,6 +228,7 @@ export default async function AdminOverviewPage({
     manualToday.profitCents -
     replToday.costCents;
   const rangeCoversToday = coversToday(range);
+  const { alerts: lowStockAlerts } = await lowStock(db);
   const periodTodayRevenue = rangeCoversToday ? todayRevenue : 0;
   const periodTodayProfit = rangeCoversToday ? todayProfit : 0;
 
@@ -233,6 +236,7 @@ export default async function AdminOverviewPage({
     <div className="space-y-8">
       <DashboardLive />
       <PageHeader marker="overview" title="Overview" description={<>Revenue, profit, and where the volume comes from.</>} />
+      <LowStockBanner alerts={lowStockAlerts} />
 
       <div className="space-y-3">
         <MetricsRangePicker
@@ -309,7 +313,7 @@ export default async function AdminOverviewPage({
                   <TableHead>Date</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
+                  <TableHead className="text-right">Profit (typed)</TableHead>
                   <TableHead className="w-0" />
                 </TableRow>
               </TableHeader>
@@ -389,7 +393,7 @@ export default async function AdminOverviewPage({
                   <TableHead>Coach</TableHead>
                   <TableHead className="text-right">Accounts</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
+                  <TableHead className="text-right">Profit (typed)</TableHead>
                   <TableHead className="w-0" />
                 </TableRow>
               </TableHeader>

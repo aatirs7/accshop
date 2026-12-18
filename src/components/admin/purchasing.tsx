@@ -12,6 +12,7 @@ import {
   recordReceiptAction,
   recordUnitOutcomeAction,
   reversePaymentAction,
+  setLowStockThresholdAction,
   type PurchasingResult,
 } from "@/actions/admin/purchasing";
 import { Button } from "@/components/ui/button";
@@ -409,5 +410,27 @@ export function ReversePaymentButton({ paymentId }: { paymentId: string }) {
     >
       Reverse
     </Button>
+  );
+}
+
+export function ThresholdForm({ productId, name, initial }: { productId: string; name: string; initial: number }) {
+  const { pending, run } = useRun();
+  const [value, setValue] = useState(String(initial));
+  return (
+    <form
+      className="flex flex-wrap items-end justify-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => setLowStockThresholdAction(productId, value), "Alert level saved");
+      }}
+    >
+      <div>
+        <Label className="text-xs">Alert when {name} ready is below</Label>
+        <Input value={value} onChange={(e) => setValue(e.target.value)} inputMode="numeric" className="mt-1 h-11 w-28 text-center sm:h-9" />
+      </div>
+      <Button type="submit" size="sm" variant="outline" disabled={pending} className="h-11 sm:h-9">
+        Save
+      </Button>
+    </form>
   );
 }

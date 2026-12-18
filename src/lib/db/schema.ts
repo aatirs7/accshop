@@ -1458,3 +1458,17 @@ export const supplierPayments = pgTable(
     uniqueIndex("supplier_payments_reverses_uq").on(t.reversesId),
   ],
 );
+
+/**
+ * Low-stock threshold per product: when approved, unassigned stock falls
+ * below `minReady`, the admin sees an alert. Internal only; nothing is sent
+ * to suppliers or customers.
+ */
+export const stockThresholds = pgTable("stock_thresholds", {
+  productId: text("product_id")
+    .primaryKey()
+    .references(() => products.id, { onDelete: "cascade" }),
+  minReady: integer("min_ready").notNull().default(0),
+  updatedBy: text("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});

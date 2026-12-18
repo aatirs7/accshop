@@ -46,6 +46,7 @@ export default async function PurchasingPage() {
         description="Purchase orders to suppliers, what arrived, and the money you recorded. Records only: nothing here pays anyone or messages a supplier."
         action={
           <>
+            <Link href="/admin/purchasing/finance" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">Supplier finance</Link>
             <Link href="/admin/suppliers" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">Suppliers</Link>
             <Link href="/admin/inventory" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">Inventory</Link>
           </>

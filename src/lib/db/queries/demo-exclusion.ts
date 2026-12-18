@@ -5,7 +5,7 @@ import { users } from "@/lib/db/schema";
 // Accounts created by scripts/seed.ts to demo the admin dashboard locally.
 // Orders tied to these users must never count toward real revenue/order
 // numbers shown in the admin panel.
-const DEMO_EMAILS = ["demo.customer@example.com", "demo.partner@example.com"];
+export const DEMO_EMAILS = ["demo.customer@example.com", "demo.partner@example.com"];
 
 export async function demoUserIds() {
   const rows = await db
@@ -18,7 +18,7 @@ export async function demoUserIds() {
 // The owner's own real-money test purchases. Unlike DEMO_EMAILS these orders
 // are real and stay visible in the Orders list, they're just excluded from
 // revenue/margin/accounts-sold so testing doesn't skew real numbers.
-const TEST_BUYER_EMAILS = ["aashirsiddiqui13@gmail.com"];
+export const TEST_BUYER_EMAILS = ["aashirsiddiqui13@gmail.com"];
 
 export async function testBuyerUserIds() {
   const rows = await db
