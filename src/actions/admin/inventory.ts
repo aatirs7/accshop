@@ -17,11 +17,13 @@ import {
   type ReviewCheck,
 } from "@/lib/inventory/store";
 import type { ActionResult } from "@/actions/admin/orders";
+import { syncStatusForStock } from "@/lib/purchasing/store";
 
 const REVEALS_PER_HOUR = 200;
 
 function refresh(id: string) {
   revalidatePath("/admin/inventory");
+  revalidatePath("/admin/purchasing", "layout");
   revalidatePath(`/admin/inventory/${id}`);
 }
 
@@ -46,6 +48,7 @@ export async function approveStockAccount(id: string): Promise<ActionResult> {
   const ok = await approveStock(db, id, admin.id);
   if (!ok) return { ok: false, error: "Tick all four checks first. Only accounts under review can be approved." };
   await audit({ actorUserId: admin.id, action: "stock_account.approved", entityType: "stock_account", entityId: id });
+  await syncStatusForStock(db, id, admin.id);
   refresh(id);
   return { ok: true };
 }
@@ -58,6 +61,7 @@ export async function rejectStockAccount(id: string, reason: string): Promise<Ac
   if (!ok) return { ok: false, error: "This account can't be rejected now." };
   // The reason is stored on the row only, not copied into the audit log.
   await audit({ actorUserId: admin.id, action: "stock_account.rejected", entityType: "stock_account", entityId: id });
+  await syncStatusForStock(db, id, admin.id);
   refresh(id);
   return { ok: true };
 }

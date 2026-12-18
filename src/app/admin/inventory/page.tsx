@@ -125,6 +125,11 @@ export default async function AdminInventoryPage({
         marker="inventory"
         title="Inventory"
         description={<>Accounts suppliers load in. Only approved accounts count as ready. Give a supplier their link from the Suppliers page.</>}
+        action={
+          <Link href="/admin/purchasing" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">
+            Purchasing
+          </Link>
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
