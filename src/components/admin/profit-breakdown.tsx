@@ -1,0 +1,121 @@
+import { formatDate, formatMoney } from "@/lib/format";
+import {
+  FEES_EXCLUDED_NOTE,
+  datedOrderProfit,
+  profitStatus,
+  type DatedOrder,
+  type OverviewProfit,
+} from "@/lib/finance/profit";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={strong ? "font-display text-base" : ""}>{value}</span>
+    </div>
+  );
+}
+
+const minus = (cents: number) => `-${formatMoney(cents)}`;
+
+/** One column of the Overview breakdown: a window's newer orders, legacy orders and the total. */
+function Column({ title, p }: { title: string; p: OverviewProfit }) {
+  const f = p.fresh;
+  return (
+    <div className="space-y-2">
+      <p className="text-center font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground">{title}</p>
+      <p className="text-center text-xs font-medium">{p.basis}</p>
+
+      <p className="pt-2 text-center text-xs text-muted-foreground">Newer orders, from stock cost</p>
+      {f.orders === 0 ? (
+        <p className="text-center text-xs text-muted-foreground">None in this window.</p>
+      ) : (
+        <>
+          <Line label="Revenue" value={formatMoney(f.revenueCents)} />
+          <Line label={`Stock cost, actual (${f.assignedUnits} assigned)`} value={minus(f.actualCostCents)} />
+          {f.unassignedUnits > 0 && (
+            <Line label={`Stock cost, estimated (${f.unassignedUnits} not assigned)`} value={minus(f.estimatedCostCents)} />
+          )}
+          <Line label="Gross margin" value={formatMoney(f.grossMarginCents)} strong />
+          {f.replacementCostCents > 0 && <Line label="Replacements (counted once)" value={minus(f.replacementCostCents)} />}
+          {f.estimatedReplacementCents > 0 && (
+            <Line label="Replacements, estimated (no stock yet)" value={minus(f.estimatedReplacementCents)} />
+          )}
+          {f.refundCents > 0 && <Line label="Refunds" value={minus(f.refundCents)} />}
+          {f.commissionCents > 0 && <Line label="Commissions recorded" value={minus(f.commissionCents)} />}
+          <Line label={`Net contribution, ${f.estimated ? "Estimated" : "Reconciled"}`} value={formatMoney(f.netContributionCents)} strong />
+        </>
+      )}
+
+      {p.hasLegacy && (
+        <>
+          <p className="pt-2 text-center text-xs text-muted-foreground">Older orders, Legacy (typed), kept as is</p>
+          <Line label="Legacy profit" value={formatMoney(p.legacyProfitCents)} />
+        </>
+      )}
+
+      <div className="border-t border-border/60 pt-2">
+        <Line label="Contribution" value={formatMoney(p.contributionCents)} strong />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * How the Overview's contribution is made up, for the picked window and all
+ * time. Newer orders use the same calculation as each order's Profit card
+ * and Supplier finance; older orders keep their legacy figure.
+ */
+export function OverviewProfitCard(props: { periodLabel: string; period: OverviewProfit; all: OverviewProfit; cutoff: Date }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-center text-base">How profit is worked out</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid gap-8 md:grid-cols-2">
+          <Column title={props.periodLabel} p={props.period} />
+          <Column title="All time" p={props.all} />
+        </div>
+        <div className="space-y-1 text-center text-xs text-muted-foreground">
+          <p>
+            Newer orders are those logged from {formatDate(props.cutoff)}, 5pm New York time. Gross margin is revenue minus stock cost.
+            Contribution then takes off replacements, refunds and commissions that were recorded, each once.
+          </p>
+          <p>
+            Estimated means some accounts have no stock assigned yet and are costed at the default. Reconciled means every cost is the actual
+            stock cost. Older orders keep the profit typed in, or the site margin, exactly as before.
+          </p>
+          <p>
+            A sale, its refund and its commissions count on the day of the sale. A replacement counts on the day it was charged. {FEES_EXCLUDED_NOTE}
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Profit cell on the Overview's manual and bulk lists. */
+export function OrderProfitCell({ order, typedProfitCents }: { order: DatedOrder | undefined; typedProfitCents: number }) {
+  if (!order) {
+    return (
+      <div className="leading-tight">
+        <span className="font-medium text-brand-gold">{typedProfitCents ? formatMoney(typedProfitCents) : "not typed"}</span>
+        <span className="block text-[11px] text-muted-foreground">Legacy (typed)</span>
+      </div>
+    );
+  }
+  const p = datedOrderProfit(order);
+  return (
+    <div className="leading-tight">
+      <span className="font-medium text-brand-gold">{formatMoney(p.netContributionCents)}</span>
+      <span className="block text-[11px] text-muted-foreground">
+        Contribution, {profitStatus(p)}
+      </span>
+      <span className="block text-[11px] text-muted-foreground">
+        margin {formatMoney(p.grossMarginCents)} · typed {formatMoney(typedProfitCents)} for reference
+      </span>
+    </div>
+  );
+}

@@ -12,7 +12,8 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 /**
- * Profit for one order. Newer orders: from the actual cost of assigned
+ * Profit for one order, from the same shared calculation as the Overview
+ * and Supplier finance. Newer orders: from the actual cost of assigned
  * stock, with any estimate called out. Older orders: their legacy figure,
  * labelled and left as it was.
  */
@@ -31,24 +32,28 @@ export function ProfitCard(props: {
       <CardContent className="space-y-2">
         {!p ? (
           <>
-            {props.typedProfitCents != null && <Line label="Legacy profit (typed in, kept as is)" value={formatMoney(props.typedProfitCents)} strong />}
+            {props.typedProfitCents != null && <Line label="Legacy (typed), kept as is" value={formatMoney(props.typedProfitCents)} strong />}
             <p className="text-center text-xs text-muted-foreground">{props.legacyNote ?? "Logged before per-account stock, so profit isn't worked out from stock cost."}</p>
           </>
         ) : (
           <>
             <p className="text-center text-xs text-muted-foreground">
-              {p.reconciled ? "Fully reconciled: every cost is the actual stock cost." : "Estimated: some accounts have no stock assigned yet."}
+              {p.reconciled
+                ? "Reconciled: every cost is the actual stock cost."
+                : p.units === 0
+                  ? "Estimated: no accounts are set up yet, so no stock cost is counted."
+                  : "Estimated: some accounts have no stock assigned yet and are costed at the default."}
             </p>
             <Line label="Revenue" value={formatMoney(p.revenueCents)} />
             <Line label={`Stock cost, actual (${p.assignedUnits} assigned)`} value={formatMoney(p.actualCostCents)} />
             {p.unassignedUnits > 0 && <Line label={`Stock cost, estimated (${p.unassignedUnits} not assigned)`} value={formatMoney(p.estimatedCostCents)} />}
-            <Line label="Gross margin (before fees)" value={formatMoney(p.grossMarginCents)} strong />
+            <Line label="Gross margin" value={formatMoney(p.grossMarginCents)} strong />
             {p.replacementCostCents > 0 && <Line label="Replacement cost (counted once)" value={`-${formatMoney(p.replacementCostCents)}`} />}
             {p.estimatedReplacementCents > 0 && <Line label="Replacement, estimated (no stock yet)" value={`-${formatMoney(p.estimatedReplacementCents)}`} />}
             {p.refundCents > 0 && <Line label="Refunded" value={`-${formatMoney(p.refundCents)}`} />}
             {p.commissionCents > 0 && <Line label="Commissions recorded" value={`-${formatMoney(p.commissionCents)}`} />}
-            <Line label="Net contribution" value={formatMoney(p.netContributionCents)} strong />
-            {props.typedProfitCents != null && <Line label="Profit you typed (for comparison)" value={formatMoney(props.typedProfitCents)} />}
+            <Line label={`Net contribution, ${p.reconciled ? "Reconciled" : "Estimated"}`} value={formatMoney(p.netContributionCents)} strong />
+            {props.typedProfitCents != null && <Line label="Profit you typed (reference only)" value={formatMoney(props.typedProfitCents)} />}
             <p className="text-center text-xs text-muted-foreground">{FEES_EXCLUDED_NOTE}</p>
           </>
         )}
