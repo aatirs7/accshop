@@ -208,11 +208,14 @@ export function PartnerSettingsControls(props: {
   partnerId: string;
   commissionRateBps: number | null;
   status: "approved" | "suspended";
+  /** False for a name-only partner: no login, so no referral commission controls. */
+  hasLogin?: boolean;
 }) {
   const { pending, run } = useRun();
+  const hasLogin = props.hasLogin ?? true;
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
+      {hasLogin && <Button
         size="sm"
         variant="outline"
         disabled={pending}
@@ -238,7 +241,7 @@ export function PartnerSettingsControls(props: {
         }}
       >
         Set commission
-      </Button>
+      </Button>}
       <Button
         size="sm"
         variant={props.status === "approved" ? "destructive" : "default"}
@@ -258,7 +261,7 @@ export function PartnerSettingsControls(props: {
       >
         {props.status === "approved" ? "Suspend" : "Reinstate"}
       </Button>
-      <Button
+      {hasLogin && <Button
         size="sm"
         disabled={pending}
         onClick={() => {
@@ -267,7 +270,7 @@ export function PartnerSettingsControls(props: {
         }}
       >
         Settle commissions
-      </Button>
+      </Button>}
     </div>
   );
 }

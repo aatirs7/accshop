@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { env } from "@/lib/env";
 import { wholesaleFormData } from "@/lib/wholesale/form-data";
+import { LinkContactEmailForm } from "@/components/admin/create-partner-form";
 import { STATUS_LABEL, payPath, wholesaleSummaries } from "@/lib/wholesale/store";
 import { CopyLinkButton, WholesaleLinkForm } from "@/components/admin/wholesale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -104,7 +105,7 @@ export default async function AdminPartnerDetailPage({
           </Badge>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {partner.user.email}
+          {partner.user ? partner.user.email : "No contact email, no login"}
           {partner.approvedAt && ` · partner since ${formatDate(partner.approvedAt)}`}
           {partner.commissionRateBps
             ? ` · ${partner.commissionRateBps / 100}% referral commission`
@@ -118,8 +119,14 @@ export default async function AdminPartnerDetailPage({
             partnerId={partner.id}
             commissionRateBps={partner.commissionRateBps}
             status={partner.status}
+            hasLogin={Boolean(partner.user)}
           />
         </div>
+        {!partner.user && (
+          <div className="mt-4">
+            <LinkContactEmailForm partnerId={partner.id} />
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -196,13 +203,19 @@ export default async function AdminPartnerDetailPage({
             partnerId={partner.id}
             products={productList.map((p) => ({ id: p.id, name: p.name }))}
           />
-          <p className="text-xs text-muted-foreground">
-            Referral link for this partner:{" "}
-            <code className="rounded bg-background px-1.5 py-0.5">
-              /accounts?ref={partner.id}
-            </code>{" "}
-           , students who buy through it are attributed for commission.
-          </p>
+          {partner.user ? (
+            <p className="text-xs text-muted-foreground">
+              Referral link for this partner:{" "}
+              <code className="rounded bg-background px-1.5 py-0.5">
+                /accounts?ref={partner.id}
+              </code>{" "}
+             , students who buy through it are attributed for commission.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No referral link: this partner has no contact email, so no referral access or commission.
+            </p>
+          )}
         </CardContent>
       </Card>
 

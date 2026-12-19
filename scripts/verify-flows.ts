@@ -5,7 +5,7 @@
  * Run with the dev server STOPPED (PGlite is single-process):
  *   npx tsx --env-file=.env.local scripts/verify-flows.ts
  */
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   credentials,
@@ -38,7 +38,8 @@ async function main() {
   const customer = (await db.query.users.findFirst({
     where: eq(users.email, "demo.customer@example.com"),
   }))!;
-  const partner = (await db.query.partners.findFirst())!;
+  // A partner with a login (a name-only partner has no user to order as).
+  const partner = (await db.query.partners.findFirst({ where: isNotNull(partners.userId) }))!;
   const admin = (await db.query.users.findFirst({
     where: eq(users.role, "admin"),
   }))!;
@@ -167,7 +168,7 @@ async function main() {
     .insert(orders)
     .values({
       orderCode: generateOrderCode(),
-      userId: partner.userId,
+      userId: partner.userId!,
       partnerId: partner.id,
       productId: product.id,
       quantity: 10,

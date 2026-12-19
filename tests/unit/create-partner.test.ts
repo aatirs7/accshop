@@ -123,7 +123,8 @@ describe("create partner", () => {
     check("missing name", false, await bad({}, "businessName"));
     check("email without @", false, await bad({ email: "not-an-email" }));
     check("email with a space inside", false, await bad({ email: "a b@example.test" }));
-    check("missing email", false, await bad({}, "email"));
+    // An email is optional now (name-only partners, tests/unit/partner-no-email.test.ts);
+    // an email that is typed must still be valid and confirmed.
     check("email not confirmed by the admin", false, await bad({}, "emailVerified"));
     check("partners after refused forms", pBefore, await partnerCount());
     check("users after refused forms", uBefore, await userCount());
@@ -140,10 +141,10 @@ describe("create partner", () => {
     check("approved date set", true, p.approvedAt instanceof Date);
     check("referral commission", "none", p.commissionRateBps == null ? "none" : String(p.commissionRateBps));
     check("referral code", "none", p.referralCode ?? "none");
-    check("email stored trimmed and lowercased", "fict.coach@example.test", p.user.email);
-    check("user role", "partner", p.user.role);
-    check("no password set", true, p.user.passwordHash == null);
-    check("email not marked verified for sign in", true, p.user.emailVerified == null);
+    check("email stored trimmed and lowercased", "fict.coach@example.test", p.user!.email);
+    check("user role", "partner", p.user!.role);
+    check("no password set", true, p.user!.passwordHash == null);
+    check("email not marked verified for sign in", true, p.user!.emailVerified == null);
     const [log] = await db.select().from(s.auditLogs).where(eq(s.auditLogs.entityId, r.partnerId));
     check("audit entry", "partner.created_by_admin", log.action);
     check("listed on the Partners page", true, (await partnerVolumes()).some((x) => x.partnerId === r.partnerId));

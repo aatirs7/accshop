@@ -21,6 +21,19 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Partner without an email (2026-12-18, needs migration 0027)
+
+Aashir asked that Create partner work with a business name only, so an existing wholesale coach can be invoiced through a payment link without a login.
+
+- **What it is:** Contact email on "Create partner" is optional. With no email it writes a partner row only (`partners.user_id` null): approved, no user, no placeholder email, no password, no referral code, no commission. The "I have confirmed this email with the partner" tick shows and is required only when an email is typed. Name duplicates are refused as before (case and spacing ignored), so several distinct name-only partners can exist but never two with the same name.
+- **No access:** with no user there is nothing to sign in with, no partner pricing and no portal (all found through a user id). Referral credit needs a user (`partnerCanRefer`, `src/lib/partners/referral.ts`, used by both checkout referral paths). "Set commission" and "Settle commissions" are hidden on the partner page and `updatePartnerSettings` refuses a commission rate; `setPartnerPassword` refuses. Suspend and reinstate still work. The referral link line is replaced by a note.
+- **Payment links:** it is in both Create payment link pickers and the flow is unchanged.
+- **Add an email later:** "Add contact email" on the partner page (only shown when there is none). Email plus the same tick. Same checks as Create partner: any existing account (partner, customer, affiliate, staff, or an `ADMIN_EMAILS` address not yet signed in) is refused and never merged. It inserts one `partner` user and fills `user_id` on the same partner (guarded `where user_id is null`), audited `partner.contact_email_linked` with no email in the metadata. Payment links, bulk orders, events and revenue are untouched. After that the partner is exactly like one created with an email.
+- **Also fixed:** `partnerVolumes` (Partners list and Ask AI) used `user_id not in (demo ids)`, which hides every null; it now keeps null-user partners. Create partner now also refuses an `ADMIN_EMAILS` address with no account yet.
+- **Migration 0027:** `ALTER TABLE "partners" ALTER COLUMN "user_id" DROP NOT NULL;` Additive and safe under the old code. Apply it before the code goes live. Do not roll the code back once a name-only partner exists: the old partner page reads `partner.user.email` and would crash on it.
+- **Verified:** `tests/unit/partner-no-email.test.ts` (10 tests, in-memory database, real admin gate, real report functions, pretend Blitz). Full suite 174/174, typecheck clean, `next build` on the embedded database clean. The forms were not clicked in a browser and a name-only partner page was not rendered (admin pages are dynamic, so the build does not render them).
+- **Limit:** the duplicate name check is a read before the insert, with no database constraint, so two name-only creates of the same name submitted at the same instant could both pass.
+
 ## Create partner (2026-12-18, no migration)
 
 Aashir asked for a way to add a wholesale partner without a public application, so he can send a payment link for an outstanding invoice.

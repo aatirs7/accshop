@@ -1,5 +1,6 @@
 "use server";
 
+import { partnerCanRefer } from "@/lib/partners/referral";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
@@ -135,7 +136,8 @@ export async function startCheckout(
           eq(partners.status, "approved"),
         ),
       });
-      if (coach && coach.userId !== userId && price.source === "retail") {
+      // A name-only partner (no user) has no referral access.
+      if (coach && partnerCanRefer(coach.userId, userId) && price.source === "retail") {
         partnerId = coach.id;
         attributedCode = coach.referralCode;
         source = "referral";
@@ -146,7 +148,7 @@ export async function startCheckout(
     const refPartner = await db.query.partners.findFirst({
       where: and(eq(partners.id, ref), eq(partners.status, "approved")),
     });
-    if (refPartner && refPartner.userId !== userId) {
+    if (refPartner && partnerCanRefer(refPartner.userId, userId)) {
       source = "referral";
       partnerId = refPartner.id;
     }
