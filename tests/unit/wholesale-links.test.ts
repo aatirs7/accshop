@@ -51,6 +51,7 @@ import {
   type Processor,
 } from "@/lib/wholesale/store";
 import { deleteBulkSale, updateBulkSale } from "@/actions/admin/bulk-sales";
+import { createWholesaleLinkAction } from "@/actions/admin/wholesale";
 import { POST as webhookPOST } from "@/app/api/blitz/webhook/route";
 import { POST as payPOST } from "@/app/pay/w/[token]/checkout/route";
 import { GET as returnGET } from "@/app/pay/w/[token]/return/route";
@@ -89,11 +90,11 @@ const blitz = {
   refuse: new Set<Processor>(),
   down: false,
   bodies: [] as Record<string, unknown>[],
-  create(input: { orderCode: string; totalCents: number; returnUrl: string; only?: Processor }) {
+  create(input: { orderCode: string; totalCents: number; returnUrl: string; only?: Processor; suffix?: string }) {
     const processor: Processor = input.only ?? "STRIPE";
     if (this.down) throw Object.assign(new Error("Blitz 503: unavailable"), { status: 503 });
     if (this.refuse.has(processor)) throw Object.assign(new Error("Blitz 409: Card checkout is not currently available"), { status: 409 });
-    const key = `${input.orderCode.replace(/[^A-Z0-9]/gi, "")}a${input.totalCents}${processor === "STRIPE" ? "" : `p${processor[0]}`}`;
+    const key = `${input.orderCode.replace(/[^A-Z0-9]/gi, "")}a${input.totalCents}${processor === "STRIPE" ? "" : `p${processor[0]}`}${input.suffix ?? ""}`;
     let id = this.byKey.get(key);
     if (!id) {
       id = `bo_${++this.n}`;
@@ -121,11 +122,12 @@ const deps: Deps = {
   provider: {
     createCheckout: async (input) => {
       // Mirror the one refusal fallback the real call makes when no processor is forced.
+      const i = { ...input, suffix: input.attempt && input.attempt > 1 ? `n${input.attempt}` : "" };
       try {
-        return blitz.create(input);
+        return blitz.create(i);
       } catch (e) {
         if (input.only || (e as { status?: number }).status !== 409) throw e;
-        return blitz.create({ ...input, only: "PAYPAL" });
+        return blitz.create({ ...i, only: "PAYPAL" });
       }
     },
     getStatus: async (orderId) => blitz.status(orderId),
@@ -141,7 +143,10 @@ function stubFetch() {
       if (u.endsWith("/api/commerce/integration/checkout")) {
         const body = JSON.parse(String(init.body));
         blitz.bodies.push(body);
-        const r = blitz.create({ orderCode: body.externalOrderRef, totalCents: Number(body.amountMinorUnits), returnUrl: body.returnUrl, only: body.provider });
+        // The pretend Blitz keys its orders by the idempotency key it is sent, like the real one.
+        const base = `${String(body.externalOrderRef).replace(/[^A-Z0-9]/gi, "")}a${body.amountMinorUnits}${body.provider === "STRIPE" ? "" : `p${body.provider[0]}`}`;
+        const r = blitz.create({ orderCode: body.externalOrderRef, totalCents: Number(body.amountMinorUnits), returnUrl: body.returnUrl, only: body.provider, suffix: String(body.idempotencyKey).slice(base.length) });
+        if (r.idempotencyKey !== body.idempotencyKey) return json({ message: "unexpected idempotency key" }, 400);
         return json({ success: true, data: { orderId: r.orderId, redirectUrl: r.url } });
       }
       const m = u.match(/\/api\/commerce\/checkout\/orders\/([^/]+)\/status$/);
@@ -501,6 +506,18 @@ describe("3. wrong amount, wrong currency, wrong order", () => {
     await closeReview(db, o.id, adminId, "Refunded in Blitz");
   });
 
+  test("a payment with no currency named is held for a person, never settled on its own", async () => {
+    const o = await make();
+    const before = await books();
+    blitz.pay(o.blitzId, 145000, "");
+    await confirmWholesalePayment(db, o.id, deps);
+    check(S, "status for the exact total with no currency named", "payment_review", (await statusOf(o.id)) ?? "");
+    check(S, "its review reason", "currency_missing", (await wholesaleDetail(db, o.id))!.reviewReason ?? "");
+    check(S, "revenue change while held", 0, (await books()).revenue - before.revenue, true);
+    check(S, "Accept payment on it", true, (await acceptReviewedPayment(db, o.id, adminId, deps)).ok);
+    check(S, "revenue added once accepted", 145000, (await books()).revenue - before.revenue, true);
+  });
+
   test("a payment on another order's checkout never settles this one", async () => {
     const x = await make();
     const y = await make();
@@ -728,8 +745,69 @@ describe("7. a second checkout for the same order", () => {
   });
 });
 
-describe("8. what did not change", () => {
-  const S = "8 unchanged";
+describe("8. a link stays payable, and Pay can't charge twice", () => {
+  const S = "8 link stays payable";
+  test("the card page died at the processor while our link is still open", async () => {
+    at(0);
+    const o = await make();
+    const before = await books();
+    blitz.orders.get(o.blitzId)!.status = "EXPIRED";
+    at(60_000);
+    const pay = await payPOST(new Request(`https://accshopp.test/pay/w/${o.token}/checkout`, { method: "POST" }), { params: Promise.resolve({ token: o.token }) });
+    const d = (await wholesaleDetail(db, o.id))!;
+    check(S, "checkouts on file after Pay on a dead card page", 2, d.attempts.length);
+    const fresh = d.attempts[1].blitzOrderId;
+    check(S, "buyer sent to the new card page", `https://pay.blitz.test/c/${fresh}`, pay.headers.get("location") ?? "");
+    check(S, "new card page is for the same locked total", 145000, blitz.orders.get(fresh)!.amount, true);
+    check(S, "its key still cannot match a site order's", true, blitz.orders.get(fresh)!.key.startsWith("WS") && blitz.orders.get(fresh)!.key.endsWith("n2"));
+    blitz.pay(fresh);
+    await webhookPOST(signed("{}", { deliveryId: "dlv-fresh" }));
+    check(S, "paid on the new card page", "paid", (await statusOf(o.id)) ?? "");
+    check(S, "revenue added, once", 145000, (await books()).revenue - before.revenue, true);
+  });
+
+  test("pressing Pay after the money already arrived opens nothing new", async () => {
+    const o = await make();
+    const before = await books();
+    blitz.pay(o.blitzId);
+    const created = blitz.n;
+    const pay = await payPOST(new Request(`https://accshopp.test/pay/w/${o.token}/checkout`, { method: "POST" }), { params: Promise.resolve({ token: o.token }) });
+    check(S, "Pay after paying goes to a card page", false, (pay.headers.get("location") ?? "").includes("blitz"));
+    check(S, "new card pages opened", 0, blitz.n - created);
+    check(S, "order settled by that press", "paid", (await statusOf(o.id)) ?? "");
+    check(S, "revenue added, once", 145000, (await books()).revenue - before.revenue, true);
+  });
+});
+
+describe("9. the Create payment link form", () => {
+  const S = "9 create form";
+  test("amounts typed by the admin are read exactly and checked by the server", async () => {
+    const form = (over: Record<string, string>) => {
+      const fd = new FormData();
+      const v = { partnerId, productId, quantity: "5", unitPrice: "290.50", total: "1452.50", currency: "USD", buyerEmail: "", expiresInDays: "7", requestKey: `form-${++seq}-fixture`, ...over };
+      for (const [k, val] of Object.entries(v)) fd.set(k, val);
+      return fd;
+    };
+    const made = blitz.n;
+    check(S, "total that does not match 5 at $290.50", false, (await createWholesaleLinkAction(form({ total: "1450.00" }))).ok);
+    check(S, "unit price that is not a plain amount", false, (await createWholesaleLinkAction(form({ unitPrice: "29O" }))).ok);
+    check(S, "unit price with three decimals", false, (await createWholesaleLinkAction(form({ unitPrice: "290.505" }))).ok);
+    check(S, "quantity that is not a whole number", false, (await createWholesaleLinkAction(form({ quantity: "2.5" }))).ok);
+    check(S, "currency changed in the request", false, (await createWholesaleLinkAction(form({ currency: "EUR" }))).ok);
+    check(S, "card pages opened by the refused forms", 0, blitz.n - made);
+    const r = await createWholesaleLinkAction(form({}));
+    if (!r.ok) throw new Error(r.error);
+    check(S, "link returned to the admin at once", true, /\/pay\/w\/[A-Za-z0-9_-]{43}$/.test(r.url));
+    const d = (await wholesaleDetail(db, r.bulkSaleId))!;
+    check(S, "unit price stored", 29050, d.unitPriceCents, true);
+    check(S, "total stored", 145250, d.totalCents, true);
+    check(S, "amount asked of the processor", 145250, blitz.orders.get(d.attempts[0].blitzOrderId)!.amount, true);
+    await cancelWholesaleOrder(db, r.bulkSaleId, adminId, deps);
+  });
+});
+
+describe("10. what did not change", () => {
+  const S = "10 unchanged";
   test("legacy totals, hand-entered bulk orders and site orders", async () => {
     const end = await books();
     check(S, "legacy totals (orders before the cutoff)", base.legacy, end.legacy);
@@ -738,7 +816,8 @@ describe("8. what did not change", () => {
     check(S, "site payment rows", base.paymentRows, end.paymentRows);
     check(S, "partner and affiliate commissions", 0, end.commissionRows + end.affiliateCommissionRows);
     const paid = Number((await db.select({ n: count() }).from(s.bulkSales).where(eq(s.bulkSales.paymentStatus, "paid")))[0].n);
-    check(S, "revenue added in total equals paid link orders times their total", paid * 145000, end.revenue - base.revenue, true);
+    const [{ total }] = await db.select({ total: sql<number>`coalesce(sum(${s.bulkSales.revenueCents}), 0)` }).from(s.bulkSales).where(eq(s.bulkSales.paymentStatus, "paid"));
+    check(S, "revenue added in total equals the paid link orders", Number(total), end.revenue - base.revenue, true);
     check(S, "bulk sales added in total equals paid link orders", paid, end.bulkOrders - base.bulkOrders);
 
     // A hand-entered bulk order still behaves as it always did.

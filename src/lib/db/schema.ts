@@ -742,7 +742,7 @@ export const bulkPaymentLinks = pgTable(
     // The card processor's order id that settled this order.
     providerReference: text("provider_reference"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
-    // amount_mismatch | currency_mismatch | paid_after_expiry |
+    // amount_mismatch | currency_mismatch | currency_missing | paid_after_expiry |
     // paid_after_cancel | duplicate_payment
     reviewReason: text("review_reason"),
     reviewOpenedAt: timestamp("review_opened_at", { withTimezone: true, mode: "date" }),

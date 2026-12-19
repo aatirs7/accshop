@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { liveDeps } from "@/lib/wholesale/live";
+import { checkWholesaleLive, liveDeps } from "@/lib/wholesale/live";
 import { openWholesaleCheckout, payPath } from "@/lib/wholesale/store";
 
 export const runtime = "nodejs";
@@ -21,6 +21,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ token:
     const r = await openWholesaleCheckout(db, clean, liveDeps());
     if (r.ok) return NextResponse.redirect(r.url, 303);
     if (r.reason === "not_found") return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (r.reason === "payment_found") {
+      // Blitz already shows a payment on this order: settle or review it
+      // now and show the buyer where it stands, without a second checkout.
+      await checkWholesaleLive(r.bulkSaleId);
+      return NextResponse.redirect(`${page}?back=1`, 303);
+    }
     return NextResponse.redirect(r.reason === "unavailable" ? `${page}?busy=1` : page, 303);
   } catch (e) {
     console.error("[wholesale checkout]", e instanceof Error ? e.message : e);

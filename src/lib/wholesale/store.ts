@@ -33,6 +33,7 @@ export type WholesaleStatus = "unpaid" | "paid" | "expired" | "cancelled" | "pay
 export type ReviewReason =
   | "amount_mismatch"
   | "currency_mismatch"
+  | "currency_missing"
   | "paid_after_expiry"
   | "paid_after_cancel"
   | "duplicate_payment";
@@ -40,7 +41,7 @@ export type Processor = "STRIPE" | "PAYPAL";
 
 /** The two card processor calls this feature makes. Both already exist for site checkout. */
 export interface WholesaleProvider {
-  createCheckout(input: { orderCode: string; totalCents: number; returnUrl: string; only?: Processor }): Promise<{
+  createCheckout(input: { orderCode: string; totalCents: number; returnUrl: string; only?: Processor; attempt?: number }): Promise<{
     url: string;
     orderId: string;
     processor: Processor;
@@ -92,6 +93,7 @@ export const STATUS_LABEL: Record<WholesaleStatus, string> = {
 export const REVIEW_TEXT: Record<ReviewReason, string> = {
   amount_mismatch: "A payment arrived for a different amount than this order's total. It was not counted.",
   currency_mismatch: "A payment arrived in a currency other than USD. It was not counted.",
+  currency_missing: "A payment for the exact total arrived, but Blitz did not say which currency it was in. It was not counted.",
   paid_after_expiry: "A payment for the exact total arrived after the link expired. It was not counted.",
   paid_after_cancel: "A payment for the exact total arrived after the link was cancelled. It was not counted.",
   duplicate_payment: "A second payment arrived for this order. Only one payment is counted.",
@@ -345,8 +347,11 @@ async function decidePaidAttempt(
       return { kind: "review", reason };
     };
 
-    if (paid.currency !== CURRENCY) return review("currency_mismatch");
+    if (paid.currency && paid.currency !== CURRENCY) return review("currency_mismatch");
     if (paid.cents !== link.totalCents) return review("amount_mismatch");
+    // Right amount, but the processor named no currency: never settled
+    // automatically. A person can accept it, since we opened it in USD.
+    if (!paid.currency) return review("currency_missing");
     if (current === "paid" || current === "payment_review") return review("duplicate_payment");
     if (current === "cancelled") return review("paid_after_cancel");
     if (current === "expired" || now.getTime() > link.expiresAt.getTime()) return review("paid_after_expiry");
@@ -495,13 +500,29 @@ export async function sweepWholesaleOrders(
 // Buyer side
 // ---------------------------------------------------------------------------
 
-export type OpenCheckoutResult = { ok: true; url: string } | { ok: false; reason: "not_found" | "not_payable" | "unavailable" };
+export type OpenCheckoutResult =
+  | { ok: true; url: string }
+  | { ok: false; reason: "not_found" | "not_payable" | "unavailable" }
+  /** The processor already shows a payment: check the order, don't open another checkout. */
+  | { ok: false; reason: "payment_found"; bulkSaleId: string };
+
+/** Processor statuses after which a checkout can no longer be paid. */
+const CHECKOUT_DEAD = new Set(["EXPIRED", "CANCELLED", "CANCELED", "FAILED", "DECLINED"]);
 
 /**
  * Where to send the buyer when they press Pay. Only an unpaid order inside
- * its window gets a checkout. The processor is asked again with the same
- * idempotency key, so it hands back the same order; if it ever hands back a
- * different one, that one is put on file too before the buyer is sent to it.
+ * its window gets a checkout.
+ *
+ * - If the processor already shows a payment on any checkout of this order,
+ *   no new checkout is opened, so the buyer can't pay twice by pressing Pay
+ *   again.
+ * - Otherwise the processor is asked again with the same idempotency key,
+ *   so it hands back the same order.
+ * - If that checkout has died at the processor (expired, cancelled, failed)
+ *   while our link is still open, a new one is opened under a new key, so
+ *   the link stays payable for its whole window.
+ *
+ * Every checkout the buyer is sent to is on file for this exact order first.
  */
 export async function openWholesaleCheckout(db: Database, token: string, deps: Deps): Promise<OpenCheckoutResult> {
   const now = deps.now?.() ?? new Date();
@@ -521,8 +542,32 @@ export async function openWholesaleCheckout(db: Database, token: string, deps: D
   const latest = attempts[0];
   if (!latest) return { ok: false, reason: "unavailable" };
 
+  let latestDead = false;
+  for (const a of attempts) {
+    if (a.outcome) continue;
+    try {
+      const st = await deps.provider.getStatus(a.blitzOrderId);
+      if (st.status === "PAID") return { ok: false, reason: "payment_found", bulkSaleId: sale.id };
+      if (a.id === latest.id && CHECKOUT_DEAD.has(st.status)) latestDead = true;
+      if (st.status && st.status !== a.lastStatus) {
+        await db.update(bulkPaymentAttempts).set({ lastStatus: st.status }).where(eq(bulkPaymentAttempts.id, a.id));
+      }
+    } catch (e) {
+      // Not knowing is fine here: payment is only ever settled by a later check.
+      console.error("[wholesale] status not read before checkout:", e instanceof Error ? e.message : e);
+    }
+  }
+  // A dead checkout gets a fresh key; a live one keeps the key it was opened with.
+  const attemptNo = latestDead ? attempts.length + 1 : undefined;
+
   const ask = (only: Processor) =>
-    deps.provider.createCheckout({ orderCode: link.orderCode, totalCents: link.totalCents, returnUrl: `${deps.appUrl}${payPath(link.token)}/return`, only });
+    deps.provider.createCheckout({
+      orderCode: link.orderCode,
+      totalCents: link.totalCents,
+      returnUrl: `${deps.appUrl}${payPath(link.token)}/return`,
+      only,
+      ...(attemptNo ? { attempt: attemptNo } : {}),
+    });
   let fresh: Awaited<ReturnType<WholesaleProvider["createCheckout"]>> | null = null;
   try {
     fresh = await ask(latest.processor as Processor);
@@ -540,8 +585,9 @@ export async function openWholesaleCheckout(db: Database, token: string, deps: D
       console.error("[wholesale] checkout could not be reopened:", e instanceof Error ? e.message : e);
     }
   }
-  // The processor could not be reached: the checkout already on file is still good.
-  if (!fresh) return { ok: true, url: latest.checkoutUrl };
+  // The processor could not be reached: the checkout already on file is
+  // still good, unless it is the one that died.
+  if (!fresh) return latestDead ? { ok: false, reason: "unavailable" } : { ok: true, url: latest.checkoutUrl };
   if (!/^https:\/\//i.test(fresh.url)) return { ok: false, reason: "unavailable" };
 
   const known = attempts.find((a) => a.blitzOrderId === fresh.orderId);
@@ -567,7 +613,7 @@ export async function openWholesaleCheckout(db: Database, token: string, deps: D
       return Boolean(mine);
     });
     // Never send a buyer to a checkout we could not put on file for this order.
-    if (!saved) return { ok: true, url: latest.checkoutUrl };
+    if (!saved) return latestDead ? { ok: false, reason: "unavailable" } : { ok: true, url: latest.checkoutUrl };
   }
   return { ok: true, url: fresh.url };
 }
@@ -670,20 +716,30 @@ export async function cancelWholesaleOrder(db: Database, bulkSaleId: string, act
 
 /**
  * Accept a payment that sits in review because it arrived after the link
- * expired or was cancelled. The processor is asked again, and only one
- * payment for the exact total in USD can be accepted. Wrong amounts can
+ * expired or was cancelled, or because the processor named no currency.
+ * The processor is asked again, and only one payment for the exact total
+ * can be accepted. A wrong amount or a named currency other than USD can
  * never be accepted.
  */
+
+export const ACCEPTABLE_REVIEW: ReviewReason[] = ["paid_after_expiry", "paid_after_cancel", "currency_missing"];
+
 export async function acceptReviewedPayment(db: Database, bulkSaleId: string, actorUserId: string | null, deps: Deps): Promise<AdminResult> {
   const now = deps.now?.() ?? new Date();
   const row = await loadSale(db, bulkSaleId);
   if (!row) return { ok: false, error: "That payment link no longer exists." };
   if (row.sale.paymentStatus !== "payment_review") return { ok: false, error: "This order is not in payment review." };
+  if (!ACCEPTABLE_REVIEW.includes(row.link.reviewReason as ReviewReason)) {
+    return { ok: false, error: "This payment can't be accepted. Refund it in Blitz, close the review and make a new link." };
+  }
   const attempts = await db.select().from(bulkPaymentAttempts).where(eq(bulkPaymentAttempts.bulkSaleId, bulkSaleId));
   const paid: { id: string; orderId: string; exact: boolean }[] = [];
   for (const a of attempts) {
     const s = await deps.provider.getStatus(a.blitzOrderId);
-    if (s.status === "PAID") paid.push({ id: a.id, orderId: a.blitzOrderId, exact: s.amountMinorUnits === row.link.totalCents && s.currency === CURRENCY });
+    if (s.status === "PAID") {
+      // A blank currency is only tolerated here, where a person is deciding.
+      paid.push({ id: a.id, orderId: a.blitzOrderId, exact: s.amountMinorUnits === row.link.totalCents && (s.currency === CURRENCY || s.currency === "") });
+    }
   }
   if (paid.length === 0) return { ok: false, error: "Blitz no longer shows a payment on this order, so there is nothing to accept." };
   if (paid.length > 1) return { ok: false, error: "Blitz shows more than one payment on this order. Refund the extra one in Blitz first, then try again." };

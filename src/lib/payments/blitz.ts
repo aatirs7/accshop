@@ -236,12 +236,15 @@ export async function createBlitzCheckout(order: { orderCode: string; totalCents
  *
  * Pass `only` to ask one processor and never the other. Without it, a 409
  * from the chosen processor is retried once on the other, like the site.
+ * Pass `attempt` (2, 3, ...) to open a new checkout for the same order when
+ * the earlier one can no longer be paid; it only changes the idempotency key.
  */
 export async function createBlitzWholesaleCheckout(input: {
   orderCode: string;
   totalCents: number;
   returnUrl: string;
   only?: BlitzProcessor;
+  attempt?: number;
 }): Promise<{ url: string; orderId: string; processor: BlitzProcessor; idempotencyKey: string }> {
   const cfg = await blitzConfig();
   if (!cfg) throw new BlitzError("Blitz is not connected", 0);
@@ -249,7 +252,9 @@ export async function createBlitzWholesaleCheckout(input: {
   if (!/^WS-[0-9A-Z]{8}$/.test(input.orderCode)) throw new BlitzError("Bad wholesale order code", 0);
   const primary = input.only ?? cfg.processor;
   const keyFor = (provider: BlitzProcessor) =>
-    `${input.orderCode.replace(/[^A-Z0-9]/gi, "")}a${input.totalCents}${provider === cfg.processor ? "" : `p${provider[0]}`}`;
+    `${input.orderCode.replace(/[^A-Z0-9]/gi, "")}a${input.totalCents}${provider === cfg.processor ? "" : `p${provider[0]}`}${
+      input.attempt && input.attempt > 1 ? `n${Math.floor(input.attempt)}` : ""
+    }`;
   const request = async (provider: BlitzProcessor) => {
     const idempotencyKey = keyFor(provider);
     const r = await blitzFetch<{ orderId?: string; redirectUrl?: string }>(cfg, "/api/commerce/integration/checkout", {

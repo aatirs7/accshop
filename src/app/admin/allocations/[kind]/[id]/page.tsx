@@ -19,7 +19,7 @@ import { ProfitCard } from "@/components/admin/profit-card";
 import { NEW_ORDERS_FROM, slotOrderFinance } from "@/lib/finance/reports";
 import { PageHeader } from "@/components/crm/page-header";
 import { env } from "@/lib/env";
-import { REVIEW_TEXT, STATUS_LABEL, payPath, wholesaleDetail, type ReviewReason } from "@/lib/wholesale/store";
+import { ACCEPTABLE_REVIEW, REVIEW_TEXT, STATUS_LABEL, payPath, wholesaleDetail, type ReviewReason } from "@/lib/wholesale/store";
 import { CopyLinkButton, WholesalePaymentActions } from "@/components/admin/wholesale";
 import { Input } from "@/components/ui/input";
 
@@ -129,7 +129,7 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
             {link.reviewOpen && link.reviewReason && (
               <p className="rounded-md border border-brand-warning/60 p-3 text-center text-sm text-brand-warning">
                 {REVIEW_TEXT[link.reviewReason as ReviewReason]}{" "}
-                {link.reviewReason === "paid_after_expiry" || link.reviewReason === "paid_after_cancel"
+                {ACCEPTABLE_REVIEW.includes(link.reviewReason as ReviewReason)
                   ? "Accept it to mark the order paid, or refund it in Blitz and close the review."
                   : "Refund it in Blitz, then close the review. Make a new link if the partner still wants the order."}
               </p>
@@ -182,7 +182,7 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
                   ? `${heldNotDelivered} held ${heldNotDelivered === 1 ? "account goes" : "accounts go"} back to available stock. Accounts already delivered stay on this order.`
                   : "It can no longer be paid."
               }
-              canAccept={link.storedStatus === "payment_review" && (link.reviewReason === "paid_after_expiry" || link.reviewReason === "paid_after_cancel")}
+              canAccept={link.storedStatus === "payment_review" && ACCEPTABLE_REVIEW.includes(link.reviewReason as ReviewReason)}
               canCloseReview={link.reviewOpen}
             />
             {link.events.length > 0 && (
