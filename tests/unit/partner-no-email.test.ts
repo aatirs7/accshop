@@ -281,6 +281,21 @@ describe("name-only partner (no contact email)", () => {
     check("affiliate commissions", 0, Number((await db.select({ n: count() }).from(s.affiliateCommissions))[0].n));
   });
 
+  test("a buyer email on a payment link grants no partner access", async () => {
+    asAdmin();
+    const uBefore = await userCount();
+    const r = await createWholesaleOrder(
+      db,
+      { partnerId: coachId, productId, quantity: 1, unitPriceCents: 26000, expectedTotalCents: 26000, currency: "USD", buyerEmail: "Coach.Buyer@Example.test", expiresInDays: 7, actorUserId: adminId, requestKey: "ne-req-4-fixture" },
+      deps,
+    );
+    check("link with a buyer email made", true, r.ok);
+    check("no user made from the buyer email", uBefore, await userCount());
+    check("partner still has no user", "none", (await partnerRow(coachId)).userId ?? "none");
+    const tokens = await db.select({ n: count() }).from(s.verificationTokens);
+    check("no sign in link made", 0, Number(tokens[0].n));
+  });
+
   test("a verified contact email can be linked later, same partner, history untouched", async () => {
     asAdmin();
     const history = await historySnapshot();

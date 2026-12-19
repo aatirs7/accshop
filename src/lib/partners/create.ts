@@ -38,6 +38,13 @@ const emailSchema = z
 
 export type CreatePartnerInput = { businessName: unknown; email: unknown; emailVerified: unknown; actorUserId: string };
 
+/** A loggable label for a failed save, with no personal data in it. */
+function errorCode(e: unknown): string {
+  const cause = e instanceof Error ? (e.cause as { code?: unknown } | undefined) : undefined;
+  if (cause && typeof cause.code === "string") return `postgres ${cause.code}`;
+  return e instanceof Error ? e.name : "unknown error";
+}
+
 /** Lowercased, trimmed, single spaced: the form a duplicate name is compared in. */
 const nameKey = sql`regexp_replace(lower(trim(${partners.businessName})), '\\s+', ' ', 'g')`;
 
@@ -125,7 +132,8 @@ export async function createPartnerDirect(db: Database, input: CreatePartnerInpu
     // Two saves racing on the same email: the unique email wins, the second is a duplicate.
     const dupAfter = await findExisting(db, businessName, email);
     if (dupAfter) return { ok: false, ...dupAfter };
-    console.error("[partner create] failed:", e instanceof Error ? e.message : "unknown error");
+    // Never the message: drizzle puts the query params (the email) in it.
+    console.error("[partner create] failed:", errorCode(e));
     return { ok: false, error: "The partner could not be saved. Try again." };
   }
 }
@@ -175,7 +183,7 @@ export async function linkPartnerContactEmail(db: Database, input: LinkContactIn
     if (err instanceof Error && err.message === "already linked") {
       return { ok: false, error: "This partner already has a contact email. Nothing was changed." };
     }
-    console.error("[partner link email] failed:", err instanceof Error ? err.message : "unknown error");
+    console.error("[partner link email] failed:", errorCode(err));
   }
   return { ok: false, error: "The email could not be linked. Try again." };
 }
