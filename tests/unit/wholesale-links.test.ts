@@ -191,6 +191,13 @@ beforeAll(async () => {
     .returning();
   await db.insert(s.payments).values({ orderId: o.id, method: "blitz", amountCents: 50000 });
   await db.insert(s.deliverables).values({ orderId: o.id, status: "pending", costCents: 20000, supplierId });
+  // And a paid site order from before the cutoff, which lives in the legacy totals.
+  const [old] = await db
+    .insert(s.orders)
+    .values({ orderCode: "ACC-LEGACY", userId: buyer.id, productId, quantity: 2, unitPriceCents: 50000, totalCents: 100000, paymentMethod: "paypal", paymentStatus: "paid", paidAt: new Date("2026-12-03T12:00:00Z"), createdAt: new Date("2026-12-03T12:00:00Z") } as never)
+    .returning();
+  await db.insert(s.payments).values({ orderId: old.id, method: "paypal", amountCents: 100000 });
+  await db.insert(s.deliverables).values([{ orderId: old.id, status: "delivered" }, { orderId: old.id, status: "delivered" }]);
 
   // A saved Blitz box with test-only key material, as the CRM stores it.
   const enc = encryptCredential({ fields: [{ label: "apiKey", value: "bk_test_fixturefixture" }, { label: "webhookSecret", value: WEBHOOK_SECRET }] }, "payment-settings:blitz");
