@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   customType,
   date,
   index,
@@ -12,7 +13,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { ulid } from "ulid";
 import type { AdapterAccountType } from "next-auth/adapters";
@@ -691,9 +692,124 @@ export const bulkSales = pgTable(
     soldAt: timestamp("sold_at", { withTimezone: true, mode: "date" }).notNull(),
     notes: text("notes"),
     createdBy: text("created_by").references(() => users.id),
+    // Null for a bulk order typed in by hand, which counts in the totals as
+    // it always has. A bulk order made from a wholesale payment link carries
+    // unpaid | paid | expired | cancelled | payment_review, and only "paid"
+    // counts toward revenue, profit and sales.
+    paymentStatus: text("payment_status"),
     createdAt: createdAt(),
   },
-  (t) => [index("bulk_sales_sold_at_idx").on(t.soldAt)],
+  (t) => [
+    index("bulk_sales_sold_at_idx").on(t.soldAt),
+    check(
+      "bulk_sales_payment_status_ck",
+      sql`${t.paymentStatus} is null or ${t.paymentStatus} in ('unpaid', 'paid', 'expired', 'cancelled', 'payment_review')`,
+    ),
+  ],
+);
+
+/**
+ * The wholesale payment link behind a bulk order: who it is for, the locked
+ * quantity and unit price, and where the payment stands. One row per bulk
+ * order, kept apart from `bulk_sales` so nothing that lists bulk orders ever
+ * picks up the private link or the buyer's email by accident.
+ */
+export const bulkPaymentLinks = pgTable(
+  "bulk_payment_links",
+  {
+    bulkSaleId: text("bulk_sale_id")
+      .primaryKey()
+      .references(() => bulkSales.id),
+    // "WS-XXXXXXXX": our reference for this order at the card processor.
+    orderCode: text("order_code").notNull().unique(),
+    // The secret part of the private payment page address.
+    token: text("token").notNull().unique(),
+    // Sent by the admin form so a double submit makes one order.
+    requestKey: text("request_key").unique(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    currency: text("currency").notNull().default("USD"),
+    totalCents: integer("total_cents").notNull(),
+    buyerEmail: text("buyer_email"),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
+    // The card processor's order id that settled this order.
+    providerReference: text("provider_reference"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    // amount_mismatch | currency_mismatch | paid_after_expiry |
+    // paid_after_cancel | duplicate_payment
+    reviewReason: text("review_reason"),
+    reviewOpenedAt: timestamp("review_opened_at", { withTimezone: true, mode: "date" }),
+    reviewResolvedAt: timestamp("review_resolved_at", { withTimezone: true, mode: "date" }),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true, mode: "date" }),
+    createdBy: text("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("bulk_payment_links_partner_idx").on(t.partnerId),
+    check("bulk_payment_links_qty_ck", sql`${t.quantity} > 0`),
+    check("bulk_payment_links_price_ck", sql`${t.unitPriceCents} > 0`),
+    check("bulk_payment_links_total_ck", sql`${t.totalCents} = ${t.quantity} * ${t.unitPriceCents}`),
+    check("bulk_payment_links_currency_ck", sql`${t.currency} = 'USD'`),
+  ],
+);
+
+/**
+ * Every card checkout opened at the processor for a wholesale order. Rows
+ * are never overwritten: if the processor hands back a second checkout (for
+ * example after it refuses one card processor), both stay on file and both
+ * are checked, so money paid on either one is always seen.
+ */
+export const bulkPaymentAttempts = pgTable(
+  "bulk_payment_attempts",
+  {
+    id: id(),
+    bulkSaleId: text("bulk_sale_id")
+      .notNull()
+      .references(() => bulkSales.id),
+    blitzOrderId: text("blitz_order_id").notNull().unique(),
+    processor: text("processor").notNull(), // STRIPE | PAYPAL
+    idempotencyKey: text("idempotency_key").notNull(),
+    checkoutUrl: text("checkout_url").notNull(),
+    lastStatus: text("last_status"),
+    // Null while open. "settled" once it paid the order, "review" once a
+    // payment on it was sent to review. A decided attempt is not acted on again.
+    outcome: text("outcome"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("bulk_payment_attempts_sale_idx").on(t.bulkSaleId)],
+);
+
+/**
+ * The ledger for wholesale orders, never edited or deleted: link created,
+ * paid, sent to review, expired, cancelled, and each unit recorded as
+ * delivered before payment. A bulk order can have one "paid" event only,
+ * which the database itself enforces.
+ */
+export const bulkPaymentEvents = pgTable(
+  "bulk_payment_events",
+  {
+    id: id(),
+    bulkSaleId: text("bulk_sale_id")
+      .notNull()
+      .references(() => bulkSales.id),
+    type: text("type").notNull(),
+    amountCents: integer("amount_cents"),
+    providerReference: text("provider_reference"),
+    detail: jsonb("detail"),
+    actorUserId: text("actor_user_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("bulk_payment_events_sale_idx").on(t.bulkSaleId),
+    uniqueIndex("bulk_payment_events_paid_uq").on(t.bulkSaleId).where(sql`${t.type} = 'paid'`),
+  ],
 );
 
 /**

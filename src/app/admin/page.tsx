@@ -54,6 +54,10 @@ import { LowStockBanner } from "@/components/admin/low-stock-banner";
 import { NEW_ORDERS_FROM, lowStock, newOrders } from "@/lib/finance/reports";
 import { overviewProfit, sumProfit } from "@/lib/finance/profit";
 import { OverviewProfitCard, OrderProfitCell } from "@/components/admin/profit-breakdown";
+import { env } from "@/lib/env";
+import { wholesaleFormData } from "@/lib/wholesale/form-data";
+import { STATUS_LABEL, payPath, wholesaleSummaries } from "@/lib/wholesale/store";
+import { CopyLinkButton, WholesaleLinkForm } from "@/components/admin/wholesale";
 
 function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: React.ReactNode; accent?: MetricAccent }) {
   return <MetricCard label={label} value={value} sub={hint} accent={accent} />;
@@ -161,11 +165,15 @@ export default async function AdminOverviewPage({
   const today = overviewProfit(legacyToday, sumProfit(fresh, { from: todayStart }));
   const freshById = new Map(fresh.map((o) => [o.id, o]));
 
-  const [replaceable, stockRows, suspectedDupes] = await Promise.all([
+  const [replaceable, stockRows, suspectedDupes, linkForm, linkRows] = await Promise.all([
     replaceableAccounts(db),
     availableStockOptions(db),
     suspectedDuplicateReplacements(db),
+    wholesaleFormData(),
+    wholesaleSummaries(db, { bulkSaleIds: bulkEntries.map((b) => b.id) }),
   ]);
+  // Bulk orders made from a payment link, by bulk order id.
+  const linkBy = new Map(linkRows.map((l) => [l.bulkSaleId, l]));
   const replaceOptions = [
     ...replaceable.site.map((d) => ({
       id: `d:${d.id}`,
@@ -319,12 +327,22 @@ export default async function AdminOverviewPage({
           <CardTitle className="text-base">
             Bulk orders to coaches
             <span className="ml-2 text-xs font-normal text-muted-foreground">
-              (supplied outside the site, entered by hand)
+              (entered by hand, or made from a payment link)
             </span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           <BulkSaleForm />
+
+          <div className="space-y-3 rounded-md border border-border/60 p-4">
+            <div>
+              <p className="text-sm font-medium">Create payment link</p>
+              <p className="text-xs text-muted-foreground">
+                For an approved partner at a negotiated price. This makes the bulk order straight away as unpaid, with its account slots. It counts toward revenue and profit only once the card payment is confirmed. Do not also add it by hand above.
+              </p>
+            </div>
+            <WholesaleLinkForm {...linkForm} />
+          </div>
 
           {bulkEntries.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -351,6 +369,18 @@ export default async function AdminOverviewPage({
                     </TableCell>
                     <TableCell>
                       <span className="font-medium">{b.coachName}</span>
+                      {linkBy.get(b.id) && (
+                        <span
+                          className={`ml-2 rounded border px-1.5 py-0.5 text-xs ${
+                            linkBy.get(b.id)!.status === "paid" && !linkBy.get(b.id)!.reviewOpen
+                              ? "border-brand-success/50 text-brand-success"
+                              : "border-brand-warning/60 text-brand-warning"
+                          }`}
+                        >
+                          {STATUS_LABEL[linkBy.get(b.id)!.status]}
+                          {linkBy.get(b.id)!.status === "paid" && linkBy.get(b.id)!.reviewOpen ? ", needs a look" : ""}
+                        </span>
+                      )}
                       {b.notes && (
                         <span className="ml-2 text-xs text-muted-foreground">
                           {b.notes}
@@ -362,12 +392,22 @@ export default async function AdminOverviewPage({
                       {formatMoney(b.revenueCents)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <OrderProfitCell order={freshById.get(b.id)} typedProfitCents={b.profitCents} />
+                      {linkBy.get(b.id) && linkBy.get(b.id)!.status !== "paid" ? (
+                        <span className="text-xs text-muted-foreground">Not counted</span>
+                      ) : (
+                        <OrderProfitCell order={freshById.get(b.id)} typedProfitCents={b.profitCents} />
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <Link href={`/admin/allocations/bulk/${b.id}`} className="mr-2 text-xs underline">
-                        Accounts
+                        {linkBy.get(b.id) ? "Payment and accounts" : "Accounts"}
                       </Link>
+                      {linkBy.get(b.id) ? (
+                        linkBy.get(b.id)!.status === "unpaid" && (
+                          <CopyLinkButton url={`${env.APP_URL}${payPath(linkBy.get(b.id)!.token)}`} variant="ghost" />
+                        )
+                      ) : (
+                      <>
                       <EditBulkSaleButton
                         entry={{
                           id: b.id,
@@ -387,6 +427,8 @@ export default async function AdminOverviewPage({
                       >
                         Remove
                       </ActionButton>
+                      </>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

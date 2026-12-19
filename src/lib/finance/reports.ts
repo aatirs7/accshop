@@ -20,6 +20,7 @@ import {
 import { DEMO_EMAILS, TEST_BUYER_EMAILS } from "@/lib/db/queries/demo-exclusion";
 import { PER_ACCOUNT_WARRANTY_FROM } from "@/lib/inventory/slots";
 import { availableStock } from "@/lib/inventory/store";
+import { countedBulkSale } from "@/lib/wholesale/counted";
 import { supplierBalances } from "@/lib/purchasing/store";
 import {
   datedOrderProfit,
@@ -251,7 +252,8 @@ export async function newOrders(db: Database): Promise<DatedOrder[]> {
   const [retail, manual, bulk] = await Promise.all([
     retailDated(db, { from: NEW_ORDERS_FROM }),
     db.select().from(manualOrders).where(gte(manualOrders.createdAt, NEW_ORDERS_FROM)),
-    db.select().from(bulkSales).where(gte(bulkSales.createdAt, NEW_ORDERS_FROM)),
+    // A payment link order joins the totals only once it is paid.
+    db.select().from(bulkSales).where(and(gte(bulkSales.createdAt, NEW_ORDERS_FROM), countedBulkSale)),
   ]);
   const [m, b] = await Promise.all([
     slotDated(
@@ -295,7 +297,7 @@ export async function orderReconciliation(db: Database, limit = 60): Promise<Ord
       .orderBy(desc(orders.createdAt))
       .limit(limit),
     db.select().from(manualOrders).where(lt(manualOrders.createdAt, NEW_ORDERS_FROM)).orderBy(desc(manualOrders.soldAt)).limit(limit),
-    db.select().from(bulkSales).where(lt(bulkSales.createdAt, NEW_ORDERS_FROM)).orderBy(desc(bulkSales.soldAt)).limit(limit),
+    db.select().from(bulkSales).where(and(lt(bulkSales.createdAt, NEW_ORDERS_FROM), countedBulkSale)).orderBy(desc(bulkSales.soldAt)).limit(limit),
   ]);
   const retailFin = await retailOrderFinance(db, retail.map((r) => r.id));
   const rows: OrderFinanceRow[] = fresh.map((o) => ({
@@ -345,6 +347,9 @@ export type SupplierFinance = {
   unitsOwed: number;
   /** Actual cost of this supplier's accounts used on real orders (all kinds). */
   assignedCostCents: number;
+  /** Accounts held for a payment link order that isn't paid, not handed over. Not in the cost on orders. */
+  heldUnpaidUnits: number;
+  heldUnpaidCostCents: number;
   assignedOnRefundedCents: number;
   accountsUsed: number;
   accountsReplaced: number;
@@ -369,7 +374,12 @@ export type SupplierFinance = {
 export async function supplierFinance(db: Database, now: Date = new Date()): Promise<SupplierFinance[]> {
   const excluded = await excludedUserIds(db);
   const notExcluded = excluded.length ? notInArray(orders.userId, excluded) : undefined;
-  const [sups, balances, retailCost, slotCost, retailReplaced, slotReplaced, stock, receipts] = await Promise.all([
+  // Stock held for a payment link order that isn't paid, and not handed
+  // over, is not cost on an order yet. It is shown on its own line.
+  const heldForUnpaid = sql`(${accountSlots.kind} = 'bulk' and ${accountSlots.deliveredAt} is null and exists (
+    select 1 from ${bulkSales} b where b.id = ${accountSlots.bulkSaleId} and b.payment_status is not null and b.payment_status <> 'paid'
+  ))`;
+  const [sups, balances, retailCost, slotCost, heldCost, retailReplaced, slotReplaced, stock, receipts] = await Promise.all([
     db.select({ id: suppliers.id, name: suppliers.name, def: suppliers.defaultCostCents }).from(suppliers).orderBy(asc(suppliers.name)),
     supplierBalances(db),
     db
@@ -386,7 +396,12 @@ export async function supplierFinance(db: Database, now: Date = new Date()): Pro
     db
       .select({ supplierId: accountSlots.supplierId, n: count(), c: sql<number>`coalesce(sum(${accountSlots.unitCostCents}), 0)` })
       .from(accountSlots)
-      .where(and(isNotNull(accountSlots.stockAccountId), inArray(accountSlots.kind, ["manual", "bulk"])))
+      .where(and(isNotNull(accountSlots.stockAccountId), inArray(accountSlots.kind, ["manual", "bulk"]), sql`not ${heldForUnpaid}`))
+      .groupBy(accountSlots.supplierId),
+    db
+      .select({ supplierId: accountSlots.supplierId, n: count(), c: sql<number>`coalesce(sum(${accountSlots.unitCostCents}), 0)` })
+      .from(accountSlots)
+      .where(and(isNotNull(accountSlots.stockAccountId), heldForUnpaid))
       .groupBy(accountSlots.supplierId),
     db
       .select({ supplierId: deliverables.supplierId, n: count() })
@@ -411,6 +426,7 @@ export async function supplierFinance(db: Database, now: Date = new Date()): Pro
   const by = <T extends { supplierId: string | null }>(rows: T[]) => new Map(rows.filter((r) => r.supplierId).map((r) => [r.supplierId!, r]));
   const rc = by(retailCost);
   const sc = by(slotCost);
+  const hc = by(heldCost);
   const rr = by(retailReplaced);
   const sr = by(slotReplaced);
 
@@ -440,6 +456,8 @@ export async function supplierFinance(db: Database, now: Date = new Date()): Pro
       payableCents: b?.payableCents ?? 0,
       unitsOwed: b?.unitsOwed ?? 0,
       assignedCostCents,
+      heldUnpaidUnits: Number(hc.get(s.id)?.n ?? 0),
+      heldUnpaidCostCents: Number(hc.get(s.id)?.c ?? 0),
       assignedOnRefundedCents: Number(rc.get(s.id)?.refunded ?? 0),
       accountsUsed,
       accountsReplaced,

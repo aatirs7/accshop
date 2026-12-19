@@ -31,7 +31,7 @@ export default async function FinancePage() {
   // Newer orders, all time: the same totals the Overview shows for them.
   const n = sumProfit(fresh);
   const active = rows.filter(
-    (r) => r.accountsUsed || r.cashPaidCents || r.readyUnits || r.pendingUnits || r.receivedValueCents || r.unitsOwed || r.reviewed,
+    (r) => r.accountsUsed || r.heldUnpaidUnits || r.cashPaidCents || r.readyUnits || r.pendingUnits || r.receivedValueCents || r.unitsOwed || r.reviewed,
   );
 
   return (
@@ -96,6 +96,13 @@ export default async function FinancePage() {
                     value={formatMoney(r.assignedCostCents)}
                     note={r.assignedOnRefundedCents ? `${formatMoney(r.assignedOnRefundedCents)} of it on refunded orders` : undefined}
                   />
+                  {r.heldUnpaidUnits > 0 && (
+                    <Figure
+                      label={`Held for unpaid payment links (${r.heldUnpaidUnits})`}
+                      value={formatMoney(r.heldUnpaidCostCents)}
+                      note="not in stock cost on orders until paid or delivered"
+                    />
+                  )}
                   <Figure
                     label="Cost per working account"
                     value={r.replacementAdjustedCostCents == null ? "no data" : formatMoney(r.replacementAdjustedCostCents)}

@@ -18,6 +18,10 @@ import {
   PricingRuleForm,
 } from "@/components/admin/queue-actions";
 import { Badge } from "@/components/ui/badge";
+import { env } from "@/lib/env";
+import { wholesaleFormData } from "@/lib/wholesale/form-data";
+import { STATUS_LABEL, payPath, wholesaleSummaries } from "@/lib/wholesale/store";
+import { CopyLinkButton, WholesaleLinkForm } from "@/components/admin/wholesale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -41,7 +45,7 @@ export default async function AdminPartnerDetailPage({
   });
   if (!partner) notFound();
 
-  const [rules, productList, partnerOrders, commissionRows] = await Promise.all([
+  const [rules, productList, partnerOrders, commissionRows, linkForm, linkOrders] = await Promise.all([
     db.query.partnerPricingRules.findMany({
       where: eq(partnerPricingRules.partnerId, id),
       with: { product: true },
@@ -62,6 +66,8 @@ export default async function AdminPartnerDetailPage({
       with: { order: true },
       orderBy: desc(commissions.createdAt),
     }),
+    wholesaleFormData(),
+    wholesaleSummaries(db, { partnerId: id }),
   ]);
 
   const accrued = commissionRows
@@ -196,6 +202,60 @@ export default async function AdminPartnerDetailPage({
               /accounts?ref={partner.id}
             </code>{" "}
            , students who buy through it are attributed for commission.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Wholesale payment links</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {partner.status === "approved" ? (
+            <WholesaleLinkForm {...linkForm} partnerId={partner.id} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Payment links can only be made for an approved partner.</p>
+          )}
+          {linkOrders.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order</TableHead>
+                  <TableHead>Product</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Payment</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead className="text-right"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {linkOrders.map((l) => (
+                  <TableRow key={l.bulkSaleId}>
+                    <TableCell>
+                      <Link href={`/admin/allocations/bulk/${l.bulkSaleId}`} className="font-mono text-brand-gold hover:underline">
+                        {l.orderCode}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      {l.quantity}× {l.productName} at {formatMoney(l.unitPriceCents)}
+                    </TableCell>
+                    <TableCell className="text-right">{formatMoney(l.totalCents)}</TableCell>
+                    <TableCell>
+                      {STATUS_LABEL[l.status]}
+                      {l.status === "paid" && l.paidAt ? ` ${formatDate(l.paidAt)}` : ""}
+                      {l.status === "paid" && l.reviewOpen ? ", needs a look" : ""}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(l.createdAt)}</TableCell>
+                    <TableCell className="text-right">
+                      {l.status === "unpaid" && <CopyLinkButton url={`${env.APP_URL}${payPath(l.token)}`} variant="ghost" />}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          <p className="text-xs text-muted-foreground">
+            A payment link order is a bulk order. It is not a site order, so it does not appear under Orders below and earns no commission.
           </p>
         </CardContent>
       </Card>

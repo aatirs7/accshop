@@ -11,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Private/authenticated areas — nothing to index there.
-      disallow: ["/admin", "/dashboard", "/supplier", "/checkout", "/api/"],
+      disallow: ["/admin", "/dashboard", "/supplier", "/checkout", "/pay", "/api/"],
     },
     sitemap: `${env.APP_URL}/sitemap.xml`,
   };

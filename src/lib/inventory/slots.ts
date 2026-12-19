@@ -124,6 +124,23 @@ async function deliveredAtOf(tx: Db, slot: Slot): Promise<Date | null> {
 }
 
 /**
+ * Where the payment stands when this slot sits on a bulk order made from a
+ * wholesale payment link. Null for every other slot (site orders, manual
+ * orders and bulk orders typed in by hand), which behave as they always did.
+ */
+async function linkPaymentStatus(tx: Db, slot: Pick<Slot, "bulkSaleId">): Promise<string | null> {
+  if (!slot.bulkSaleId) return null;
+  const [b] = await tx
+    .select({ status: bulkSales.paymentStatus })
+    .from(bulkSales)
+    .where(eq(bulkSales.id, slot.bulkSaleId));
+  return b?.status ?? null;
+}
+
+export const NOT_PAID_DELIVERY_REFUSAL =
+  "This bulk order is not paid yet, so no account can be marked delivered. If this unit was already handed over, use Record a unit already delivered.";
+
+/**
  * Claims one approved, unused stock account for a slot, inside the caller's
  * transaction. The stock row is taken with a conditional UPDATE, so two
  * requests racing for it cannot both win, and the slot is filled with a
@@ -138,6 +155,12 @@ async function assignInTx(
   if (slot.stockAccountId === input.stockAccountId) return { already: true };
   if (slot.stockAccountId) throw new Refusal("This account slot already has a stock account. Unassign it first.");
   if (await deliveredAtOf(tx, slot)) throw new Refusal("This account was already delivered.");
+  // Stock can be held for a payment link order that is still open. A
+  // cancelled or expired one takes no new stock.
+  const linkStatus = await linkPaymentStatus(tx, slot);
+  if (linkStatus === "cancelled" || linkStatus === "expired") {
+    throw new Refusal(`This bulk order's payment link is ${linkStatus}, so stock can't be held for it.`);
+  }
   if (slot.deliverableId) {
     const [d] = await tx
       .select({ status: deliverables.status })
@@ -264,32 +287,37 @@ export async function unassignStock(
 ): Promise<SlotResult> {
   return runRefusable(db, null, async (tx) => {
     const slot = await resolveSlot(tx, input.ref);
-    if (!slot.stockAccountId) throw new Refusal("No stock account is assigned here.");
-    if (await deliveredAtOf(tx, slot)) throw new Refusal("This account was already delivered, so it stays assigned.");
-    const stockId = slot.stockAccountId;
-    await tx
-      .update(accountSlots)
-      .set({ stockAccountId: null, supplierId: null, unitCostCents: null, assignedAt: null, assignedBy: null })
-      .where(eq(accountSlots.id, slot.id));
-    await tx
-      .update(stockAccounts)
-      .set({ used: false, usedByDeliverableId: null })
-      .where(and(eq(stockAccounts.id, stockId), eq(stockAccounts.used, true)));
-    if (slot.deliverableId) {
-      await tx
-        .update(deliverables)
-        .set({ supplierId: null, costCents: null })
-        .where(eq(deliverables.id, slot.deliverableId));
-    }
-    await tx.insert(stockAssignments).values({
-      slotId: slot.id,
-      stockAccountId: stockId,
-      action: "unassign",
-      actorUserId: input.actorUserId,
-    });
-    await tx.delete(replacements).where(eq(replacements.slotId, slot.id));
+    await unassignInTx(tx, slot, input.actorUserId);
     return { ok: true, slotId: slot.id };
   });
+}
+
+/** The unassign itself, inside the caller's transaction. Throws a refusal. */
+export async function unassignInTx(tx: Tx, slot: Slot, actorUserId: string | null): Promise<void> {
+  if (!slot.stockAccountId) throw new Refusal("No stock account is assigned here.");
+  if (await deliveredAtOf(tx, slot)) throw new Refusal("This account was already delivered, so it stays assigned.");
+  const stockId = slot.stockAccountId;
+  await tx
+    .update(accountSlots)
+    .set({ stockAccountId: null, supplierId: null, unitCostCents: null, assignedAt: null, assignedBy: null })
+    .where(eq(accountSlots.id, slot.id));
+  await tx
+    .update(stockAccounts)
+    .set({ used: false, usedByDeliverableId: null })
+    .where(and(eq(stockAccounts.id, stockId), eq(stockAccounts.used, true)));
+  if (slot.deliverableId) {
+    await tx
+      .update(deliverables)
+      .set({ supplierId: null, costCents: null })
+      .where(eq(deliverables.id, slot.deliverableId));
+  }
+  await tx.insert(stockAssignments).values({
+    slotId: slot.id,
+    stockAccountId: stockId,
+    action: "unassign",
+    actorUserId,
+  });
+  await tx.delete(replacements).where(eq(replacements.slotId, slot.id));
 }
 
 /**
@@ -340,6 +368,16 @@ export async function markAccountDelivered(
       }
       return { ok: true, slotId: "" };
     }
+    // A payment link order hands nothing over until it is paid. The one
+    // way round is the audited exception in src/lib/wholesale/store.ts.
+    const [target] = await tx
+      .select({ bulkSaleId: accountSlots.bulkSaleId })
+      .from(accountSlots)
+      .where(eq(accountSlots.id, input.ref.slotId))
+      .for("update");
+    if (!target) throw new Refusal("That account slot no longer exists.");
+    const linkStatus = await linkPaymentStatus(tx, target);
+    if (linkStatus && linkStatus !== "paid") throw new Refusal(NOT_PAID_DELIVERY_REFUSAL);
     const [s] = await tx
       .update(accountSlots)
       .set({ deliveredAt: input.at })
@@ -369,6 +407,10 @@ export async function recordReplacement(
 ): Promise<SlotResult> {
   return runRefusable(db, input.idempotencyKey, async (tx) => {
     const orig = await resolveSlot(tx, input.original);
+    const linkStatus = await linkPaymentStatus(tx, orig);
+    if (linkStatus && linkStatus !== "paid") {
+      throw new Refusal("This bulk order is not paid yet, so no replacement can be given on it.");
+    }
     if (orig.replacesSlotId) throw new Refusal("This account is already a replacement. One replacement per account.");
     const [taken] = await tx
       .select({ id: accountSlots.id })
@@ -458,8 +500,15 @@ export async function setUpSlots(
   const count = Math.floor(input.count);
   if (!(count >= 1 && count <= 500)) return { ok: false, error: "Pick between 1 and 500 accounts." };
   if (input.kind === "bulk") {
-    const [b] = await db.select({ id: bulkSales.id }).from(bulkSales).where(eq(bulkSales.id, input.parentId));
+    const [b] = await db
+      .select({ id: bulkSales.id, accounts: bulkSales.accounts, status: bulkSales.paymentStatus })
+      .from(bulkSales)
+      .where(eq(bulkSales.id, input.parentId));
     if (!b) return { ok: false, error: "That bulk order no longer exists." };
+    // The quantity on a payment link order is locked with its price.
+    if (b.status && count > b.accounts) {
+      return { ok: false, error: `This order's payment link is for ${b.accounts} accounts, so it can't have more slots than that.` };
+    }
   } else {
     const [m] = await db.select({ id: manualOrders.id }).from(manualOrders).where(eq(manualOrders.id, input.parentId));
     if (!m) return { ok: false, error: "That manual order no longer exists." };
@@ -618,6 +667,8 @@ export async function replaceableAccounts(db: Database, sinceDays = 60) {
         isNotNull(accountSlots.deliveredAt),
         isNull(accountSlots.replacesSlotId),
         gte(accountSlots.deliveredAt, since),
+        // A unit handed over on a payment link order that isn't paid can't be replaced yet.
+        sql`(${bulkSales.paymentStatus} is null or ${bulkSales.paymentStatus} = 'paid')`,
         sql`not exists (select 1 from ${accountSlots} r where r.replaces_slot_id = ${accountSlots.id})`,
       ),
     )

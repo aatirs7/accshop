@@ -183,6 +183,13 @@
       "when": 1797564627536,
       "tag": "0025_stock_thresholds",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797647637867,
+      "tag": "0026_wholesale_payment_links",
+      "breakpoints": true
     }
   ]
 }
