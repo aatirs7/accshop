@@ -2,6 +2,7 @@ import { availableStock } from "@/lib/inventory/store";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { countedBulkSale } from "@/lib/wholesale/counted";
 import {
   affiliateCommissions,
   affiliateLiveSessions,
@@ -414,7 +415,7 @@ const LOOKUPS: Lookup[] = [
       const { from, to } = range(input);
       const [man, bulk] = await Promise.all([
         db.select().from(manualOrders).where(and(gte(manualOrders.soldAt, from), lt(manualOrders.soldAt, to))).orderBy(desc(manualOrders.soldAt)).limit(MAX_ROWS),
-        db.select().from(bulkSales).where(and(gte(bulkSales.soldAt, from), lt(bulkSales.soldAt, to))).orderBy(desc(bulkSales.soldAt)).limit(MAX_ROWS),
+        db.select().from(bulkSales).where(and(gte(bulkSales.soldAt, from), lt(bulkSales.soldAt, to), countedBulkSale)).orderBy(desc(bulkSales.soldAt)).limit(MAX_ROWS),
       ]);
       return {
         manual_orders: man.map((m) => ({ customer: m.customerName, amount: money(m.amountCents), profit: money(m.profitCents), sold: day(m.soldAt), notes: m.notes })),

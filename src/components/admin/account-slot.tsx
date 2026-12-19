@@ -18,6 +18,7 @@ import type { ActionResult } from "@/actions/admin/orders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PrepaidDeliveryForm } from "@/components/admin/wholesale";
 
 export type StockOption = { id: string; label: string };
 
@@ -141,6 +142,11 @@ export function SlotControls(props: {
   replaceBlockedText?: string | null;
   isReplacement: boolean;
   options: StockOption[];
+  /**
+   * Set on a payment link order that isn't paid: accounts can't be marked
+   * delivered, and `exceptionSlotId` offers the audited exception instead.
+   */
+  deliveryLocked?: { text: string; exceptionSlotId: string | null };
 }) {
   const { pending, run } = useRun();
   return (
@@ -188,13 +194,22 @@ export function SlotControls(props: {
           {props.deliveredLabel ? `Delivered to recipient on ${props.deliveredLabel}.` : "Not delivered yet."}
           {props.warrantyText ? ` ${props.warrantyText}` : ""}
         </p>
-        <DeliveredForm
-          ref_={props.slotRef}
-          defaultDay={props.deliveredDay ?? props.maxDay}
-          minDay={props.minDay}
-          maxDay={props.maxDay}
-          label={props.deliveredDay ? "Change delivery date" : "Mark this account delivered"}
-        />
+        {props.deliveryLocked ? (
+          <>
+            <p className="text-xs text-muted-foreground">{props.deliveryLocked.text}</p>
+            {props.deliveryLocked.exceptionSlotId && !props.deliveredDay && (
+              <PrepaidDeliveryForm slotId={props.deliveryLocked.exceptionSlotId} maxDay={props.maxDay} />
+            )}
+          </>
+        ) : (
+          <DeliveredForm
+            ref_={props.slotRef}
+            defaultDay={props.deliveredDay ?? props.maxDay}
+            minDay={props.minDay}
+            maxDay={props.maxDay}
+            label={props.deliveredDay ? "Change delivery date" : "Mark this account delivered"}
+          />
+        )}
       </div>
 
       {props.canReplace ? (

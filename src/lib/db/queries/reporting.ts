@@ -13,6 +13,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { notChargedAsReplacement } from "@/lib/inventory/slots";
+import { countedBulkSale } from "@/lib/wholesale/counted";
 import { demoUserIds, testBuyerUserIds } from "@/lib/db/queries/demo-exclusion";
 import type { LegacyTotals } from "@/lib/finance/profit";
 
@@ -111,13 +112,14 @@ export async function revenueSummary(range?: number | DateRange) {
  * Hand-entered bulk orders to coaches (see `bulkSales` in the schema),
  * optionally limited to a window on `soldAt` with the same `{ from, to }`
  * semantics as `revenueSummary`. These never pass through checkout, so the
- * owner's typed-in revenue and profit are taken as-is.
+ * owner's typed-in revenue and profit are taken as-is. A bulk order made
+ * from a payment link only counts once it is paid.
  */
 export async function bulkSalesSummary(range?: DateRange) {
   const since = range?.from ? gte(bulkSales.soldAt, range.from) : undefined;
   const until = range?.to ? lt(bulkSales.soldAt, range.to) : undefined;
   const older = range?.createdBefore ? lt(bulkSales.createdAt, range.createdBefore) : undefined;
-  const filters = [since, until, older].filter(Boolean);
+  const filters = [since, until, older, countedBulkSale].filter(Boolean);
   const [row] = await db
     .select({
       revenueCents: sql<number>`coalesce(sum(${bulkSales.revenueCents}), 0)`,

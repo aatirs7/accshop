@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { bulkSales } from "@/lib/db/schema";
@@ -131,10 +131,17 @@ export async function updateBulkSale(
   const { coachName, accounts, revenueCents, profitCents, soldAt, notes, revenue, profit, soldOn } =
     parsed.data;
 
+  // A payment link order's quantity, price and total are locked, and its
+  // date is the day it was paid.
+  const [current] = await db.select({ status: bulkSales.paymentStatus }).from(bulkSales).where(eq(bulkSales.id, id));
+  if (current?.status) {
+    return { ok: false, error: "This bulk order was made from a payment link, so its accounts, revenue and date are locked." };
+  }
+
   const [updated] = await db
     .update(bulkSales)
     .set({ coachName, accounts, revenueCents, profitCents, soldAt, notes })
-    .where(eq(bulkSales.id, id))
+    .where(and(eq(bulkSales.id, id), isNull(bulkSales.paymentStatus)))
     .returning({ id: bulkSales.id });
   if (!updated) return { ok: false, error: "That entry no longer exists." };
 
@@ -152,9 +159,15 @@ export async function updateBulkSale(
 
 export async function deleteBulkSale(id: string): Promise<ActionResult> {
   const admin = await requireAdmin();
+  // A payment link order keeps its record: a payment could still arrive on
+  // it. Cancel the link on the order's page instead.
+  const [current] = await db.select({ status: bulkSales.paymentStatus }).from(bulkSales).where(eq(bulkSales.id, id));
+  if (current?.status) {
+    return { ok: false, error: "This bulk order was made from a payment link, so it can't be removed. Cancel the link on its Accounts page instead." };
+  }
   const [removed] = await db
     .delete(bulkSales)
-    .where(eq(bulkSales.id, id))
+    .where(and(eq(bulkSales.id, id), isNull(bulkSales.paymentStatus)))
     .returning({ id: bulkSales.id, coachName: bulkSales.coachName });
   if (!removed) return { ok: false, error: "That entry was already removed." };
 

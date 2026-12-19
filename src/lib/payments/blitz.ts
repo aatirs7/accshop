@@ -227,6 +227,61 @@ export async function createBlitzCheckout(order: { orderCode: string; totalCents
   return { url: r.redirectUrl, orderId: r.orderId };
 }
 
+/**
+ * A Blitz checkout for a wholesale payment link. Same endpoint and the same
+ * fields as the site checkout above, nothing more: an amount decided by our
+ * server, USD, our own order code as the reference, and an idempotency key
+ * made from that code and total so a retry returns the same Blitz order.
+ * Wholesale codes start with WS, so a key can never match a site order's.
+ *
+ * Pass `only` to ask one processor and never the other. Without it, a 409
+ * from the chosen processor is retried once on the other, like the site.
+ * Pass `attempt` (2, 3, ...) to open a new checkout for the same order when
+ * the earlier one can no longer be paid; it only changes the idempotency key.
+ */
+export async function createBlitzWholesaleCheckout(input: {
+  orderCode: string;
+  totalCents: number;
+  returnUrl: string;
+  only?: BlitzProcessor;
+  attempt?: number;
+}): Promise<{ url: string; orderId: string; processor: BlitzProcessor; idempotencyKey: string }> {
+  const cfg = await blitzConfig();
+  if (!cfg) throw new BlitzError("Blitz is not connected", 0);
+  if (!Number.isInteger(input.totalCents) || input.totalCents <= 0) throw new BlitzError("Bad amount", 0);
+  if (!/^WS-[0-9A-Z]{8}$/.test(input.orderCode)) throw new BlitzError("Bad wholesale order code", 0);
+  const primary = input.only ?? cfg.processor;
+  const keyFor = (provider: BlitzProcessor) =>
+    `${input.orderCode.replace(/[^A-Z0-9]/gi, "")}a${input.totalCents}${provider === cfg.processor ? "" : `p${provider[0]}`}${
+      input.attempt && input.attempt > 1 ? `n${Math.floor(input.attempt)}` : ""
+    }`;
+  const request = async (provider: BlitzProcessor) => {
+    const idempotencyKey = keyFor(provider);
+    const r = await blitzFetch<{ orderId?: string; redirectUrl?: string }>(cfg, "/api/commerce/integration/checkout", {
+      method: "POST",
+      body: JSON.stringify({
+        amountMinorUnits: String(input.totalCents),
+        currency: "USD",
+        provider,
+        returnUrl: input.returnUrl,
+        checkoutMode: "REDIRECT",
+        externalOrderRef: input.orderCode,
+        idempotencyKey,
+      }),
+    });
+    if (!r.orderId || !r.redirectUrl) throw new BlitzError("Blitz returned no checkout link", 0);
+    return { url: r.redirectUrl, orderId: r.orderId, processor: provider, idempotencyKey };
+  };
+  try {
+    return await request(primary);
+  } catch (e) {
+    if (input.only || !(e instanceof BlitzError) || e.status !== 409) throw e;
+    const other: BlitzProcessor = primary === "STRIPE" ? "PAYPAL" : "STRIPE";
+    console.warn(`[blitz] ${primary} refused (${e.message}); retrying with ${other}`);
+    return request(other);
+  }
+}
+
 export interface BlitzOrderStatus {
   status: string;
   amountMinorUnits: number;
