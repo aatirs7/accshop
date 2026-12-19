@@ -19,7 +19,32 @@ import { AdminNotifyEmail } from "@/lib/email/templates";
 import { generateReferralCode } from "@/lib/session";
 import { hashPassword } from "@/lib/password";
 import { audit } from "@/lib/audit";
+import { createPartnerDirect, type CreatePartnerResult } from "@/lib/partners/create";
 import type { ActionResult } from "./orders";
+
+/**
+ * Create an approved wholesale partner directly, without an application.
+ * Admin only. Sends nothing and sets no password or commission.
+ */
+export async function createPartnerAction(formData: FormData): Promise<CreatePartnerResult> {
+  const admin = await requireAdmin();
+  const r = await createPartnerDirect(db, {
+    businessName: formData.get("businessName") ?? "",
+    email: formData.get("email") ?? "",
+    emailVerified: formData.get("emailVerified") === "on",
+    actorUserId: admin.id,
+  });
+  if (!r.ok) return r;
+  await audit({
+    actorUserId: admin.id,
+    action: "partner.created_by_admin",
+    entityType: "partner",
+    entityId: r.partnerId,
+  });
+  // The partner list and both Create payment link pickers read this.
+  revalidatePath("/admin", "layout");
+  return r;
+}
 
 /**
  * Approving an application creates (or links) the user, promotes them to

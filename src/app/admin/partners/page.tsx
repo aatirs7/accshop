@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
+import { CreatePartnerForm } from "@/components/admin/create-partner-form";
 
 export default async function AdminPartnersPage() {
   await requireAdminPage();
@@ -20,7 +21,10 @@ export default async function AdminPartnersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader marker="partners" title="Partners" description={<>Bulk buyers and referrers with custom pricing. New partners come in through <Link href="/admin/applications" className="underline">applications</Link>.</>} />
+      <PageHeader marker="partners" title="Partners" description={<>Bulk buyers and referrers with custom pricing. New partners come in through <Link href="/admin/applications" className="underline">applications</Link>, or an admin can create one here.</>} />
+      <div className="flex justify-center">
+        <CreatePartnerForm />
+      </div>
       <Card>
         <CardContent className="pt-6">
           <Table>
