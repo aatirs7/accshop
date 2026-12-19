@@ -19,7 +19,7 @@ import { AdminNotifyEmail } from "@/lib/email/templates";
 import { generateReferralCode } from "@/lib/session";
 import { hashPassword } from "@/lib/password";
 import { audit } from "@/lib/audit";
-import { createPartnerDirect, type CreatePartnerResult } from "@/lib/partners/create";
+import { createPartnerDirect, linkPartnerContactEmail, type CreatePartnerResult, type LinkContactResult } from "@/lib/partners/create";
 import type { ActionResult } from "./orders";
 
 /**
@@ -42,6 +42,30 @@ export async function createPartnerAction(formData: FormData): Promise<CreatePar
     entityId: r.partnerId,
   });
   // The partner list and both Create payment link pickers read this.
+  revalidatePath("/admin", "layout");
+  return r;
+}
+
+/**
+ * Link a verified contact email to a name-only partner. Admin only. Same
+ * partner id, same history; sends nothing and sets no password.
+ */
+export async function linkPartnerEmailAction(formData: FormData): Promise<LinkContactResult> {
+  const admin = await requireAdmin();
+  const partnerId = String(formData.get("partnerId") ?? "");
+  const r = await linkPartnerContactEmail(db, {
+    partnerId,
+    email: formData.get("email") ?? "",
+    emailVerified: formData.get("emailVerified") === "on",
+  });
+  if (!r.ok) return r;
+  // No email in the audit metadata: the partner record holds it.
+  await audit({
+    actorUserId: admin.id,
+    action: "partner.contact_email_linked",
+    entityType: "partner",
+    entityId: r.partnerId,
+  });
   revalidatePath("/admin", "layout");
   return r;
 }
@@ -141,6 +165,9 @@ export async function setPartnerPassword(
     where: eq(partners.id, partnerId),
   });
   if (!partner) return { ok: false, error: "Partner not found." };
+  if (!partner.userId) {
+    return { ok: false, error: "This partner has no contact email, so there is no login to set a password on. Add a contact email first." };
+  }
   await db
     .update(users)
     .set({ passwordHash: hashPassword(password) })
@@ -228,6 +255,12 @@ export async function updatePartnerSettings(
   settings: { commissionRateBps: number | null; status: "approved" | "suspended" },
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
+  if (settings.commissionRateBps != null) {
+    const [p] = await db.select({ userId: partners.userId }).from(partners).where(eq(partners.id, partnerId));
+    if (p && !p.userId) {
+      return { ok: false, error: "A partner with no contact email can't earn referral commission. Add a contact email first." };
+    }
+  }
   await db
     .update(partners)
     .set(settings)

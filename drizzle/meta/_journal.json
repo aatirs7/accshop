@@ -190,6 +190,13 @@
       "when": 1797647637867,
       "tag": "0026_wholesale_payment_links",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797654766879,
+      "tag": "0027_partner_optional_user",
+      "breakpoints": true
     }
   ]
 }

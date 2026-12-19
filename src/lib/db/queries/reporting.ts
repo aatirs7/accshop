@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, notInArray, sql, count } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, notInArray, or, sql, count } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   accountSlots,
@@ -310,7 +310,8 @@ export async function partnerVolumes() {
   const [demoIds, testIds] = await Promise.all([demoUserIds(), testBuyerUserIds()]);
   const excludedIds = [...demoIds, ...testIds];
   const notDemoPartner = excludedIds.length
-    ? notInArray(partners.userId, excludedIds)
+    ? // A name-only partner has no user; NULL NOT IN (...) would hide it.
+      or(isNull(partners.userId), notInArray(partners.userId, excludedIds))
     : undefined;
   const notDemoOrder = excludedIds.length
     ? notInArray(orders.userId, excludedIds)

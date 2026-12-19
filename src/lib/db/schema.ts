@@ -343,8 +343,10 @@ export const stockAccounts = pgTable(
 
 export const partners = pgTable("partners", {
   id: id(),
+  // Null for a name-only partner an admin created without a contact email: a
+  // wholesale organization with no login, no portal and no referral access.
+  // A verified contact can be linked later (src/lib/partners/create.ts).
   userId: text("user_id")
-    .notNull()
     .unique()
     .references(() => users.id),
   businessName: text("business_name").notNull(),
