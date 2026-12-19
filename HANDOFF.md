@@ -21,6 +21,15 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Create partner (2026-12-18, no migration)
+
+Aashir asked for a way to add a wholesale partner without a public application, so he can send a payment link for an outstanding invoice.
+
+- **What it is:** "Create partner" on Admin, Partners. Business or display name, contact email, and a tick that the admin confirmed the email with the partner. It writes the same user (role `partner`) and partner rows the application approval writes, `approved`, with no referral commission, no referral code, no password and no email sent. Audited as `partner.created_by_admin`. Code: `src/lib/partners/create.ts`, `createPartnerAction` in `src/actions/admin/partners.ts`, `src/components/admin/create-partner-form.tsx`.
+- **Duplicates:** same email (any case or spacing) or same name (case and spacing ignored, suspended partners included) is refused with a link to the existing partner. An email already on a customer or affiliate account is refused with a link to that account and is never merged or promoted; a staff email is refused.
+- **After:** the partner is in both Create payment link pickers at once; pricing rules and commission are set on the partner page as before. If the person later signs in at `/login` with that email they are an approved partner, exactly as an approved applicant would be.
+- **Verified:** `tests/unit/create-partner.test.ts` (8 tests, in-memory database, the real admin gate with a pretend session). The form was not clicked in a browser and no build was run.
+
 ## Wholesale payment links, phase 1 (2026-12-18, needs migration 0026)
 
 Aashir asked for payment links made in the CRM for partner bulk sales, so a coach sale no longer needs a link made in Blitz plus a hand-entered bulk order.

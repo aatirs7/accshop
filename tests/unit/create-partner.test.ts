@@ -89,15 +89,23 @@ let newPartnerId = "";
 describe("create partner", () => {
   test("only an admin can create a partner", async () => {
     const before = await partnerCount();
+    const outcome = async () => {
+      try {
+        const r = await createPartnerAction(valid());
+        return r.ok ? "created" : "refused";
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        if (m.includes("NEXT_REDIRECT")) return "sent to sign in";
+        if (m.includes("NEXT_HTTP_ERROR_FALLBACK;404") || m.includes("NEXT_NOT_FOUND")) return "not found";
+        return m;
+      }
+    };
     h.session = null;
-    await expect(createPartnerAction(valid())).rejects.toThrow(/NEXT_REDIRECT/);
-    check("signed out caller is refused (sent to sign in)", true, true);
+    check("signed out caller", "sent to sign in", await outcome());
     h.session = { user: { id: customerId, role: "customer" } };
-    await expect(createPartnerAction(valid())).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
-    check("customer caller is refused (not found)", true, true);
+    check("customer caller", "not found", await outcome());
     h.session = { user: { id: customerId, role: "partner" } };
-    await expect(createPartnerAction(valid())).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
-    check("partner caller is refused (not found)", true, true);
+    check("partner caller", "not found", await outcome());
     check("partners made by refused callers", before, await partnerCount());
   });
 
