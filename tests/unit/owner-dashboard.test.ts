@@ -375,6 +375,55 @@ describe("Supplier money and stock exceptions", () => {
   });
 });
 
+describe("Decisions in the queue", () => {
+  test("claims, support escalations, bot drafts, commissions and wholesale to deliver are counted", async () => {
+    const at = new Date("2026-12-18T15:00:00Z");
+    const o1 = await site({ qty: 1, status: "paid", at });
+    const o2 = await site({ qty: 1, status: "paid", at });
+    const o3 = await site({ qty: 1, status: "paid", at });
+    const [d1] = await db.select().from(s.deliverables).where(eq(s.deliverables.orderId, o1.id));
+    await db.insert(s.warrantyClaims).values([
+      { deliverableId: d1.id, orderId: o1.id, userId: buyerId, reason: "Fictional claim", status: "open" },
+      { deliverableId: d1.id, orderId: o1.id, userId: buyerId, reason: "Fictional closed claim", status: "denied" },
+    ] as never);
+
+    const [server] = await db.insert(s.supportServers).values({ guildId: "g-test", name: "Fictional server" } as never).returning();
+    const tickets = await db
+      .insert(s.supportTickets)
+      .values([
+        { serverId: server.id, channelId: "c1", name: "t1", status: "escalated" },
+        { serverId: server.id, channelId: "c2", name: "t2", status: "active" },
+        { serverId: server.id, channelId: "c3", name: "t3", status: "active" },
+      ] as never)
+      .returning();
+    await db.insert(s.supportDrafts).values([
+      { ticketId: tickets[0].id, replyToMessageId: "m1", body: "x", escalate: true }, // same ticket, counted once
+      { ticketId: tickets[1].id, replyToMessageId: "m2", body: "x", escalate: true },
+      { ticketId: tickets[2].id, replyToMessageId: "m3", body: "x" },
+      { ticketId: tickets[2].id, replyToMessageId: "m4", body: "x", status: "sent" },
+    ] as never);
+
+    const affUser = (await db.insert(s.users).values({ email: "owner-ux-aff@example.test" } as never).returning())[0];
+    const [aff] = await db.insert(s.affiliates).values({ userId: affUser.id, code: "FICT" } as never).returning();
+    await db.insert(s.affiliateCommissions).values([
+      { affiliateId: aff.id, orderId: o1.id, amountCents: 2500, status: "pending" },
+      { affiliateId: aff.id, orderId: o2.id, amountCents: 2500, status: "approved" },
+      { affiliateId: aff.id, orderId: o3.id, amountCents: 2500, status: "paid" },
+    ] as never);
+
+    const d = await dashboardData(db);
+    const q = (k: string) => d.queue.find((i) => i.key === k)?.count;
+    expect(q("claims")).toBe(1);
+    expect(q("support")).toBe(2);
+    expect(q("bot-replies")).toBe(1);
+    expect(q("commissions")).toBe(1);
+    expect(q("commissions-pay")).toBe(1);
+    const rows = await allOrderRows(db);
+    expect(q("wholesale-owed")).toBe(rows.filter((r) => r.type !== "site" && (r.outstanding ?? 0) > 0).length);
+    expect(q("wholesale-owed")).toBeGreaterThan(0);
+  });
+});
+
 /* ------------------------------------------------------------------ */
 /* Menus and old routes                                                */
 /* ------------------------------------------------------------------ */
