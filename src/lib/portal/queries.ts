@@ -1,0 +1,80 @@
+import { and, asc, desc, eq } from "drizzle-orm";
+import type { Database } from "@/lib/db";
+import { partnerMembers, portalAuditEvents } from "@/lib/db/schema";
+import type { PortalViewer } from "./sessions";
+
+/**
+ * Everything a portal page reads goes through here. Every query is scoped by
+ * `viewer.partnerId` (from the session, never from the browser) and names its
+ * columns explicitly. Nothing here selects partner notes, commission, supplier,
+ * cost, stock or any other organization's rows.
+ */
+
+/** Active members of the viewer's own organization: names and join dates only. */
+export async function portalTeam(db: Database, viewer: PortalViewer) {
+  const rows = await db
+    .select({ id: partnerMembers.id, displayName: partnerMembers.displayName, addedAt: partnerMembers.addedAt })
+    .from(partnerMembers)
+    .where(and(eq(partnerMembers.partnerId, viewer.partnerId), eq(partnerMembers.status, "active")))
+    .orderBy(asc(partnerMembers.addedAt));
+  return rows.map((r) => ({ ...r, you: r.id === viewer.memberId }));
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  "member.added": "Member added",
+  "member.removed": "Member removed",
+  "member.sessions_revoked": "Signed out of all devices by ACCSHOP",
+  "portal.opened": "Portal opened",
+  "portal.closed": "Portal closed",
+  "session.signed_in": "Signed in",
+  "session.signed_out": "Signed out",
+  "session.revoked": "Signed out another device",
+  "signin.code_sent": "Sign-in code sent",
+  "signin.code_wrong": "Wrong sign-in code entered",
+  "signin.code_throttled": "Too many sign-in codes asked for",
+};
+
+/**
+ * The organization's own activity, newest first. Actor names come from the
+ * organization's own member list; staff show as "ACCSHOP". Metadata is not
+ * shown, apart from the sign-in method.
+ */
+export async function portalActivity(db: Database, viewer: PortalViewer, limit = 50) {
+  const [events, members] = await Promise.all([
+    db
+      .select({
+        id: portalAuditEvents.id,
+        actorKind: portalAuditEvents.actorKind,
+        actorMemberId: portalAuditEvents.actorMemberId,
+        action: portalAuditEvents.action,
+        entityType: portalAuditEvents.entityType,
+        entityId: portalAuditEvents.entityId,
+        createdAt: portalAuditEvents.createdAt,
+      })
+      .from(portalAuditEvents)
+      .where(eq(portalAuditEvents.partnerId, viewer.partnerId))
+      .orderBy(desc(portalAuditEvents.createdAt), desc(portalAuditEvents.id))
+      .limit(limit),
+    db
+      .select({ id: partnerMembers.id, displayName: partnerMembers.displayName })
+      .from(partnerMembers)
+      .where(eq(partnerMembers.partnerId, viewer.partnerId)),
+  ]);
+  const names = new Map(members.map((m) => [m.id, m.displayName]));
+  return events.map((e) => {
+    const subject = e.entityType === "partner_member" && e.entityId ? names.get(e.entityId) ?? null : null;
+    const actor =
+      e.actorKind === "admin"
+        ? "ACCSHOP"
+        : e.actorKind === "member" && e.actorMemberId
+          ? names.get(e.actorMemberId) ?? "A former member"
+          : subject ?? "Sign-in";
+    return {
+      id: e.id,
+      when: e.createdAt,
+      actor,
+      what: ACTION_LABEL[e.action] ?? "Activity",
+      subject: e.actorKind === "admin" ? subject : null,
+    };
+  });
+}
