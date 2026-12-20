@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Sparkles, ArrowRight, Languages, LayoutGrid, Search, MessageCircle, Radar } from 'lucide-react'
+import { Sparkles, ArrowRight, Languages, LayoutGrid, Search, Radar } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -27,33 +27,27 @@ type Step = {
 const STEPS: Step[] = [
   {
     icon: Sparkles,
-    title: 'Your admin got a new look',
-    body: 'A cleaner menu across the top, centred pages, and a light or dark theme. Everything you had is still here. Here is a quick tour.',
-  },
-  {
-    icon: MessageCircle,
-    title: 'Ask AI, on every page',
-    body: 'Press Ask AI in the bottom corner and ask in plain words. For example: how much profit this month, which orders are not delivered yet, who are my top affiliates. Answers come from your real data.',
-    ai: 'chat',
-  },
-  {
-    icon: Search,
-    title: 'Ask, in the middle of the menu',
-    body: 'Type a question, or an order code, email or name. Order codes in an answer are clickable and open the order.',
-    href: '/admin/ask',
-    cta: 'Open Ask',
-  },
-  {
-    icon: LayoutGrid,
-    title: 'A simpler menu',
-    body: 'Overview, Operations, Daily Ops, Orders and Customers sit on the left. Partners and More open small menus with a one-line note on each page.',
+    title: 'A simpler admin',
+    body: 'Six places across the top: Overview, Orders, Partners, Inventory, Finances and Support. Everything else is under More. Nothing was removed.',
   },
   {
     icon: Radar,
-    title: 'Operations',
-    body: 'One page for the day: payments to confirm, paid orders not delivered, warranty claims, affiliate commissions, open Daily Ops tasks and new applications. Tap any row to deal with it.',
-    href: '/admin/operations',
-    cta: 'Open Operations',
+    title: 'Overview is your day',
+    body: 'It opens on Today, from midnight New York time. Money at the top, where things stand under it, and Needs you: only what is waiting on you.',
+    href: '/admin',
+    cta: 'Open Overview',
+  },
+  {
+    icon: LayoutGrid,
+    title: 'One New button',
+    body: 'Payment link, purchase order, supplier payment or partner from any page. Manual sales, bulk orders by hand and replacements sit under Manual records in the same menu.',
+  },
+  {
+    icon: Search,
+    title: 'Ask',
+    body: 'Type a question, or an order code, email or name. Order codes in an answer open the order.',
+    href: '/admin/ask',
+    cta: 'Open Ask',
   },
   {
     icon: Languages,

@@ -113,6 +113,7 @@ export async function addManualOrder(formData: FormData): Promise<ActionResult> 
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }
 
@@ -143,6 +144,7 @@ export async function updateManualOrder(
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }
 
@@ -163,5 +165,6 @@ export async function deleteManualOrder(id: string): Promise<ActionResult> {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }

@@ -26,9 +26,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
+import { OrdersTabs } from "@/components/crm/section-tabs";
+import { AllOrders } from "./all-orders";
 
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireAdminPage();
+  const params = await searchParams;
+  if (params.view !== "queue") return <AllOrders params={params} />;
+  return <SiteOrderQueue />;
+}
+
+/** The site order workbench, unchanged: confirm app payments, mark fulfilled, paid orders. */
+async function SiteOrderQueue() {
   const demoIds = await demoUserIds();
   const notDemo = demoIds.length ? notInArray(orders.userId, demoIds) : undefined;
 
@@ -81,7 +94,8 @@ export default async function AdminOrdersPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader marker="orders" title="Orders" description={<>Confirm payments, advance fulfillment, deliver credentials.</>} />
+      <PageHeader marker="orders" title="Orders" description={<>Site orders: confirm app payments and mark accounts delivered.</>} />
+      <OrdersTabs />
 
       {paymentQueue.length > 0 && (
         <Card className="border-brand-warning/40">

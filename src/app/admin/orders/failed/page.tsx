@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
+import { OrdersTabs } from "@/components/crm/section-tabs";
 
 export default async function AdminFailedOrdersPage() {
   await requireAdminPage();
@@ -39,6 +40,7 @@ export default async function AdminFailedOrdersPage() {
         title="Failed / incomplete checkouts"
         description="Started checkout but never sent the payment, or it was never confirmed. No money was collected on these."
       />
+      <OrdersTabs />
 
       <Card>
         <CardHeader>

@@ -9,42 +9,27 @@ import type { MetricsPreset } from "@/lib/admin/metrics-range";
 
 const PRESETS: { key: MetricsPreset; label: string }[] = [
   { key: "today", label: "Today" },
-  { key: "7d", label: "Last 7 days" },
-  { key: "30d", label: "Last 30 days" },
+  { key: "month", label: "This month" },
   { key: "all", label: "All time" },
   { key: "custom", label: "Custom" },
 ];
 
-const DAY_MS = 86_400_000;
-
-/** Local midnight for the given day, `offsetDays` days from today. */
-function localDayStart(offsetDays = 0): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + offsetDays);
-  return d;
-}
-
-/** YYYY-MM-DD input value -> local midnight of that day. */
-function dayToLocalDate(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
+/** Today in New York, for the custom range's default end day. */
 function todayInputValue(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 }
 
 export function MetricsRangePicker({
   preset,
   fromDay,
   toDay,
+  basePath = "/admin",
 }: {
   preset: MetricsPreset;
   fromDay?: string;
   toDay?: string;
+  /** The page the picker reloads (Overview or Finances). */
+  basePath?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -55,7 +40,7 @@ export function MetricsRangePicker({
 
   function go(params: Record<string, string>) {
     const qs = new URLSearchParams(params).toString();
-    startTransition(() => router.push(qs ? `/admin?${qs}` : "/admin"));
+    startTransition(() => router.push(qs ? `${basePath}?${qs}` : basePath));
   }
 
   function choose(key: MetricsPreset) {
@@ -65,23 +50,9 @@ export function MetricsRangePicker({
       return;
     }
     setCustomOpen(false);
-    // Windows are whole local calendar days, ending after today, so
-    // "Today" is the owner's day rather than the server's UTC day.
-    const tomorrow = String(localDayStart(1).getTime());
-    switch (key) {
-      case "today":
-        go({ range: key, from: String(localDayStart().getTime()), to: tomorrow });
-        break;
-      case "7d":
-        go({ range: key, from: String(localDayStart(-6).getTime()), to: tomorrow });
-        break;
-      case "30d":
-        go({ range: key, from: String(localDayStart(-29).getTime()), to: tomorrow });
-        break;
-      case "all":
-        go({ range: key });
-        break;
-    }
+    // The server works out the window in New York days, so Today is since
+    // midnight New York time wherever the CRM is opened.
+    go({ range: key });
   }
 
   function applyCustom() {
@@ -89,25 +60,16 @@ export function MetricsRangePicker({
       setError("Pick both a start and an end date.");
       return;
     }
-    const start = dayToLocalDate(from);
-    const end = dayToLocalDate(to);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
       setError("Those dates don't look right.");
       return;
     }
-    if (start > end) {
+    if (from > to) {
       setError("The start date must be on or before the end date.");
       return;
     }
     setError(null);
-    go({
-      range: "custom",
-      from: String(start.getTime()),
-      // `to` is exclusive, so include the whole end day.
-      to: String(end.getTime() + DAY_MS),
-      fromDay: from,
-      toDay: to,
-    });
+    go({ range: "custom", fromDay: from, toDay: to });
   }
 
   return (
@@ -122,6 +84,7 @@ export function MetricsRangePicker({
               type="button"
               size="sm"
               variant={active ? "default" : "outline"}
+              className="rounded-full px-4"
               aria-pressed={active}
               disabled={pending}
               onClick={() => choose(p.key)}

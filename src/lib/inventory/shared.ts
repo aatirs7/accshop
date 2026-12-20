@@ -43,7 +43,7 @@ export function signInSteps(contactKind: string | null, codeMethod: string | nul
 
 export const STATUS_LABEL: Record<string, string> = {
   pending: "Pending verification",
-  legacy_unverified: "Legacy, unverified",
+  legacy_unverified: "Older stock, not checked",
   approved: "Approved",
   rejected: "Rejected",
 };

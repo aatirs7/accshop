@@ -32,17 +32,17 @@ export function ProfitCard(props: {
       <CardContent className="space-y-2">
         {!p ? (
           <>
-            {props.typedProfitCents != null && <Line label="Legacy (typed), kept as is" value={formatMoney(props.typedProfitCents)} strong />}
-            <p className="text-center text-xs text-muted-foreground">{props.legacyNote ?? "Logged before per-account stock, so profit isn't worked out from stock cost."}</p>
+            {props.typedProfitCents != null && <Line label="Profit as you entered it" value={formatMoney(props.typedProfitCents)} strong />}
+            <p className="text-center text-xs text-muted-foreground">{props.legacyNote ?? "An older sale, logged before per-account stock, so its profit is kept as entered."}</p>
           </>
         ) : (
           <>
             <p className="text-center text-xs text-muted-foreground">
               {p.reconciled
-                ? "Reconciled: every cost is the actual stock cost."
+                ? "Costs confirmed: every cost is the actual stock cost."
                 : p.units === 0
                   ? "Estimated: no accounts are set up yet, so no stock cost is counted."
-                  : "Estimated: some accounts have no stock assigned yet and are costed at the default."}
+                  : "Some costs estimated: accounts with no stock assigned yet are costed at the default."}
             </p>
             <Line label="Revenue" value={formatMoney(p.revenueCents)} />
             <Line label={`Stock cost, actual (${p.assignedUnits} assigned)`} value={formatMoney(p.actualCostCents)} />
@@ -52,7 +52,7 @@ export function ProfitCard(props: {
             {p.estimatedReplacementCents > 0 && <Line label="Replacement, estimated (no stock yet)" value={`-${formatMoney(p.estimatedReplacementCents)}`} />}
             {p.refundCents > 0 && <Line label="Refunded" value={`-${formatMoney(p.refundCents)}`} />}
             {p.commissionCents > 0 && <Line label="Commissions recorded" value={`-${formatMoney(p.commissionCents)}`} />}
-            <Line label={`Net contribution, ${p.reconciled ? "Reconciled" : "Estimated"}`} value={formatMoney(p.netContributionCents)} strong />
+            <Line label={`Profit before card fees and overhead${p.reconciled ? "" : ", estimated"}`} value={formatMoney(p.netContributionCents)} strong />
             {props.typedProfitCents != null && <Line label="Profit you typed (reference only)" value={formatMoney(props.typedProfitCents)} />}
             <p className="text-center text-xs text-muted-foreground">{FEES_EXCLUDED_NOTE}</p>
           </>
