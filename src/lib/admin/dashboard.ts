@@ -19,7 +19,7 @@ import { availableStock } from "@/lib/inventory/store";
 import { suspectedDuplicateReplacements } from "@/lib/inventory/slots";
 import { listPurchaseOrders } from "@/lib/purchasing/store";
 import { shopToday } from "@/lib/orders/status";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { allOrderRows, countRows, type OrderRow } from "@/lib/admin/orders-view";
 
 /**
@@ -139,7 +139,7 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
   add({ key: "retail-owed", section: "fulfil", title: "Paid site orders not delivered", detail: `${sum(retailOutstanding)} accounts`, count: retailOutstanding.length, href: "/admin/orders?type=site&status=outstanding", tone: "warning" });
   add({ key: "stock-check", section: "stock", title: "Stock waiting for a check", detail: olderUnchecked ? `plus ${olderUnchecked} older, not checked` : "new from suppliers", count: pendingCheck, href: "/admin/inventory?status=pending", tone: "warning" });
   if (!pendingCheck) add({ key: "stock-older", section: "stock", title: "Older stock, not checked", detail: "does not count as ready until approved", count: olderUnchecked, href: "/admin/inventory?status=legacy_unverified", tone: "info" });
-  add({ key: "overdue-po", section: "stock", title: "Supplier deliveries overdue", detail: overdue.map((p) => `${p.po.reference}, ${p.figures.unitsOwed} owed since ${p.po.expectedOn}`).slice(0, 2).join("; "), count: overdue.length, href: overdue.length === 1 ? `/admin/purchasing/${overdue[0].po.id}` : "/admin/purchasing", tone: "danger" });
+  add({ key: "overdue-po", section: "stock", title: "Supplier deliveries overdue", detail: overdue.map((p) => `${p.po.reference}, ${p.figures.unitsOwed} owed, due ${formatDate(new Date(`${p.po.expectedOn}T12:00:00Z`))}`).slice(0, 2).join("; "), count: overdue.length, href: overdue.length === 1 ? `/admin/purchasing/${overdue[0].po.id}` : "/admin/purchasing", tone: "danger" });
   for (const a of low.alerts) add({ key: `low-${a.productId}`, section: "stock", title: `Low stock: ${a.name}`, detail: `${a.ready} ready, alert below ${a.minReady}`, count: 1, href: "/admin/inventory", tone: "warning" });
   add({ key: "claims", section: "decide", title: "Warranty claims", detail: "open or in review", count: Number(claims[0]?.n ?? 0), href: "/admin/claims", tone: "danger" });
   add({ key: "support", section: "decide", title: "Support tickets that need you", detail: "escalated by the bot", count: escalatedTickets.size, href: "/admin/support", tone: "danger" });

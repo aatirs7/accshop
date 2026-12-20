@@ -19,8 +19,8 @@ function SectionTabs({ items, label }: { items: NavItem[]; label: string }) {
     return pathname === navPath(path) ? (wantView ?? null) === (view ?? null) : wantView == null;
   };
   return (
-    <nav aria-label={label} className="-mx-1 flex justify-center overflow-x-auto px-1">
-      <div className="flex gap-1 rounded-full border border-border/60 bg-card/60 p-1">
+    <nav aria-label={label} className="-mx-1 flex overflow-x-auto px-1 [scrollbar-width:none]">
+      <div className="mx-auto flex w-max gap-1 rounded-full border border-border/60 bg-card/60 p-1">
         {items.map((item) => {
           const on = current(item);
           return (

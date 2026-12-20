@@ -68,7 +68,7 @@ export default async function AdminOverviewPage({
         {range.preset === "today" && <p className="font-mono text-[11px] text-muted-foreground">Since midnight, New York time</p>}
       </header>
 
-      <section key={rangeKey} aria-label="Money" className={cn("grid gap-4 sm:grid-cols-2", !isAll && "lg:grid-cols-4")}>
+      <section key={rangeKey} aria-label="Money" className={cn("grid grid-cols-2 gap-3 sm:gap-4", !isAll && "lg:grid-cols-4")}>
         <MetricCard
           label={`Paid revenue, ${label}`}
           value={<LiveMoney cents={period.revenueCents} todayCents={covers ? recent.revenueCents : 0} />}
@@ -159,8 +159,8 @@ export default async function AdminOverviewPage({
 
 function ProfitNote({ basis }: { basis: { short: string; long: string; exact: boolean } }) {
   return (
-    <span title={basis.long} className={cn("inline-flex items-center gap-1.5", !basis.exact && "text-brand-warning/90")}>
-      {!basis.exact && <span className="size-1.5 rounded-full bg-brand-warning" aria-hidden />}
+    <span title={basis.long} className={cn(!basis.exact && "text-brand-warning/90")}>
+      {!basis.exact && <span className="mr-1.5 inline-block size-1.5 rounded-full bg-brand-warning align-middle" aria-hidden />}
       {basis.short}
     </span>
   );
