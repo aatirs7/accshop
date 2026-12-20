@@ -1,10 +1,9 @@
 import { requireAdminPage } from "@/lib/auth-helpers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
-  commissions,
   orders,
   partnerPricingRules,
   partners,
@@ -24,6 +23,7 @@ import { LinkContactEmailForm } from "@/components/admin/create-partner-form";
 import { STATUS_LABEL, payPath, wholesaleSummaries } from "@/lib/wholesale/store";
 import { CopyLinkButton, WholesaleLinkForm } from "@/components/admin/wholesale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { partnerAttribution } from "@/lib/partners/attribution";
 import {
   Table,
   TableBody,
@@ -46,7 +46,7 @@ export default async function AdminPartnerDetailPage({
   });
   if (!partner) notFound();
 
-  const [rules, productList, partnerOrders, commissionRows, linkForm, linkOrders] = await Promise.all([
+  const [rules, productList, partnerOrders, linkForm, linkOrders, totals] = await Promise.all([
     db.query.partnerPricingRules.findMany({
       where: eq(partnerPricingRules.partnerId, id),
       with: { product: true },
@@ -62,23 +62,24 @@ export default async function AdminPartnerDetailPage({
       orderBy: desc(orders.createdAt),
       limit: 50,
     }),
-    db.query.commissions.findMany({
-      where: eq(commissions.partnerId, id),
-      with: { order: true },
-      orderBy: desc(commissions.createdAt),
-    }),
     wholesaleFormData(),
     wholesaleSummaries(db, { partnerId: id }),
+    partnerAttribution(db, [id]),
   ]);
+  const t = totals.get(id)!;
+  const w = t.wholesale;
+  const accounts = (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`;
+  const ordersN = (n: number) => `${n} ${n === 1 ? "order" : "orders"}`;
+  const notCounted = [
+    w.unpaid.orders ? `${ordersN(w.unpaid.orders)} unpaid, ${formatMoney(w.unpaid.cents)}` : "",
+    w.review.orders ? `${ordersN(w.review.orders)} need a look, ${formatMoney(w.review.cents)}` : "",
+    w.closed.orders ? `${ordersN(w.closed.orders)} expired or cancelled` : "",
+    w.refunded.orders ? `${ordersN(w.refunded.orders)} refunded, ${formatMoney(w.refunded.cents)}` : "",
+  ].filter(Boolean);
 
-  const accrued = commissionRows
-    .filter((c) => c.status === "accrued")
-    .reduce((s, c) => s + c.amountCents, 0);
-  const paidOut = commissionRows
-    .filter((c) => c.status === "paid")
-    .reduce((s, c) => s + c.amountCents, 0);
-  const paidOrders = partnerOrders.filter((o) => o.paymentStatus === "paid");
-  const volume = paidOrders.reduce((s, o) => s + o.totalCents, 0);
+  const accrued = t.commission.owedCents;
+  const paidOut = t.commission.paidOutCents;
+  const SOURCE_LABEL: Record<string, string> = { partner: "Partner's own order", referral: "Referred", retail: "Retail" };
 
   return (
     <div className="space-y-6">
@@ -129,36 +130,67 @@ export default async function AdminPartnerDetailPage({
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Paid volume
-            </p>
-            <p className="mt-1 font-display text-2xl text-brand-gold">
-              {formatMoney(volume)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {paidOrders.reduce((s, o) => s + o.quantity, 0)} accounts
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Commission owed
-            </p>
-            <p className="mt-1 font-display text-2xl">{formatMoney(accrued)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Commission paid out
-            </p>
-            <p className="mt-1 font-display text-2xl">{formatMoney(paidOut)}</p>
-          </CardContent>
-        </Card>
+      <div className="space-y-2">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Wholesale purchases</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Paid wholesale</p>
+              <p className="mt-1 font-display text-2xl text-brand-gold">{formatMoney(w.paid.cents)}</p>
+              <p className="text-xs text-muted-foreground">
+                {accounts(w.paid.accounts)} on {ordersN(w.paid.orders)}
+                {w.paidSite.orders > 0 && ` (${w.paidLinks.orders} by payment link, ${w.paidSite.orders} on the site)`}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Still to deliver</p>
+              <p className={`mt-1 font-display text-2xl ${w.toDeliver ? "text-brand-warning" : ""}`}>{w.toDeliver}</p>
+              <p className="text-xs text-muted-foreground">{w.toDeliver ? `accounts on ${ordersN(w.toDeliverOrders)}` : "nothing owed"}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Not counted as paid</p>
+              <p className="mt-1 font-display text-2xl">{formatMoney(w.unpaid.cents + w.review.cents)}</p>
+              <p className="text-xs text-muted-foreground">{notCounted.length ? notCounted.join("; ") : "nothing waiting"}</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Referred retail sales and commission</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Referred sales, paid</p>
+              <p className="mt-1 font-display text-2xl">{formatMoney(t.referred.paid.cents)}</p>
+              <p className="text-xs text-muted-foreground">
+                {accounts(t.referred.paid.accounts)} on {ordersN(t.referred.paid.orders)}
+                {t.referred.refunded.orders > 0 && `; ${t.referred.refunded.orders} refunded`}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                Commission owed
+              </p>
+              <p className="mt-1 font-display text-2xl">{formatMoney(accrued)}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                Commission paid out
+              </p>
+              <p className="mt-1 font-display text-2xl">{formatMoney(paidOut)}</p>
+            </CardContent>
+          </Card>
+        </div>
+        <p className="text-xs text-muted-foreground">Only paid orders count. Refunded orders add nothing, as in your revenue. Wholesale and referred sales are never added together.</p>
       </div>
 
       <Card>
@@ -268,14 +300,14 @@ export default async function AdminPartnerDetailPage({
             </Table>
           )}
           <p className="text-xs text-muted-foreground">
-            A payment link order is a bulk order. It is not a site order, so it does not appear under Orders below and earns no commission.
+            Paid payment link orders count as wholesale purchases above. They are not site orders, so they are not listed under Site orders below and earn no commission.
           </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Orders</CardTitle>
+          <CardTitle className="text-base">Site orders</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -285,6 +317,7 @@ export default async function AdminPartnerDetailPage({
                 <TableHead>Product</TableHead>
                 <TableHead>Source</TableHead>
                 <TableHead className="text-right">Total</TableHead>
+                <TableHead>Payment</TableHead>
                 <TableHead>Placed</TableHead>
               </TableRow>
             </TableHeader>
@@ -302,10 +335,11 @@ export default async function AdminPartnerDetailPage({
                   <TableCell>
                     {o.quantity}× {o.product.tierLabel}
                   </TableCell>
-                  <TableCell className="capitalize">{o.source}</TableCell>
+                  <TableCell>{SOURCE_LABEL[o.source] ?? o.source}</TableCell>
                   <TableCell className="text-right">
                     {formatMoney(o.totalCents)}
                   </TableCell>
+                  <TableCell className="capitalize text-muted-foreground">{o.paymentStatus}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatDate(o.createdAt)}
                   </TableCell>

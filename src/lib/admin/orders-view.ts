@@ -42,6 +42,12 @@ export type OrderRow = {
   payToken?: string;
   /** Payment links: the moment the link stops being payable. */
   expiresAt?: Date;
+  /** The partner id stored on the record itself (payment links, and site orders that carry one). Never guessed. */
+  partnerId: string | null;
+  /** Site orders: how the order was attributed at checkout. */
+  source?: "retail" | "partner" | "referral";
+  /** Site orders: the buyer. */
+  userId?: string;
 };
 
 export const TYPE_LABEL: Record<OrderType, string> = {
@@ -159,6 +165,9 @@ export async function allOrderRows(db: Database, now: Date = new Date()): Promis
       status: st.label,
       outstanding,
       href: `/admin/orders/${o.orderCode}`,
+      partnerId: o.partnerId,
+      source: o.source,
+      userId: o.userId,
     });
   }
   for (const { b, link, partner } of bulk) {
@@ -183,6 +192,7 @@ export async function allOrderRows(db: Database, now: Date = new Date()): Promis
         href: `/admin/allocations/bulk/${b.id}`,
         payToken: status === "unpaid" ? link.token : undefined,
         expiresAt: link.expiresAt,
+        partnerId: link.partnerId,
       });
     } else {
       const tracked = b.createdAt >= NEW_ORDERS_FROM || slots.originals > 0;
@@ -199,6 +209,7 @@ export async function allOrderRows(db: Database, now: Date = new Date()): Promis
         status: "Paid",
         outstanding: tracked ? undelivered : null,
         href: `/admin/allocations/bulk/${b.id}`,
+        partnerId: null,
       });
     }
   }
@@ -218,6 +229,7 @@ export async function allOrderRows(db: Database, now: Date = new Date()): Promis
       // A manual sale has no account count until its accounts are set up.
       outstanding: slots ? slots.originals - slots.delivered : null,
       href: `/admin/allocations/manual/${m.id}`,
+      partnerId: null,
     });
   }
   return rows.sort((a, b) => b.at.getTime() - a.at.getTime());
