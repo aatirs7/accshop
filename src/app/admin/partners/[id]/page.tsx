@@ -28,6 +28,8 @@ import { emailCodesAvailable, portalOn } from "@/lib/portal/config";
 import { adminMemberList } from "@/lib/portal/members";
 import { PartnerMembers } from "@/components/admin/partner-members";
 import { PartnerBrand } from "@/components/admin/partner-brand";
+import { PartnerHandover } from "@/components/admin/partner-handover";
+import { handoverStockOptions, unitsAwaitingHandover } from "@/lib/portal/handover";
 import { brandFor } from "@/lib/portal/brand";
 import {
   Table,
@@ -73,6 +75,8 @@ export default async function AdminPartnerDetailPage({
     partnerAttribution(db, [id]),
     portal ? adminMemberList(db, id) : Promise.resolve([]),
   ]);
+  const awaiting = await unitsAwaitingHandover(db, id);
+  const handoverStock = await handoverStockOptions(db, [...new Set(awaiting.filter((u) => !u.hasStock).map((u) => u.productId))]);
   const t = totals.get(id)!;
   const w = t.wholesale;
   const accounts = (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`;
@@ -157,6 +161,30 @@ export default async function AdminPartnerDetailPage({
             />
           </CardContent>
         </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Hand over paid units</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            One step per unit: pick the verified stock account if none is assigned yet, then the day you handed it over. This uses the same assign and delivered steps as the order page, so stock and accounting are unchanged, and the unit&apos;s 14 day warranty starts on that day. The partner records their own onward distribution in the portal.
+          </p>
+          <PartnerHandover
+            partnerId={partner.id}
+            units={awaiting.map((u) => ({ slotId: u.slotId, orderCode: u.orderCode, position: u.position, hasStock: Boolean(u.hasStock), productId: u.productId }))}
+            stock={handoverStock.map((s) => ({ id: s.id, productId: s.productId, hint: s.hint, supplierName: s.supplierName }))}
+          />
+        </CardContent>
+      </Card>
+
+      {portal && (
+        <p className="text-center text-sm">
+          <a href={`/admin/partners/${partner.id}/portal-preview`} className="text-brand-gold underline-offset-4 hover:underline">
+            Preview this partner&apos;s portal
+          </a>
+        </p>
       )}
 
       {portal && (
