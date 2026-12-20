@@ -24,6 +24,9 @@ import { STATUS_LABEL, payPath, wholesaleSummaries } from "@/lib/wholesale/store
 import { CopyLinkButton, WholesaleLinkForm } from "@/components/admin/wholesale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { partnerAttribution } from "@/lib/partners/attribution";
+import { emailCodesAvailable, portalOn } from "@/lib/portal/config";
+import { adminMemberList } from "@/lib/portal/members";
+import { PartnerMembers } from "@/components/admin/partner-members";
 import {
   Table,
   TableBody,
@@ -46,7 +49,8 @@ export default async function AdminPartnerDetailPage({
   });
   if (!partner) notFound();
 
-  const [rules, productList, partnerOrders, linkForm, linkOrders, totals] = await Promise.all([
+  const portal = portalOn();
+  const [rules, productList, partnerOrders, linkForm, linkOrders, totals, members] = await Promise.all([
     db.query.partnerPricingRules.findMany({
       where: eq(partnerPricingRules.partnerId, id),
       with: { product: true },
@@ -65,6 +69,7 @@ export default async function AdminPartnerDetailPage({
     wholesaleFormData(),
     wholesaleSummaries(db, { partnerId: id }),
     partnerAttribution(db, [id]),
+    portal ? adminMemberList(db, id) : Promise.resolve([]),
   ]);
   const t = totals.get(id)!;
   const w = t.wholesale;
@@ -129,6 +134,28 @@ export default async function AdminPartnerDetailPage({
           </div>
         )}
       </div>
+
+      {portal && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Portal members</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PartnerMembers
+              partnerId={partner.id}
+              partnerApproved={partner.status === "approved"}
+              portalOpen={Boolean(partner.portalEnabledAt)}
+              emailCodesReady={emailCodesAvailable()}
+              members={members.map((m) => ({
+                ...m,
+                addedAt: m.addedAt.toISOString(),
+                removedAt: m.removedAt?.toISOString() ?? null,
+                lastSignInAt: m.lastSignInAt?.toISOString() ?? null,
+              }))}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="space-y-2">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Wholesale purchases</p>

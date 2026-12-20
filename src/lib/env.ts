@@ -59,6 +59,17 @@ const envSchema = z.object({
   SOCIAL_PROOF_RATING: z.string().default("4.8"),
   // Email-capture discount, in cents ($10 off by default).
   DISCOUNT_AMOUNT_CENTS: z.coerce.number().int().default(1000),
+  // Partner portal. OFF unless exactly "on". Off: every portal page 404s and
+  // every portal and portal-admin action refuses.
+  PARTNER_PORTAL: z.string().default(""),
+  // Portal sign-in by emailed one-time code. OFF unless exactly "on", and
+  // only usable when a portal email sender is configured (below).
+  PARTNER_PORTAL_EMAIL_CODES: z.string().default(""),
+  // A sender used ONLY for portal sign-in codes, so switching portal codes on
+  // does not switch on every other email the shop can send. Falls back to
+  // nothing: RESEND_API_KEY is deliberately not reused.
+  PORTAL_RESEND_API_KEY: z.string().optional(),
+  PORTAL_EMAIL_FROM: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

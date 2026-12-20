@@ -357,8 +357,115 @@ export const partners = pgTable("partners", {
   referralCode: text("referral_code").unique(),
   notes: text("notes"),
   approvedAt: timestamp("approved_at", { withTimezone: true, mode: "date" }),
+  // Partner portal pilot switch, set by an admin. Null = this organization's
+  // members cannot sign in to the portal even when PARTNER_PORTAL is on.
+  portalEnabledAt: timestamp("portal_enabled_at", { withTimezone: true, mode: "date" }),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// Partner portal: members, sign-in codes, device sessions, audit
+// ---------------------------------------------------------------------------
+//
+// A portal member is a person an admin approved for one partner organization.
+// Members are their own identity, separate from `users` and Auth.js, so no
+// admin, customer or shared partner password session can ever open the
+// portal, and the portal session can never open anything else.
+
+export const partnerMembers = pgTable(
+  "partner_members",
+  {
+    id: id(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    // Lowercased and trimmed. One active membership per email, across all
+    // organizations (partial unique index below).
+    email: text("email").notNull(),
+    displayName: text("display_name").notNull(),
+    // One permission set for now ("member"); named roles can be added later.
+    role: text("role").notNull().default("member"),
+    status: text("status").notNull().default("active"),
+    addedByUserId: text("added_by_user_id").references(() => users.id),
+    addedAt: timestamp("added_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    removedByUserId: text("removed_by_user_id").references(() => users.id),
+    removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [
+    index("partner_members_partner_idx").on(t.partnerId, t.status),
+    uniqueIndex("partner_members_active_email_unique")
+      .on(t.email)
+      .where(sql`${t.status} = 'active'`),
+    check("partner_members_status_check", sql`${t.status} in ('active', 'removed')`),
+    check("partner_members_role_check", sql`${t.role} in ('member')`),
+  ],
+);
+
+// One-time sign-in codes. Only a keyed hash of the code is stored.
+export const portalSignInCodes = pgTable(
+  "portal_sign_in_codes",
+  {
+    id: id(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => partnerMembers.id),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("portal_codes_member_idx").on(t.memberId, t.createdAt)],
+);
+
+// Portal device sessions. The cookie holds a random token; only its SHA-256
+// is stored. Revoked or expired rows are kept for the audit trail.
+export const portalSessions = pgTable(
+  "portal_sessions",
+  {
+    id: id(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => partnerMembers.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    // Coarse browser and system name ("Safari on iPhone"), never the raw agent.
+    deviceLabel: text("device_label").notNull(),
+    trusted: boolean("trusted").notNull().default(false),
+    method: text("method").notNull(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+    revokedReason: text("revoked_reason"),
+  },
+  (t) => [index("portal_sessions_member_idx").on(t.memberId)],
+);
+
+// Actor-level audit for everything the portal and its admin controls do.
+// Append only: a database trigger refuses UPDATE and DELETE (migration 0028).
+// Metadata never holds emails, codes, tokens or credentials.
+export const portalAuditEvents = pgTable(
+  "portal_audit_events",
+  {
+    id: id(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    actorKind: text("actor_kind").notNull(),
+    actorMemberId: text("actor_member_id").references(() => partnerMembers.id),
+    actorUserId: text("actor_user_id").references(() => users.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id"),
+    metadata: jsonb("metadata"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("portal_audit_partner_idx").on(t.partnerId, t.createdAt),
+    check("portal_audit_actor_check", sql`${t.actorKind} in ('member', 'admin', 'system')`),
+  ],
+);
 
 // Self-serve affiliates: anyone can sign up, get a code, earn commission on
 // referred purchases. Distinct from application-gated partners (wholesale).
@@ -1155,6 +1262,11 @@ export const partnersRelations = relations(partners, ({ one, many }) => ({
   pricingRules: many(partnerPricingRules),
   commissions: many(commissions),
   orders: many(orders),
+  members: many(partnerMembers),
+}));
+
+export const partnerMembersRelations = relations(partnerMembers, ({ one }) => ({
+  partner: one(partners, { fields: [partnerMembers.partnerId], references: [partners.id] }),
 }));
 
 export const partnerPricingRulesRelations = relations(
