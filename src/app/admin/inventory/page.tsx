@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/crm/page-header";
+import { InventoryTabs } from "@/components/crm/section-tabs";
 import { LowStockBanner } from "@/components/admin/low-stock-banner";
 import { lowStock } from "@/lib/finance/reports";
 
@@ -20,7 +21,7 @@ const PAGE_SIZE = 25;
 const STATUS_FILTERS = {
   review: { label: "Needs review", values: ["pending", "legacy_unverified"] },
   pending: { label: "Pending verification", values: ["pending"] },
-  legacy_unverified: { label: "Legacy, unverified", values: ["legacy_unverified"] },
+  legacy_unverified: { label: "Older stock, not checked", values: ["legacy_unverified"] },
   approved: { label: "Approved", values: ["approved"] },
   rejected: { label: "Rejected", values: ["rejected"] },
 } as const;
@@ -118,7 +119,7 @@ export default async function AdminInventoryPage({
   const tiles: { label: string; value: number; link: string }[] = [
     ...productList.map((p) => ({ label: `${p.name} ready`, value: availableBy.get(p.id) ?? 0, link: href({ status: "approved", page: null }) })),
     { label: "Pending verification", value: reviewBy.get("pending") ?? 0, link: href({ status: "pending", page: null }) },
-    { label: "Legacy, unverified", value: reviewBy.get("legacy_unverified") ?? 0, link: href({ status: "legacy_unverified", page: null }) },
+    { label: "Older stock, not checked", value: reviewBy.get("legacy_unverified") ?? 0, link: href({ status: "legacy_unverified", page: null }) },
   ];
 
   return (
@@ -126,13 +127,9 @@ export default async function AdminInventoryPage({
       <PageHeader
         marker="inventory"
         title="Inventory"
-        description={<>Accounts suppliers load in. Only approved accounts count as ready. Give a supplier their link from the Suppliers page.</>}
-        action={
-          <Link href="/admin/purchasing" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">
-            Purchasing
-          </Link>
-        }
+        description={<>Only approved accounts count as ready. Suppliers load accounts in from their link on Suppliers.</>}
       />
+      <InventoryTabs />
 
       <LowStockBanner alerts={(await lowStock(db)).alerts} />
 

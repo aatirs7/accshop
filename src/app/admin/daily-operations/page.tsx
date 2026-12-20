@@ -12,7 +12,7 @@ import { FulfillmentTracker } from "@/components/admin/daily-ops/fulfillment-tra
 import { NotesSection } from "@/components/admin/daily-ops/notes-section";
 import { PageHeader } from "@/components/crm/page-header";
 
-export const metadata = { title: "Daily Operations" };
+export const metadata = { title: "Daily Ops archive" };
 // The page is a function of the selected day; never cache it.
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export default async function DailyOperationsPage({
   if (!date) {
     return (
       <div className="mx-auto max-w-5xl">
-        <PageHeader marker="daily operations" title="Daily Operations" description={<>Your daily tasks, fulfillments to chase, and notes.</>} />
+        <PageHeader marker="daily ops archive" title="Daily Ops archive" description={<>Past tasks, fulfilment lists and notes, kept as they were. Pick a day to look back. Daily work now lives on the Overview.</>} />
         <DateNav date={null} />
         <p className="mt-10 text-center text-sm text-muted-foreground">Loading today…</p>
       </div>
@@ -48,7 +48,7 @@ export default async function DailyOperationsPage({
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader marker="daily operations" title="Daily Operations" description={<>Your daily tasks, fulfillments to chase, and notes.</>} />
+      <PageHeader marker="daily ops archive" title="Daily Ops archive" description={<>Past tasks, fulfilment lists and notes, kept as they were. Pick a day to look back. Daily work now lives on the Overview.</>} />
 
       <DateNav date={date} />
 

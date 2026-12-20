@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /** Admin only: an approved wholesale partner without a public application. */
-export function CreatePartnerForm() {
-  const [open, setOpen] = useState(false);
+export function CreatePartnerForm({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(defaultOpen);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<CreatePartnerResult | null>(null);
   const [email, setEmail] = useState("");

@@ -117,6 +117,7 @@ export async function addBulkSale(formData: FormData): Promise<ActionResult> {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }
 
@@ -154,6 +155,7 @@ export async function updateBulkSale(
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }
 
@@ -180,5 +182,6 @@ export async function deleteBulkSale(id: string): Promise<ActionResult> {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }

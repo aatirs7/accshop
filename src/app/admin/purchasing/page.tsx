@@ -9,6 +9,7 @@ import { PAYMENT_KINDS, PAYMENT_KIND_LABEL, STATUS_LABEL } from "@/lib/purchasin
 import { listPurchaseOrders, paymentsFor, supplierBalances } from "@/lib/purchasing/store";
 import { NewPurchaseOrderForm, PaymentForm, ReversePaymentButton } from "@/components/admin/purchasing";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
+import { InventoryTabs } from "@/components/crm/section-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -43,15 +44,9 @@ export default async function PurchasingPage() {
       <PageHeader
         marker="purchasing"
         title="Purchasing"
-        description="Purchase orders to suppliers, what arrived, and the money you recorded. Records only: nothing here pays anyone or messages a supplier."
-        action={
-          <>
-            <Link href="/admin/purchasing/finance" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">Supplier finance</Link>
-            <Link href="/admin/suppliers" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">Suppliers</Link>
-            <Link href="/admin/inventory" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">Inventory</Link>
-          </>
-        }
+        description="Purchase orders, what arrived, and money recorded. Records only: nothing here pays anyone or messages a supplier."
       />
+      <InventoryTabs />
 
       <SectionLabel>balance with each supplier</SectionLabel>
       {balances.size === 0 ? (
@@ -104,7 +99,7 @@ export default async function PurchasingPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card id="new-purchase-order" className="scroll-mt-24">
           <CardHeader>
             <CardTitle className="text-center text-base">New purchase order</CardTitle>
           </CardHeader>
@@ -116,7 +111,7 @@ export default async function PurchasingPage() {
             )}
           </CardContent>
         </Card>
-        <Card>
+        <Card id="record-supplier-payment" className="scroll-mt-24">
           <CardHeader>
             <CardTitle className="text-center text-base">Record a payment, advance, refund or credit</CardTitle>
           </CardHeader>

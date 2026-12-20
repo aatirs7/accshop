@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import { asc } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -16,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
+import { InventoryTabs } from "@/components/crm/section-tabs";
 
 export default async function AdminSuppliersPage() {
   await requireAdminPage();
@@ -33,15 +33,10 @@ export default async function AdminSuppliersPage() {
       <PageHeader marker="suppliers" title="Suppliers" description="Who fulfilled what, at what cost. Account cost is stock used on orders, not money paid; cash paid is on Supplier finance." action={
           <>
             <SupplierForm />
-            <Link href="/admin/purchasing" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">
-              Purchasing
-            </Link>
-            <Link href="/admin/purchasing/finance" className="rounded-md border border-border/60 px-3 py-2 text-sm hover:border-primary/60">
-              Supplier finance
-            </Link>
           </>
         }
       />
+      <InventoryTabs />
       <Card>
         <CardContent className="pt-6">
           <Table>

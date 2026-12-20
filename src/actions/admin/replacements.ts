@@ -32,5 +32,6 @@ export async function deleteReplacement(id: string): Promise<ActionResult> {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/records");
   return { ok: true };
 }

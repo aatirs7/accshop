@@ -15,15 +15,16 @@ import {
 import { PageHeader } from "@/components/crm/page-header";
 import { CreatePartnerForm } from "@/components/admin/create-partner-form";
 
-export default async function AdminPartnersPage() {
+export default async function AdminPartnersPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   await requireAdminPage();
+  const { new: create } = await searchParams;
   const partners = await partnerVolumes();
 
   return (
     <div className="space-y-6">
-      <PageHeader marker="partners" title="Partners" description={<>Bulk buyers and referrers with custom pricing. New partners come in through <Link href="/admin/applications" className="underline">applications</Link>, or an admin can create one here.</>} />
+      <PageHeader marker="partners" title="Partners" description={<>Coaches who buy at partner prices. Volume here counts site orders only; payment links are on <Link href="/admin/orders?type=link" className="underline">Orders</Link>.</>} />
       <div className="flex justify-center">
-        <CreatePartnerForm />
+        <CreatePartnerForm defaultOpen={create === "partner"} />
       </div>
       <Card>
         <CardContent className="pt-6">

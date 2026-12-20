@@ -4,9 +4,10 @@ import { db } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FEES_EXCLUDED_NOTE, SMALL_SAMPLE } from "@/lib/finance/profit";
 import { NEW_ORDERS_FROM, financeTotals, lowStock, newOrders, orderReconciliation, supplierFinance } from "@/lib/finance/reports";
-import { basisLabel, profitStatus, sumProfit } from "@/lib/finance/profit";
+import { sumProfit } from "@/lib/finance/profit";
 import { ThresholdForm } from "@/components/admin/purchasing";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
+import { InventoryTabs } from "@/components/crm/section-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -42,6 +43,7 @@ export default async function FinancePage() {
         title="Supplier finance"
         description="Cash you recorded as paid, kept apart from the cost of accounts used on orders. Test and demo orders and practice purchase orders are left out."
       />
+      <InventoryTabs />
 
       {stock.alerts.length > 0 && (
         <div className="rounded-lg border border-brand-warning/60 p-4 text-center text-sm text-brand-warning">
@@ -128,7 +130,7 @@ export default async function FinancePage() {
       )}
 
       <SectionLabel>newer orders, all time</SectionLabel>
-      <p className="text-center text-xs font-medium">{basisLabel({ legacy: false, fresh: n.orders > 0, estimated: n.estimated })}</p>
+      <p className="text-center text-xs font-medium">{n.orders === 0 ? "No orders" : n.estimated ? "Some costs estimated" : "Costs confirmed"}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card><CardContent className="pt-6"><Figure label={`Revenue (${n.orders} orders)`} value={formatMoney(n.revenueCents)} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label={`Stock cost, actual (${n.assignedUnits} assigned)`} value={formatMoney(n.actualCostCents)} /></CardContent></Card>
@@ -137,13 +139,13 @@ export default async function FinancePage() {
         <Card><CardContent className="pt-6"><Figure label="Replacements (counted once)" value={formatMoney(n.replacementCostCents + n.estimatedReplacementCents)} note={n.estimatedReplacementCents ? `${formatMoney(n.estimatedReplacementCents)} estimated` : undefined} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Refunds" value={formatMoney(n.refundCents)} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Commissions recorded" value={formatMoney(n.commissionCents)} /></CardContent></Card>
-        <Card><CardContent className="pt-6"><Figure label="Net contribution" value={formatMoney(n.netContributionCents)} /></CardContent></Card>
+        <Card><CardContent className="pt-6"><Figure label="Profit before card fees and overhead" value={formatMoney(n.netContributionCents)} /></CardContent></Card>
       </div>
 
       <SectionLabel>by order, newest first</SectionLabel>
       <p className="text-center text-xs text-muted-foreground">
         Orders logged from {formatDate(NEW_ORDERS_FROM)}, 5pm New York time, use the actual stock cost, the same calculation as the Overview and each
-        order page. Older orders keep their legacy figure, unchanged. {FEES_EXCLUDED_NOTE}
+        order page. Older sales keep their profit as entered, unchanged. {FEES_EXCLUDED_NOTE}
       </p>
       <ul className="space-y-2">
         {orders.map((o) => (
@@ -154,18 +156,18 @@ export default async function FinancePage() {
                 <p className="truncate text-xs text-muted-foreground">
                   {o.status} · {formatDate(o.at)}
                   {o.profit
-                    ? ` · revenue ${formatMoney(o.profit.revenueCents)} · stock ${formatMoney(o.profit.cogsCents)} · margin ${formatMoney(o.profit.grossMarginCents)} · contribution ${formatMoney(o.profit.netContributionCents)}${
-                        o.typedProfitCents != null ? ` · typed ${formatMoney(o.typedProfitCents)} for reference` : ""
+                    ? ` · revenue ${formatMoney(o.profit.revenueCents)} · stock ${formatMoney(o.profit.cogsCents)} · margin ${formatMoney(o.profit.grossMarginCents)} · profit ${formatMoney(o.profit.netContributionCents)}${
+                        o.typedProfitCents != null ? ` · you entered ${formatMoney(o.typedProfitCents)}` : ""
                       }`
                     : o.typedProfitCents != null
-                      ? ` · profit as typed ${formatMoney(o.typedProfitCents)}`
+                      ? ` · profit as entered ${formatMoney(o.typedProfitCents)}`
                       : o.legacyMarginCents != null
-                        ? ` · legacy margin ${formatMoney(o.legacyMarginCents)}`
+                        ? ` · older sale, margin as recorded ${formatMoney(o.legacyMarginCents)}`
                         : ""}
                 </p>
               </div>
               <Badge variant="outline" className="shrink-0">
-                {o.profit ? profitStatus(o.profit) : o.typedProfitCents != null ? "Legacy (typed)" : "Legacy"}
+                {o.profit ? (o.profit.reconciled ? "Costs confirmed" : "Estimated") : o.typedProfitCents != null ? "As entered" : "Older sale"}
               </Badge>
             </Link>
           </li>
