@@ -36,7 +36,7 @@ const deps: Deps = {
     },
     getStatus: async () => ({ status: "PENDING" }) as never,
   },
-} as Deps;
+} as unknown as Deps;
 
 const viewer = (partnerId: string, memberId: string, role = "member"): PortalViewer => ({
   sessionId: "sess",
