@@ -65,6 +65,9 @@ const envSchema = z.object({
   // Portal sign-in by emailed one-time code. OFF unless exactly "on", and
   // only usable when a portal email sender is configured (below).
   PARTNER_PORTAL_EMAIL_CODES: z.string().default(""),
+  // Self-service wholesale ordering inside the portal. OFF unless exactly
+  // "on", so a pilot can start with the workspace only.
+  PARTNER_PORTAL_CHECKOUT: z.string().default(""),
   // A sender used ONLY for portal sign-in codes, so switching portal codes on
   // does not switch on every other email the shop can send. Falls back to
   // nothing: RESEND_API_KEY is deliberately not reused.

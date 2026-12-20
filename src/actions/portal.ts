@@ -11,6 +11,8 @@ import { clearPortalCookie, currentPortalMember, setPortalCookie } from "@/lib/p
 import { portalCan } from "@/lib/portal/permissions";
 import { revokeOwnSession } from "@/lib/portal/sessions";
 import { updateOwnUnit } from "@/lib/portal/units";
+import { placePortalOrder, portalQuote, type Quote } from "@/lib/portal/checkout";
+import { liveDeps } from "@/lib/wholesale/live";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -84,4 +86,27 @@ export async function portalUpdateUnit(input: {
   if (!r.ok) return r;
   revalidatePath("/partner-portal");
   return { ok: true };
+}
+
+/** Price and availability for a quantity, from the organization's approved prices. */
+export async function portalQuoteAction(productId: string, quantity: number): Promise<{ ok: true; quote: Quote } | { ok: false; error: string }> {
+  const viewer = await currentPortalMember();
+  if (!viewer) return { ok: false, error: "Please sign in again." };
+  return portalQuote(db, viewer, String(productId), quantity);
+}
+
+/** Place a reviewed order and go to its payment page. */
+export async function portalPlaceOrder(input: {
+  productId: string;
+  quantity: number;
+  expectedTotalCents: number;
+  requestKey: string;
+  acknowledged: boolean;
+}): Promise<{ ok: true; payPath: string } | { ok: false; error: string }> {
+  const viewer = await currentPortalMember();
+  if (!viewer) return { ok: false, error: "Please sign in again." };
+  const r = await placePortalOrder(db, viewer, input, liveDeps());
+  if (!r.ok) return r;
+  revalidatePath("/partner-portal");
+  return { ok: true, payPath: r.payPath };
 }

@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMoney } from "@/lib/format";
 import { portalWorkspace } from "@/lib/portal/workspace";
 import { brandStyle } from "@/lib/portal/brand";
+import { portalCatalog, portalCheckoutOn } from "@/lib/portal/checkout";
+import { OrderForm } from "@/components/portal/order-form";
 
 export default async function PortalHomePage() {
   const viewer = await requirePortalMember();
@@ -20,6 +22,8 @@ export default async function PortalHomePage() {
     portalActivity(db, viewer, 30),
     portalWorkspace(db, viewer),
   ]);
+  const checkout = portalCheckoutOn();
+  const catalog = checkout ? await portalCatalog(db, viewer) : [];
   const iso = (x: Date | null) => (x ? x.toISOString() : null);
   const units = ws.units.map((u) => ({
     ...u,
@@ -64,6 +68,7 @@ export default async function PortalHomePage() {
         <TabsList className="mx-auto">
           <TabsTrigger value="units">Units</TabsTrigger>
           <TabsTrigger value="orders">Orders</TabsTrigger>
+          {checkout && <TabsTrigger value="new">New order</TabsTrigger>}
           <TabsTrigger value="team">Team</TabsTrigger>
         </TabsList>
         <TabsContent value="units" className="mt-4">
@@ -75,6 +80,11 @@ export default async function PortalHomePage() {
         <TabsContent value="orders" className="mt-4">
           <OrdersTable orders={orders} />
         </TabsContent>
+        {checkout && (
+          <TabsContent value="new" className="mt-4">
+            <OrderForm items={catalog} />
+          </TabsContent>
+        )}
         <TabsContent value="team" className="mt-4 space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
