@@ -10,6 +10,7 @@ import {
   removePartnerMember,
   revokeMemberSessions,
   setPartnerPortal,
+  setPartnerBrand,
   type MemberResult,
   type PlainResult,
 } from "@/lib/portal/members";
@@ -68,6 +69,17 @@ export async function setPartnerPortalAction(partnerId: string, open: boolean): 
   const r = await setPartnerPortal(db, { partnerId, open, actorUserId: admin.id });
   if (r.ok) {
     await audit({ actorUserId: admin.id, action: open ? "partner.portal_opened" : "partner.portal_closed", entityType: "partner", entityId: partnerId });
+    revalidatePath(`/admin/partners/${partnerId}`);
+  }
+  return r;
+}
+
+export async function setPartnerBrandAction(partnerId: string, displayName: string, accent: string): Promise<PlainResult> {
+  const admin = await requireAdmin();
+  if (!portalOn()) return OFF;
+  const r = await setPartnerBrand(db, { partnerId, displayName, accent, actorUserId: admin.id });
+  if (r.ok) {
+    await audit({ actorUserId: admin.id, action: "partner.portal_brand_set", entityType: "partner", entityId: partnerId, metadata: { accent } });
     revalidatePath(`/admin/partners/${partnerId}`);
   }
   return r;

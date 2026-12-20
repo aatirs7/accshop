@@ -10,6 +10,8 @@ import { sendPortalCode } from "@/lib/portal/email";
 import { clearPortalCookie, currentPortalMember, setPortalCookie } from "@/lib/portal/gate";
 import { portalCan } from "@/lib/portal/permissions";
 import { revokeOwnSession } from "@/lib/portal/sessions";
+import { updateOwnUnit } from "@/lib/portal/units";
+import { revalidatePath } from "next/cache";
 
 /**
  * Partner portal actions. Each one refuses when the portal is off. Codes are
@@ -67,4 +69,19 @@ export async function portalRevokeDevice(sessionId: string): Promise<PortalActio
   if (sessionId === viewer.sessionId) return { ok: false, error: "Use Sign out for this device." };
   const done = await revokeOwnSession(db, viewer, String(sessionId), "revoked_by_member");
   return done ? { ok: true } : { ok: false, error: "That device is already signed out." };
+}
+
+/** Save your organization's student reference, notes or distribution date for one unit. */
+export async function portalUpdateUnit(input: {
+  slotId: string;
+  studentRef?: string;
+  notes?: string;
+  distributedOn?: string;
+}): Promise<PortalActionResult> {
+  const viewer = await currentPortalMember();
+  if (!viewer) return { ok: false, error: "Please sign in again." };
+  const r = await updateOwnUnit(db, viewer, input);
+  if (!r.ok) return r;
+  revalidatePath("/partner-portal");
+  return { ok: true };
 }

@@ -360,6 +360,9 @@ export const partners = pgTable("partners", {
   // Partner portal pilot switch, set by an admin. Null = this organization's
   // members cannot sign in to the portal even when PARTNER_PORTAL is on.
   portalEnabledAt: timestamp("portal_enabled_at", { withTimezone: true, mode: "date" }),
+  // Partner portal co-branding, set by an admin: { displayName?, accent? }.
+  // Accent is one of a fixed list of preset names (src/lib/portal/brand.ts).
+  portalBrand: jsonb("portal_brand"),
   createdAt: createdAt(),
 });
 
@@ -465,6 +468,28 @@ export const portalAuditEvents = pgTable(
     index("portal_audit_partner_idx").on(t.partnerId, t.createdAt),
     check("portal_audit_actor_check", sql`${t.actorKind} in ('member', 'admin', 'system')`),
   ],
+);
+
+// What a partner organization records about one unit it bought: its own
+// student reference, notes and the day it handed the unit on. Written only by
+// that organization's members through the portal. Never holds a credential.
+// The owner's handover (account_slots.delivered_at) stays the received date.
+export const portalUnitNotes = pgTable(
+  "portal_unit_notes",
+  {
+    slotId: text("slot_id")
+      .primaryKey()
+      .references(() => accountSlots.id, { onDelete: "cascade" }),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    studentRef: text("student_ref"),
+    notes: text("notes"),
+    distributedAt: timestamp("distributed_at", { withTimezone: true, mode: "date" }),
+    updatedByMemberId: text("updated_by_member_id").references(() => partnerMembers.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("portal_unit_notes_partner_idx").on(t.partnerId)],
 );
 
 // Self-serve affiliates: anyone can sign up, get a code, earn commission on

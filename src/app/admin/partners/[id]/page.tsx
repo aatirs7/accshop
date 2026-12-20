@@ -27,6 +27,8 @@ import { partnerAttribution } from "@/lib/partners/attribution";
 import { emailCodesAvailable, portalOn } from "@/lib/portal/config";
 import { adminMemberList } from "@/lib/portal/members";
 import { PartnerMembers } from "@/components/admin/partner-members";
+import { PartnerBrand } from "@/components/admin/partner-brand";
+import { brandFor } from "@/lib/portal/brand";
 import {
   Table,
   TableBody,
@@ -153,6 +155,20 @@ export default async function AdminPartnerDetailPage({
                 lastSignInAt: m.lastSignInAt?.toISOString() ?? null,
               }))}
             />
+          </CardContent>
+        </Card>
+      )}
+
+      {portal && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Portal look</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {(() => {
+              const b = brandFor(partner.portalBrand, partner.businessName);
+              return <PartnerBrand partnerId={partner.id} businessName={partner.businessName} displayName={b.displayName} accent={b.accent} />;
+            })()}
           </CardContent>
         </Card>
       )}

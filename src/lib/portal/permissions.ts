@@ -8,6 +8,8 @@ export const PORTAL_PERMISSIONS = [
   "view_team",
   "view_activity",
   "manage_own_devices",
+  "view_orders",
+  "edit_unit_notes",
 ] as const;
 export type PortalPermission = (typeof PORTAL_PERMISSIONS)[number];
 

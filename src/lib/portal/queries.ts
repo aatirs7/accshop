@@ -32,6 +32,8 @@ const ACTION_LABEL: Record<string, string> = {
   "signin.code_sent": "Sign-in code sent",
   "signin.code_wrong": "Wrong sign-in code entered",
   "signin.code_throttled": "Too many sign-in codes asked for",
+  "unit.updated": "Updated a unit's details",
+  "portal.brand_set": "Portal name or colour changed by ACCSHOP",
 };
 
 /**
