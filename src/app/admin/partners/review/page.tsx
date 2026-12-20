@@ -39,7 +39,7 @@ export default async function PartnerReviewPage() {
       <PageHeader
         marker="partners"
         title="Older records to check"
-        description="These records might belong to a partner, but no partner is stored on them, so they are not in any partner's figures. Nothing was matched or changed. This page is for reading only."
+        description="Records where the partner is unclear. Most have no partner stored on them, so they are not in any partner's figures. Nothing was matched or changed. This page is for reading only."
       />
       <div className="flex justify-center">
         <Link href="/admin/partners" className="text-sm text-muted-foreground hover:text-foreground">

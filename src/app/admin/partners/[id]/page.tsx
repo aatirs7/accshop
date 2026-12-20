@@ -79,7 +79,7 @@ export default async function AdminPartnerDetailPage({
 
   const accrued = t.commission.owedCents;
   const paidOut = t.commission.paidOutCents;
-  const SOURCE_LABEL: Record<string, string> = { partner: "Wholesale, partner price", referral: "Referred", retail: "Retail" };
+  const SOURCE_LABEL: Record<string, string> = { partner: "Partner's own order", referral: "Referred", retail: "Retail" };
 
   return (
     <div className="space-y-6">

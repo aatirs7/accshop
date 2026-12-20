@@ -30,11 +30,41 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
 
   return (
     <div className="space-y-6">
-      <PageHeader marker="partners" title="Partners" description={<>Wholesale is what each partner paid for themselves: payment links and site orders at partner prices. Referred is what their students bought. Only paid orders count. <Link href="/admin/partners/review" className="underline">Older records to check</Link></>} />
+      <PageHeader marker="partners" title="Partners" description={<>Wholesale is what each partner paid for themselves: payment links and site orders from their own login. Referred is what their students bought. Only paid orders count. <Link href="/admin/partners/review" className="underline">Older records to check</Link></>} />
       <div className="flex justify-center">
         <CreatePartnerForm defaultOpen={create === "partner"} />
       </div>
-      <Card>
+      <ul className="space-y-3 sm:hidden">
+        {partners.map((p) => (
+          <li key={p.partnerId}>
+            <Link href={`/admin/partners/${p.partnerId}`} className="block rounded-xl border border-border/60 bg-card/60 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-medium">{p.businessName}</span>
+                {p.status !== "approved" && <span className="text-xs text-destructive">{p.status}</span>}
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Wholesale paid</dt>
+                  <dd className="text-brand-gold">{formatMoney(p.t.wholesale.paid.cents)}, {p.t.wholesale.paid.accounts} accounts</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">To deliver</dt>
+                  <dd className={p.t.wholesale.toDeliver ? "text-brand-warning" : ""}>{p.t.wholesale.toDeliver}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Awaiting payment</dt>
+                  <dd>{p.t.wholesale.unpaid.orders ? formatMoney(p.t.wholesale.unpaid.cents) : "none"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Referred sales</dt>
+                  <dd>{formatMoney(p.t.referred.paid.cents)}</dd>
+                </div>
+              </dl>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Card className="hidden sm:block">
         <CardContent className="pt-6">
           <Table>
             <TableHeader>

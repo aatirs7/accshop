@@ -71,10 +71,12 @@ async function fromTables(db: Database, now: Date): Promise<Map<string, Figures>
 
   const site = rowsOf(
     await db.execute(sql`
-      select o.partner_id as pid, o.source as src, count(*) as c, coalesce(sum(o.quantity), 0) as q, coalesce(sum(o.total_cents), 0) as t
-      from orders o
-      where o.partner_id is not null and o.payment_status = 'paid' and o.source in ('partner', 'referral') ${notExcluded}
-      group by o.partner_id, o.source`),
+      select o.partner_id as pid,
+        case when o.source = 'partner' or o.user_id = p.user_id then 'partner' else 'referral' end as src,
+        count(*) as c, coalesce(sum(o.quantity), 0) as q, coalesce(sum(o.total_cents), 0) as t
+      from orders o join partners p on p.id = o.partner_id
+      where o.payment_status = 'paid' and o.source in ('partner', 'referral') ${notExcluded}
+      group by 1, 2`),
   );
   for (const r of site) {
     const f = get(String(r.pid));

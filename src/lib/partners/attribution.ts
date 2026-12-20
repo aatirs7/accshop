@@ -12,8 +12,10 @@ import { excludedUserIds } from "@/lib/finance/reports";
  * order attributed at checkout); names and emails are never matched.
  *
  * - Wholesale purchases: payment link orders, plus site orders the partner
- *   bought at partner prices (source "partner").
- * - Referred retail sales: site orders a student bought through the
+ *   bought from their own login (source "partner", or any site order whose
+ *   buyer is the partner's own user id, e.g. one that also used an
+ *   affiliate code and so was saved as a referral).
+ * - Referred retail sales: site orders someone else bought through the
  *   partner's code or link (source "referral"). Kept apart from purchases.
  * - Paid means the Orders list says Paid. Unpaid, expired, cancelled and
  *   anything needing a look are shown apart and never in paid figures.
@@ -60,23 +62,32 @@ function blank(partnerId: string): PartnerAttribution {
   };
 }
 
-/** Which side of the partner a row belongs to, or null when it is not attributed. */
-export function attributionKind(r: OrderRow): "wholesale" | "referred" | null {
+/**
+ * Which side of the partner a row belongs to, or null when it is not
+ * attributed. `partnerUserId` is the partner's own login, if it has one.
+ */
+export function attributionKind(r: OrderRow, partnerUserId?: string | null): "wholesale" | "referred" | null {
   if (!r.partnerId) return null;
   if (r.type === "link") return "wholesale";
   if (r.type === "site") {
     if (r.source === "partner") return "wholesale";
+    if (partnerUserId && r.userId === partnerUserId) return "wholesale";
     if (r.source === "referral") return "referred";
   }
   return null;
 }
 
 /** Pure: totals per partner from Orders rows. Exported for tests and the reconciliation script. */
-export function attributeRows(rows: OrderRow[], excludedBuyers: Set<string>, partnerIds?: string[]): Map<string, PartnerAttribution> {
+export function attributeRows(
+  rows: OrderRow[],
+  excludedBuyers: Set<string>,
+  partnerIds?: string[],
+  partnerUsers: Map<string, string | null> = new Map(),
+): Map<string, PartnerAttribution> {
   const out = new Map<string, PartnerAttribution>();
   for (const id of partnerIds ?? []) out.set(id, blank(id));
   for (const r of rows) {
-    const kind = attributionKind(r);
+    const kind = attributionKind(r, r.partnerId ? partnerUsers.get(r.partnerId) : null);
     if (!kind || !r.partnerId) continue;
     if (r.type === "site" && r.userId && excludedBuyers.has(r.userId)) continue;
     if (partnerIds && !out.has(r.partnerId)) continue;
@@ -126,8 +137,13 @@ async function commissionTotals(db: Database, partnerIds?: string[]) {
 
 /** Totals for the given partners (or every partner with an attributed order). */
 export async function partnerAttribution(db: Database, partnerIds?: string[], now: Date = new Date()) {
-  const [rows, excluded, comm] = await Promise.all([allOrderRows(db, now), excludedUserIds(db), commissionTotals(db, partnerIds)]);
-  const out = attributeRows(rows, new Set(excluded), partnerIds);
+  const [rows, excluded, comm, logins] = await Promise.all([
+    allOrderRows(db, now),
+    excludedUserIds(db),
+    commissionTotals(db, partnerIds),
+    db.select({ id: partners.id, userId: partners.userId }).from(partners),
+  ]);
+  const out = attributeRows(rows, new Set(excluded), partnerIds, new Map(logins.map((p) => [p.id, p.userId])));
   for (const [id, c] of comm) {
     if (partnerIds && !partnerIds.includes(id)) continue;
     const p = out.get(id) ?? blank(id);
@@ -157,7 +173,7 @@ export const REVIEW_REASON_LABEL: Record<ReviewReason, string> = {
   manual_name_matches_partner: "Manual sale whose name looks like a partner. It has no partner on it.",
   site_source_without_partner: "Site order marked as a partner or referral sale, but no partner is stored on it.",
   site_bought_by_partner_login_unattributed: "Site order bought from a partner's own login, but not attributed to the partner.",
-  site_partner_and_affiliate: "Site order attributed to a partner and an affiliate at the same time.",
+  site_partner_and_affiliate: "Site order credited to a partner and an affiliate at the same time. It is in the partner's figures; check that is right.",
 };
 
 export type ReviewCandidate = {

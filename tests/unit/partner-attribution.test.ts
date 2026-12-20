@@ -158,6 +158,8 @@ beforeAll(async () => {
   await site({ userId: mixedUserId, partnerId: P.mixed, source: "partner", qty: 3, status: "paid" });
   await site({ userId: mixedUserId, partnerId: P.mixed, source: "partner", qty: 2, status: "refunded" });
   await site({ userId: mixedUserId, partnerId: P.mixed, source: "partner", qty: 1, status: "pending" }); // app payment to confirm
+  // The partner's own login used an affiliate code: saved as a referral, but it is the partner's own purchase.
+  await site({ userId: mixedUserId, partnerId: P.mixed, source: "referral", qty: 2, status: "paid", affiliateId: "aff_fictional" });
   const r1 = await site({ userId: studentId, partnerId: P.mixed, source: "referral", qty: 1, status: "paid" });
   const r2 = await site({ userId: studentId, partnerId: P.mixed, source: "referral", qty: 2, status: "paid" });
   const r3 = await site({ userId: studentId, partnerId: P.mixed, source: "referral", qty: 1, status: "refunded" });
@@ -207,8 +209,9 @@ describe("Partner wholesale, referred sales and commission", () => {
   test("a mixed partner keeps wholesale and referred apart; refunds add nothing", async () => {
     const t = (await partnerAttribution(db, [P.mixed])).get(P.mixed)!;
     expect(t.wholesale.paidLinks).toEqual({ orders: 1, accounts: 5, cents: 150000 });
-    expect(t.wholesale.paidSite).toEqual({ orders: 1, accounts: 3, cents: 120000 });
-    expect(t.wholesale.paid).toEqual({ orders: 2, accounts: 8, cents: 270000 });
+    // Own order at partner price, plus the own order saved as a referral.
+    expect(t.wholesale.paidSite).toEqual({ orders: 2, accounts: 5, cents: 200000 });
+    expect(t.wholesale.paid).toEqual({ orders: 3, accounts: 10, cents: 350000 });
     expect(t.wholesale.refunded).toEqual({ orders: 1, accounts: 2, cents: 80000 });
     expect(t.wholesale.review.orders).toBe(1); // app payment to confirm
     // Test buyer and failed card checkout are not counted; refunded referral listed apart.
@@ -323,6 +326,7 @@ describe("Older records to check (dry run)", () => {
         "manual_name_matches_partner",
         "site_bought_by_partner_login_unattributed",
         "site_source_without_partner",
+        "site_partner_and_affiliate",
       ].sort(),
     );
     const harbor = c.find((x) => x.reason === "hand_bulk_name_matches_one")!;
