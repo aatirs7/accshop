@@ -165,6 +165,20 @@ describe("switches", () => {
     env.PORTAL_EMAIL_FROM = saved.f;
     env.RESEND_API_KEY = saved.r;
   });
+
+  test("sign-in email uses the portal sender and adds reply-to only when set", async () => {
+    const { portalCodeEmail } = await vi.importActual<typeof import("@/lib/portal/email")>("@/lib/portal/email");
+    const saved = { f: env.PORTAL_EMAIL_FROM, r: env.PORTAL_EMAIL_REPLY_TO };
+    env.PORTAL_EMAIL_FROM = "ACCSHOPP <orders@example.test>";
+    env.PORTAL_EMAIL_REPLY_TO = undefined;
+    const plain = portalCodeEmail("partner@example.test", "123456");
+    expect(plain.from).toBe("ACCSHOPP <orders@example.test>");
+    expect("replyTo" in plain).toBe(false);
+    env.PORTAL_EMAIL_REPLY_TO = "support@example.test";
+    expect(portalCodeEmail("partner@example.test", "123456")).toMatchObject({ replyTo: "support@example.test", to: "partner@example.test" });
+    env.PORTAL_EMAIL_FROM = saved.f;
+    env.PORTAL_EMAIL_REPLY_TO = saved.r;
+  });
 });
 
 describe("owner manages members", () => {

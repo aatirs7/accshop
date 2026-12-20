@@ -73,6 +73,8 @@ const envSchema = z.object({
   // nothing: RESEND_API_KEY is deliberately not reused.
   PORTAL_RESEND_API_KEY: z.string().optional(),
   PORTAL_EMAIL_FROM: z.string().optional(),
+  // Optional reply-to for portal sign-in emails, e.g. a support inbox.
+  PORTAL_EMAIL_REPLY_TO: z.string().email().optional().or(z.literal("").transform(() => undefined)),
 });
 
 export const env = envSchema.parse(process.env);
