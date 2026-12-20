@@ -6,25 +6,76 @@ import { ownDevices } from "@/lib/portal/sessions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RevokeDeviceButton } from "@/components/portal/revoke-device-button";
+import { OrdersTable, UnitsTable } from "@/components/portal/workspace-tables";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatMoney } from "@/lib/format";
+import { portalWorkspace } from "@/lib/portal/workspace";
+import { brandStyle } from "@/lib/portal/brand";
 
 export default async function PortalHomePage() {
   const viewer = await requirePortalMember();
-  const [team, devices, activity] = await Promise.all([
+  const [team, devices, activity, ws] = await Promise.all([
     portalTeam(db, viewer),
     ownDevices(db, viewer),
     portalActivity(db, viewer, 30),
+    portalWorkspace(db, viewer),
   ]);
+  const iso = (x: Date | null) => (x ? x.toISOString() : null);
+  const units = ws.units.map((u) => ({
+    ...u,
+    receivedAt: iso(u.receivedAt),
+    distributedAt: iso(u.distributedAt),
+    warrantyEndsAt: iso(u.warrantyEndsAt),
+  }));
+  const orders = ws.orders.map((o) => ({ ...o, createdAt: o.createdAt.toISOString(), paidAt: iso(o.paidAt) }));
+  const stats = [
+    { label: "Paid units", value: String(ws.summary.paidUnits) },
+    { label: "Paid", value: formatMoney(ws.summary.paidCents) },
+    { label: "Received", value: String(ws.summary.received) },
+    { label: "Waiting for handover", value: String(ws.summary.waiting) },
+    { label: "Distributed", value: String(ws.summary.distributed) },
+  ];
   const when = (d: Date) =>
     d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" style={brandStyle(ws.brand) as React.CSSProperties}>
       <div className="text-center">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Partner portal</p>
-        <h1 className="mt-2 font-display text-3xl font-medium sm:text-4xl">{viewer.businessName}</h1>
+        <h1 className="mt-2 font-display text-3xl font-medium text-brand-gold sm:text-4xl">{ws.brand.displayName}</h1>
         <p className="mt-2 text-sm text-muted-foreground">Signed in as {viewer.displayName}. Every member of your team sees the same things here.</p>
       </div>
 
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-lg border border-border/60 bg-brand-raised/40 p-3 text-center">
+            <p className="font-display text-2xl tabular-nums">{s.value}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{s.label}</p>
+          </div>
+        ))}
+      </div>
+      {ws.summary.awaitingPayment > 0 && (
+        <p className="text-center text-sm text-brand-warning">
+          {ws.summary.awaitingPayment} {ws.summary.awaitingPayment === 1 ? "order is" : "orders are"} awaiting payment. Open Orders to pay.
+        </p>
+      )}
+
+      <Tabs defaultValue="units">
+        <TabsList className="mx-auto">
+          <TabsTrigger value="units">Units</TabsTrigger>
+          <TabsTrigger value="orders">Orders</TabsTrigger>
+          <TabsTrigger value="team">Team</TabsTrigger>
+        </TabsList>
+        <TabsContent value="units" className="mt-4">
+          <UnitsTable units={units} />
+          <p className="mt-3 text-xs text-muted-foreground">
+            Received is the day ACCSHOP handed the unit over to you. Each unit&apos;s 14 day warranty starts then, and a replacement keeps the original end date.
+          </p>
+        </TabsContent>
+        <TabsContent value="orders" className="mt-4">
+          <OrdersTable orders={orders} />
+        </TabsContent>
+        <TabsContent value="team" className="mt-4 space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -97,7 +148,8 @@ export default async function PortalHomePage() {
         </CardContent>
       </Card>
 
-      <p className="text-center text-sm text-muted-foreground">Your orders, accounts and warranty will appear here next.</p>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { isPortalAccent } from "./brand";
 import { and, asc, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/lib/db";
@@ -204,4 +205,31 @@ export async function adminMemberList(db: Database, partnerId: string, now = new
     .groupBy(portalSessions.memberId);
   const devices = new Map(live.map((l) => [l.memberId, Number(l.n)]));
   return rows.map((r) => ({ ...r, liveDevices: devices.get(r.id) ?? 0 }));
+}
+
+/** Owner sets the portal's display name and accent for one organization. Audited. */
+export async function setPartnerBrand(
+  db: Database,
+  input: { partnerId: string; displayName: unknown; accent: unknown; actorUserId: string },
+): Promise<PlainResult> {
+  const name = typeof input.displayName === "string" ? input.displayName.replace(/[\u0000-\u001f\u007f]+/g, " ").trim() : "";
+  if (name.length > 60) return { ok: false as const, error: "Keep the display name under 60 characters." };
+  if (!isPortalAccent(input.accent)) return { ok: false as const, error: "Pick one of the listed colours." };
+  return db.transaction(async (tx) => {
+    const [p] = await tx
+      .update(partners)
+      .set({ portalBrand: { displayName: name || null, accent: input.accent } })
+      .where(eq(partners.id, input.partnerId))
+      .returning({ id: partners.id });
+    if (!p) return { ok: false as const, error: "That partner no longer exists." };
+    await portalAudit(tx, {
+      partnerId: p.id,
+      actor: { kind: "admin", userId: input.actorUserId },
+      action: "portal.brand_set",
+      entityType: "partner",
+      entityId: p.id,
+      metadata: { accent: String(input.accent), customName: Boolean(name) },
+    });
+    return { ok: true as const };
+  });
 }
