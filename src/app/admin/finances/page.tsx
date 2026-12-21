@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { commissionSummary, railMix, sourceMix, topCustomers } from "@/lib/db/queries/reporting";
 import { formatMoney } from "@/lib/format";
 import { paymentMethodLabel } from "@/lib/payments/app-rails";
-import { parseMetricsRange, rangeLabel } from "@/lib/admin/metrics-range";
+import { parseMetricsRange, rangeLabel, rangeSpan } from "@/lib/admin/metrics-range";
 import { basisNote, overviewMoney } from "@/lib/admin/dashboard";
 import { NEW_ORDERS_FROM } from "@/lib/finance/reports";
 import { MetricsRangePicker } from "@/components/admin/metrics-range-picker";
@@ -25,6 +25,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
   await requireAdminPage();
   const range = parseMetricsRange(await searchParams);
   const label = rangeLabel(range);
+  const span = rangeSpan(range);
   const [[period, all], rails, sources, customers, comms] = await Promise.all([
     overviewMoney(db, [{ from: range.from, to: range.to }, {}]),
     railMix(),
@@ -48,6 +49,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
         }
       />
       <MetricsRangePicker preset={range.preset} fromDay={range.fromDay} toDay={range.toDay} basePath="/admin/finances" />
+      {span && <p className="text-center font-mono text-[11px] text-muted-foreground">{span}</p>}
 
       <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-3">
         <MetricCard label={`Paid revenue, ${label}`} value={formatMoney(period.revenueCents)} sub={`${period.orders.accounts} accounts`} />

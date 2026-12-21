@@ -3,7 +3,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
-import { parseMetricsRange, rangeLabel, rangeQuery } from "@/lib/admin/metrics-range";
+import { parseMetricsRange, rangeLabel, rangeQuery, rangeSpan } from "@/lib/admin/metrics-range";
 import { basisNote, dashboardData, overviewMoney, type QueueItem } from "@/lib/admin/dashboard";
 import { NEW_ORDERS_FROM } from "@/lib/finance/reports";
 import { MetricsRangePicker } from "@/components/admin/metrics-range-picker";
@@ -45,6 +45,7 @@ export default async function AdminOverviewPage({
   const params = await searchParams;
   const range = parseMetricsRange(params, now);
   const label = rangeLabel(range);
+  const span = rangeSpan(range);
   // The count-up replays what came in over the last 24 hours, so it plays at any hour.
   const last24h = { from: new Date(now.getTime() - 24 * 3_600_000) };
   const [[period, all, recent], dash] = await Promise.all([
@@ -66,6 +67,7 @@ export default async function AdminOverviewPage({
         <h1 className="font-display text-3xl font-semibold tracking-tight">Overview</h1>
         <MetricsRangePicker preset={range.preset} fromDay={range.fromDay} toDay={range.toDay} />
         {range.preset === "today" && <p className="font-mono text-[11px] text-muted-foreground">Since midnight, New York time</p>}
+        {span && <p className="font-mono text-[11px] text-muted-foreground">{span}</p>}
       </header>
 
       <section key={rangeKey} aria-label="Money" className={cn("grid grid-cols-2 gap-3 sm:gap-4", !isAll && "lg:grid-cols-4")}>

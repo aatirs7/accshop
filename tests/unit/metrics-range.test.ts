@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMetricsRange, rangeLabel, rangeQuery } from "@/lib/admin/metrics-range";
+import { parseMetricsRange, rangeLabel, rangeQuery, rangeSpan } from "@/lib/admin/metrics-range";
 
 // The Overview now opens on Today, from midnight New York time (owner
 // approved, Dec 2026). It used to open on a rolling 30 days.
@@ -23,6 +23,22 @@ describe("admin overview metrics range", () => {
     const r7 = parseMetricsRange({ range: "7d" }, now);
     expect(r7.from?.toISOString()).toBe("2026-09-03T04:00:00.000Z");
     expect(rangeLabel(parseMetricsRange({ range: "30d" }, now))).toBe("last 30 days");
+  });
+
+  it("last 7 days is today plus the six days before it, in New York days", () => {
+    // 11:30pm in New York on Dec 21 is already Dec 22 in UTC.
+    const late = parseMetricsRange({ range: "7d" }, new Date("2026-12-22T04:30:00Z"));
+    expect(late.from?.toISOString()).toBe("2026-12-15T05:00:00.000Z");
+    expect(late.to?.toISOString()).toBe("2026-12-22T05:00:00.000Z");
+    expect(rangeLabel(late)).toBe("last 7 days");
+    expect(rangeSpan(late)).toBe("Dec 15 to Dec 21, New York time");
+    // Half an hour later the window moves on by one day.
+    expect(rangeSpan(parseMetricsRange({ range: "7d" }, new Date("2026-12-22T05:00:00Z")))).toBe("Dec 16 to Dec 22, New York time");
+    // Across the November clock change it is still seven calendar days (169 hours).
+    const fall = parseMetricsRange({ range: "7d" }, new Date("2026-11-03T17:00:00Z"));
+    expect(fall.from?.toISOString()).toBe("2026-10-28T04:00:00.000Z");
+    expect(fall.to?.toISOString()).toBe("2026-11-04T05:00:00.000Z");
+    expect(rangeSpan(parseMetricsRange({ range: "month" }, now))).toBeNull();
   });
 
   it("has no bounds for all time", () => {

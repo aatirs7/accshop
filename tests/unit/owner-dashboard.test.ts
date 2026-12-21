@@ -241,6 +241,35 @@ describe("Totals match the existing calculation for the same New York days", () 
     }
   });
 
+  test("last 7 days counts site, bulk and manual sales from the first day through now, and nothing before", async () => {
+    // Read at 3pm New York time on 10 Jul 2026, so the window is 4 to 10 Jul (EDT).
+    const now = new Date("2026-07-10T19:00:00Z");
+    const week = parseMetricsRange({ range: "7d" }, now);
+    await site({ qty: 1, status: "paid", at: new Date("2026-07-04T04:00:00Z") }); // first minute of 4 Jul
+    await site({ qty: 2, status: "paid", at: new Date("2026-07-04T03:59:59Z") }); // last second of 3 Jul
+    await site({ qty: 1, status: "paid", at: new Date("2026-07-10T18:59:00Z") }); // a minute ago
+    const unpaid = await site({ qty: 5, status: "pending", at: new Date("2026-07-08T12:00:00Z") }); // unpaid, never counted
+    // Created before the window but paid inside it: the paid date decides.
+    await site({ qty: 1, status: "paid", at: new Date("2026-07-06T12:00:00Z"), created: new Date("2026-06-20T12:00:00Z") });
+    await db.insert(s.bulkSales).values({ coachName: "Week coach", accounts: 2, revenueCents: 80000, profitCents: 20000, soldAt: new Date("2026-07-05T12:00:00Z"), createdAt: new Date("2026-07-05T12:00:00Z") } as never);
+    await db.insert(s.manualOrders).values({ customerName: "Week buyer", amountCents: 30000, profitCents: 9000, soldAt: new Date("2026-07-04T12:00:00Z"), createdAt: new Date("2026-07-04T12:00:00Z") } as never);
+    await db.insert(s.manualOrders).values({ customerName: "Before", amountCents: 70000, profitCents: 9000, soldAt: new Date("2026-07-03T12:00:00Z"), createdAt: new Date("2026-07-03T12:00:00Z") } as never);
+
+    const days = Array.from({ length: 7 }, (_, i) => shopDays(addDays("2026-07-04", i), addDays("2026-07-04", i)));
+    const [m, ...each] = await overviewMoney(db, [week, ...days]);
+    expect(m.revenueCents).toBe(3 * 50000 + 80000 + 30000);
+    expect(each.reduce((t, p) => t + p.revenueCents, 0)).toBe(m.revenueCents);
+    expect(each.reduce((t, p) => t + p.contributionCents, 0)).toBe(m.contributionCents);
+    const c = await composed(week);
+    expect(m.contributionCents).toBe(c.contributionCents);
+    // The same days picked by hand give the same figures.
+    const [custom] = await overviewMoney(db, [parseMetricsRange({ range: "custom", fromDay: "2026-07-04", toDay: "2026-07-10" })]);
+    expect(custom).toEqual(m);
+    // Later tests count what is waiting, so leave no unpaid order behind.
+    await db.delete(s.deliverables).where(eq(s.deliverables.orderId, unpaid.id));
+    await db.delete(s.orders).where(eq(s.orders.id, unpaid.id));
+  });
+
   test("newer orders around the 2027 spring clock change go through the shared calculation", async () => {
     // 14 Mar 2027 is a spring forward day. 00:10 EST = 05:10Z.
     const at = new Date("2027-03-14T05:10:00Z");
