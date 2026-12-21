@@ -6,7 +6,7 @@ export const metadata = { title: "Warranty policy" };
 const sections = [
   {
     title: "What's covered",
-    body: "Every account purchased from ACCSHOP is covered by a 14-day replacement warranty starting the day your credentials are delivered. If your account is banned, restricted from TikTok Shop Affiliate, or its follower count was materially misrepresented, we replace it free of charge.",
+    body: "Every account purchased from ACCSHOPP is covered by a 14-day replacement warranty starting the day your credentials are delivered. If your account is banned, restricted from TikTok Shop Affiliate, or its follower count was materially misrepresented, we replace it free of charge.",
   },
   {
     title: "What's not covered",

@@ -36,9 +36,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async sendVerificationRequest({ identifier, url }) {
         await sendEmail({
           to: identifier,
-          subject: "Sign in to ACCSHOP",
+          subject: "Sign in to ACCSHOPP",
           react: MagicLinkEmail({ url }),
-          text: `Sign in to ACCSHOP: ${url}\n\nThis link expires in 24 hours.`,
+          text: `Sign in to ACCSHOPP: ${url}\n\nThis link expires in 24 hours.`,
         });
       },
     }),

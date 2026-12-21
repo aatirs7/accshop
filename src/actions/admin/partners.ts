@@ -131,9 +131,9 @@ export async function approveApplication(
 
   await sendEmail({
     to: email,
-    subject: "You're approved, ACCSHOP Partner Program",
+    subject: "You're approved, ACCSHOPP Partner Program",
     react: AdminNotifyEmail({
-      heading: "Welcome to the ACCSHOP partner program",
+      heading: "Welcome to the ACCSHOPP partner program",
       lines: [
         `Hi ${app.name}, your partner application is approved.`,
         "Sign in with this email address and your wholesale rates will apply automatically at checkout.",
@@ -141,7 +141,7 @@ export async function approveApplication(
       ],
       url: `${env.APP_URL}/login`,
     }),
-    text: `Your ACCSHOP partner application is approved. Sign in with this email at ${env.APP_URL}/login, wholesale rates apply automatically at checkout.`,
+    text: `Your ACCSHOPP partner application is approved. Sign in with this email at ${env.APP_URL}/login, wholesale rates apply automatically at checkout.`,
   });
 
   revalidatePath("/admin/applications");

@@ -23,7 +23,7 @@ export async function portalTeam(db: Database, viewer: PortalViewer) {
 const ACTION_LABEL: Record<string, string> = {
   "member.added": "Member added",
   "member.removed": "Member removed",
-  "member.sessions_revoked": "Signed out of all devices by ACCSHOP",
+  "member.sessions_revoked": "Signed out of all devices by ACCSHOPP",
   "portal.opened": "Portal opened",
   "portal.closed": "Portal closed",
   "session.signed_in": "Signed in",
@@ -33,14 +33,14 @@ const ACTION_LABEL: Record<string, string> = {
   "signin.code_wrong": "Wrong sign-in code entered",
   "signin.code_throttled": "Too many sign-in codes asked for",
   "order.placed": "Placed an order",
-  "unit.received": "Unit handed over by ACCSHOP",
+  "unit.received": "Unit handed over by ACCSHOPP",
   "unit.updated": "Updated a unit's details",
-  "portal.brand_set": "Portal name or colour changed by ACCSHOP",
+  "portal.brand_set": "Portal name or colour changed by ACCSHOPP",
 };
 
 /**
  * The organization's own activity, newest first. Actor names come from the
- * organization's own member list; staff show as "ACCSHOP". Metadata is not
+ * organization's own member list; staff show as "ACCSHOPP". Metadata is not
  * shown, apart from the sign-in method.
  */
 export async function portalActivity(db: Database, viewer: PortalViewer, limit = 50) {
@@ -69,7 +69,7 @@ export async function portalActivity(db: Database, viewer: PortalViewer, limit =
     const subject = e.entityType === "partner_member" && e.entityId ? names.get(e.entityId) ?? null : null;
     const actor =
       e.actorKind === "admin"
-        ? "ACCSHOP"
+        ? "ACCSHOPP"
         : e.actorKind === "member" && e.actorMemberId
           ? names.get(e.actorMemberId) ?? "A former member"
           : subject ?? "Sign-in";

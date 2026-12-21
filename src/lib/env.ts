@@ -13,7 +13,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().default("pglite"),
   AUTH_SECRET: z.string().min(16),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().default("ACCSHOP <onboarding@resend.dev>"),
+  EMAIL_FROM: z.string().default("ACCSHOPP <onboarding@resend.dev>"),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   // Web push (admin "new sale" / "new order" alerts). Defaulted so the

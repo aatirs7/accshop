@@ -43,7 +43,7 @@ export default async function AffiliateSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Profile and payouts</CardTitle>
-          <CardDescription>ACCSHOP sends your earnings to this payout method.</CardDescription>
+          <CardDescription>ACCSHOPP sends your earnings to this payout method.</CardDescription>
         </CardHeader>
         <CardContent>
           <ProfileForm
@@ -70,7 +70,7 @@ export default async function AffiliateSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Weekly LIVE goals</CardTitle>
-          <CardDescription>Set by ACCSHOP. Reach out if you think they should change.</CardDescription>
+          <CardDescription>Set by ACCSHOPP. Reach out if you think they should change.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-4 text-center">

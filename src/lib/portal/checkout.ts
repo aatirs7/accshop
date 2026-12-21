@@ -95,7 +95,7 @@ export async function portalQuote(db: Database, viewer: PortalViewer, productId:
   if (!Number.isInteger(q) || q < 1) return { ok: false, error: "Enter how many units you want." };
   if (q > MAX_QUANTITY) return { ok: false, error: `For more than ${MAX_QUANTITY} units in one order, place two orders.` };
   const item = (await portalCatalog(db, viewer)).find((c) => c.productId === productId);
-  if (!item) return { ok: false, error: "That product doesn't have an approved price for your organization. Ask ACCSHOP." };
+  if (!item) return { ok: false, error: "That product doesn't have an approved price for your organization. Ask ACCSHOPP." };
   const unit = priceFor(item.tiers, q);
   if (unit === null) {
     const min = Math.min(...item.tiers.map((t) => t.minQty));

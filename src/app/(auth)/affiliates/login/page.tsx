@@ -11,7 +11,7 @@ export default function AffiliateLoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <Link href="/" className="font-display text-xl font-bold tracking-[0.2em] text-brand-gold">
-            ACCSHOP
+            ACCSHOPP
           </Link>
           <CardTitle className="mt-4 text-2xl">Affiliate login</CardTitle>
           <CardDescription>Sign in to see your sales, earnings and share link.</CardDescription>

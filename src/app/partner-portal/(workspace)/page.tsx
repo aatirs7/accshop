@@ -74,7 +74,7 @@ export default async function PortalHomePage() {
         <TabsContent value="units" className="mt-4">
           <UnitsTable units={units} />
           <p className="mt-3 text-xs text-muted-foreground">
-            Received is the day ACCSHOP handed the unit over to you. Each unit&apos;s 14 day warranty starts then, and a replacement keeps the original end date.
+            Received is the day ACCSHOPP handed the unit over to you. Each unit&apos;s 14 day warranty starts then, and a replacement keeps the original end date.
           </p>
         </TabsContent>
         <TabsContent value="orders" className="mt-4">
@@ -103,7 +103,7 @@ export default async function PortalHomePage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-muted-foreground">Only ACCSHOP adds or removes members. Ask ACCSHOP if someone should join or leave.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Only ACCSHOPP adds or removes members. Ask ACCSHOPP if someone should join or leave.</p>
           </CardContent>
         </Card>
 

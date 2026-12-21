@@ -69,12 +69,12 @@ function Shell({ preview, heading, children }: { preview: string; heading: strin
       <Preview>{preview}</Preview>
       <Body style={styles.body}>
         <Container style={styles.container}>
-          <Text style={styles.logo}>ACCSHOP</Text>
+          <Text style={styles.logo}>ACCSHOPP</Text>
           <Heading style={styles.h1}>{heading}</Heading>
           {children}
           <Hr style={styles.hr} />
           <Text style={styles.footer}>
-            ACCSHOP, Premium TikTok Affiliate Accounts. Questions? Just reply
+            ACCSHOPP, Premium TikTok Affiliate Accounts. Questions? Just reply
             to this email.
           </Text>
         </Container>
@@ -85,7 +85,7 @@ function Shell({ preview, heading, children }: { preview: string; heading: strin
 
 export function MagicLinkEmail({ url }: { url: string }) {
   return (
-    <Shell preview="Your ACCSHOP sign-in link" heading="Sign in to ACCSHOP">
+    <Shell preview="Your ACCSHOPP sign-in link" heading="Sign in to ACCSHOPP">
       <Text style={styles.text}>
         Click the button below to sign in. This link expires in 24 hours and
         can only be used once.
@@ -139,7 +139,7 @@ export function ZelleInstructionsEmail(props: {
   instructionsUrl: string;
 }) {
   return (
-    <Shell preview={`Complete your ACCSHOP order ${props.orderCode}`} heading="Complete your payment via Zelle">
+    <Shell preview={`Complete your ACCSHOPP order ${props.orderCode}`} heading="Complete your payment via Zelle">
       <Text style={styles.text}>
         Send <strong>{props.totalFormatted}</strong> via Zelle to:
       </Text>
@@ -178,7 +178,7 @@ export function AppPaymentInstructionsEmail(props: {
 }) {
   return (
     <Shell
-      preview={`Complete your ACCSHOP order ${props.orderCode}`}
+      preview={`Complete your ACCSHOPP order ${props.orderCode}`}
       heading={`Complete your payment with ${props.methodLabel}`}
     >
       <Text style={styles.text}>
@@ -269,7 +269,7 @@ export function WelcomeDiscountEmail(props: {
       heading={`${props.amountFormatted} off your first account`}
     >
       <Text style={styles.text}>
-        Thanks for joining ACCSHOP. Use this code at checkout for{" "}
+        Thanks for joining ACCSHOPP. Use this code at checkout for{" "}
         {props.amountFormatted} off your first account:
       </Text>
       <Section style={{ margin: "20px 0" }}>

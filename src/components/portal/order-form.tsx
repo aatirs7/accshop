@@ -25,7 +25,7 @@ export function OrderForm({ items }: { items: Item[] }) {
   if (items.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground">
-        No products have an approved price for your organization yet. Ask ACCSHOP to set one up.
+        No products have an approved price for your organization yet. Ask ACCSHOPP to set one up.
       </p>
     );
   }
@@ -106,7 +106,7 @@ export function OrderForm({ items }: { items: Item[] }) {
           </ul>
           <p className="mt-2 text-muted-foreground">
             {item.ready > 0 ? `${item.ready} verified ${item.ready === 1 ? "unit is" : "units are"} in stock right now.` : "No verified units are in stock right now."} Stock
-            isn&apos;t held until ACCSHOP assigns it to your paid order.
+            isn&apos;t held until ACCSHOPP assigns it to your paid order.
           </p>
         </div>
       )}
@@ -130,15 +130,15 @@ export function OrderForm({ items }: { items: Item[] }) {
           </dl>
           <div className="space-y-1 text-muted-foreground">
             {quote.toSource === 0 ? (
-              <p>Enough verified stock is in hand for this order right now. Stock isn&apos;t held for you, so it can still change before ACCSHOP assigns it.</p>
+              <p>Enough verified stock is in hand for this order right now. Stock isn&apos;t held for you, so it can still change before ACCSHOPP assigns it.</p>
             ) : (
               <p>
                 {quote.quantity - quote.toSource > 0 ? `${quote.quantity - quote.toSource} can come from stock in hand. ` : ""}
                 {quote.toSource} {quote.toSource === 1 ? "unit has" : "units have"} to be sourced after payment. There&apos;s no fixed date for sourced
-                units: ACCSHOP hands each one over once it&apos;s been verified.
+                units: ACCSHOPP hands each one over once it&apos;s been verified.
               </p>
             )}
-            <p>Each unit&apos;s 14 day warranty starts on the day ACCSHOP hands it over to you, not on payment. A unit can be replaced once, and the replacement keeps the original end date.</p>
+            <p>Each unit&apos;s 14 day warranty starts on the day ACCSHOPP hands it over to you, not on payment. A unit can be replaced once, and the replacement keeps the original end date.</p>
             <p>The payment link stays open for 2 days.</p>
           </div>
           {quote.toSource > 0 && (

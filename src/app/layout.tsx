@@ -23,8 +23,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(env.APP_URL),
   title: {
-    default: "ACCSHOP, Premium TikTok Affiliate Accounts",
-    template: "%s | ACCSHOP",
+    default: "ACCSHOPP, Premium TikTok Affiliate Accounts",
+    template: "%s | ACCSHOPP",
   },
   description:
     "Established 100K+ follower TikTok Affiliate accounts, delivered securely with a 14-day warranty. The premium source trusted by top TikTok Shop mentors.",

@@ -35,7 +35,7 @@ export default function AffiliatesPage() {
     {
       n: "04",
       title: "Get paid",
-      body: `ACCSHOP pays you directly by ${payoutList}. You track every sale live.`,
+      body: `ACCSHOPP pays you directly by ${payoutList}. You track every sale live.`,
     },
   ];
 
@@ -55,7 +55,7 @@ export default function AffiliatesPage() {
           </h1>
           <p className="mt-4 leading-relaxed text-muted-foreground text-balance">
             Share your code. When someone buys a TikTok Shop account with it, you earn {perAccount} per account,
-            paid out by ACCSHOP. Free to join, no application.
+            paid out by ACCSHOPP. Free to join, no application.
           </p>
           <div className="mt-8 flex flex-col items-center gap-3">
             <Button asChild size="lg" className="rounded-full px-8">

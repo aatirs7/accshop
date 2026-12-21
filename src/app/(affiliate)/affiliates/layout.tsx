@@ -30,7 +30,7 @@ export default async function AffiliateAppLayout({ children }: { children: React
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-5">
             <Link href="/" className="font-display text-lg font-bold tracking-[0.25em] text-brand-gold">
-              ACCSHOP
+              ACCSHOPP
             </Link>
             <nav className="flex gap-4 overflow-x-auto text-sm">
               {NAV.map((n) => (
@@ -56,7 +56,7 @@ export default async function AffiliateAppLayout({ children }: { children: React
       {affiliate.status !== "active" && (
         <div className="border-b border-destructive/40 bg-destructive/10 px-4 py-3 text-center text-sm">
           Your affiliate account is {affiliate.status}. Your code won&apos;t earn commission right now. Contact
-          ACCSHOP support if you think this is a mistake.
+          ACCSHOPP support if you think this is a mistake.
         </div>
       )}
       {affiliate.status === "active" && needsProfile(affiliate) && (

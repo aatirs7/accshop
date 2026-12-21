@@ -31,7 +31,7 @@ const PAYOUT_VALUES = PAYOUT_METHODS.map((m) => m.value) as [string, ...string[]
 
 const LOGIN_INSTEAD = "That email already has an account. Please log in instead.";
 const COACH_REFUSAL =
-  "This email belongs to an ACCSHOP coach account. Coaches earn through the partner program, so it can't also be an affiliate.";
+  "This email belongs to an ACCSHOPP coach account. Coaches earn through the partner program, so it can't also be an affiliate.";
 
 /** The signed-in user's affiliate id, if any. Never trust one from the client. */
 async function currentAffiliateId(): Promise<string | undefined> {

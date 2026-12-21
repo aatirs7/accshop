@@ -15,7 +15,7 @@ import { JoinForm, type JoinFormProps } from "@/components/affiliates/onboarding
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const metadata = { title: "Become an ACCSHOP affiliate" };
+export const metadata = { title: "Become an ACCSHOPP affiliate" };
 
 export default async function AffiliateJoinPage() {
   const perAccount = formatMoney(AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS);
@@ -59,10 +59,10 @@ export default async function AffiliateJoinPage() {
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
           <Link href="/" className="font-display text-xl font-bold tracking-[0.2em] text-brand-gold">
-            ACCSHOP
+            ACCSHOPP
           </Link>
           <CardTitle className="mt-4 text-2xl">
-            {finishing ? "Finish your affiliate profile" : "Become an ACCSHOP affiliate"}
+            {finishing ? "Finish your affiliate profile" : "Become an ACCSHOPP affiliate"}
           </CardTitle>
           <CardDescription className="text-balance">
             Earn <span className="font-semibold text-brand-gold">{perAccount}</span> for every account sold
@@ -73,7 +73,7 @@ export default async function AffiliateJoinPage() {
           {isCoach ? (
             <div className="space-y-4 text-center">
               <p className="text-sm text-muted-foreground">
-                You&apos;re signed in with an ACCSHOP coach account. Coaches earn through the partner program, so
+                You&apos;re signed in with an ACCSHOPP coach account. Coaches earn through the partner program, so
                 this account can&apos;t also join as an affiliate.
               </p>
               <Button asChild className="w-full">
@@ -94,7 +94,7 @@ export default async function AffiliateJoinPage() {
                   </span>
                 </li>
                 <li>
-                  <span className="font-medium text-foreground">Get paid by ACCSHOP.</span>{" "}
+                  <span className="font-medium text-foreground">Get paid by ACCSHOPP.</span>{" "}
                   <span className="text-muted-foreground">
                     The owner sends your earnings to the payout method you choose below.
                   </span>

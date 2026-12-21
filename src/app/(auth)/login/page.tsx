@@ -43,7 +43,7 @@ export default async function LoginPage({
             href="/"
             className="font-display text-xl font-bold tracking-[0.2em] text-brand-gold"
           >
-            ACCSHOP
+            ACCSHOPP
           </Link>
           <CardTitle className="mt-4 text-2xl">Partner &amp; coach sign-in</CardTitle>
           <CardDescription>

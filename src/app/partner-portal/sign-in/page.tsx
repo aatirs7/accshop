@@ -19,11 +19,11 @@ export default async function PortalSignInPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <Link href="/" className="font-display text-xl font-bold tracking-[0.2em] text-brand-gold">
-            ACCSHOP
+            ACCSHOPP
           </Link>
           <CardTitle className="mt-4 text-2xl">Partner portal</CardTitle>
           <CardDescription>
-            For approved members of an ACCSHOP partner. Sign in with your own email. There is no password and no shared login.
+            For approved members of an ACCSHOPP partner. Sign in with your own email. There is no password and no shared login.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -31,11 +31,11 @@ export default async function PortalSignInPage() {
             <PortalSignInForm />
           ) : (
             <p className="rounded-lg border border-border/60 bg-brand-raised/40 p-4 text-center text-sm text-muted-foreground">
-              Sign in is not switched on yet. ACCSHOP will let you know when your portal is ready.
+              Sign in is not switched on yet. ACCSHOPP will let you know when your portal is ready.
             </p>
           )}
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            Only people ACCSHOP has approved for a partner can sign in. Members cannot invite others.
+            Only people ACCSHOPP has approved for a partner can sign in. Members cannot invite others.
           </p>
         </CardContent>
       </Card>

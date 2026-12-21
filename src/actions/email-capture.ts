@@ -77,7 +77,7 @@ export async function submitEmailCapture(
       amountFormatted: formatMoney(amount),
       shopUrl: `${env.APP_URL}/accounts`,
     }),
-    text: `Welcome to ACCSHOP! Use code ${code} for ${formatMoney(amount)} off your first account: ${env.APP_URL}/accounts`,
+    text: `Welcome to ACCSHOPP! Use code ${code} for ${formatMoney(amount)} off your first account: ${env.APP_URL}/accounts`,
   });
 
   return { ok: true, discountCode: code, amountFormatted: formatMoney(amount) };

@@ -27,7 +27,7 @@ export default async function DashboardLayout({
               href="/"
               className="font-display text-lg font-bold tracking-[0.25em] text-brand-gold"
             >
-              ACCSHOP
+              ACCSHOPP
             </Link>
             <Link
               href="/dashboard"

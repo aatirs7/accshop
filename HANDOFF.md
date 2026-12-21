@@ -1,4 +1,4 @@
-# ACCSHOP — Handoff
+# ACCSHOPP — Handoff
 
 Premium storefront + integrated CRM for selling established TikTok Affiliate accounts.
 Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/Cash App + Stripe + Zelle · Resend.

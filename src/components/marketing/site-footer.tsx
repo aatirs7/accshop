@@ -6,7 +6,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
           <span className="font-display text-lg font-bold tracking-[0.25em] text-brand-gold">
-            ACCSHOP
+            ACCSHOPP
           </span>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Established TikTok Affiliate accounts, sourced for low ban risk and
@@ -33,7 +33,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border/60 py-6 text-center text-xs text-muted-foreground">
-        <p>© {new Date().getFullYear()} ACCSHOP. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} ACCSHOPP. All rights reserved.</p>
         <p className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link className="hover:text-foreground" href="/terms">Terms of Service</Link>
           <Link className="hover:text-foreground" href="/privacy">Privacy Policy</Link>
