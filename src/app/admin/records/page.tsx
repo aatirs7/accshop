@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
-import { desc, eq, isNull } from "drizzle-orm";
-import { bulkPaymentLinks, bulkSales } from "@/lib/db/schema";
+import { asc, desc, eq, isNull } from "drizzle-orm";
+import { bulkPaymentLinks, bulkSales, suppliers } from "@/lib/db/schema";
 import { recentManualOrders, recentReplacements } from "@/lib/db/queries/reporting";
 import { deleteBulkSale } from "@/actions/admin/bulk-sales";
 import { deleteManualOrder } from "@/actions/admin/manual-orders";
 import { deleteReplacement } from "@/actions/admin/replacements";
 import { markDuplicateReviewedAction } from "@/actions/admin/slots";
 import { formatDate, formatMoney } from "@/lib/format";
-import { newOrders } from "@/lib/finance/reports";
+import { NEW_ORDERS_FROM, manualTypedProfit, newOrders } from "@/lib/finance/reports";
 import { availableStockOptions, replaceableAccounts, suspectedDuplicateReplacements } from "@/lib/inventory/slots";
 import { stockOptionLabels } from "@/lib/inventory/slot-view";
 import { ActionButton } from "@/components/admin/action-button";
@@ -35,7 +35,7 @@ const LIST = 50;
 export default async function RecordsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   await requireAdminPage();
   const open = (await searchParams).new;
-  const [fresh, manualEntries, bulkEntries, replEntries, replaceable, stockRows, suspectedDupes] = await Promise.all([
+  const [fresh, manualEntries, bulkEntries, replEntries, replaceable, stockRows, suspectedDupes, supplierRows] = await Promise.all([
     newOrders(db),
     recentManualOrders(LIST),
     // Only bulk orders typed in by hand; payment link orders are listed on Orders.
@@ -51,7 +51,9 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
     replaceableAccounts(db),
     availableStockOptions(db),
     suspectedDuplicateReplacements(db),
+    db.select({ id: suppliers.id, name: suppliers.name, defaultCostCents: suppliers.defaultCostCents, active: suppliers.active }).from(suppliers).orderBy(asc(suppliers.name)),
   ]);
+  const activeSuppliers = supplierRows.filter((s) => s.active);
   const freshById = new Map(fresh.map((o) => [o.id, o]));
   const replaceOptions = [
     ...replaceable.site.map((d) => ({ id: `d:${d.id}`, label: `${d.orderCode} · delivered ${d.deliveredAt ? formatDate(d.deliveredAt) : ""}` })),
@@ -85,7 +87,7 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
           <details open={open === "manual"} className="rounded-lg border border-border/60 p-4">
             <summary className="cursor-pointer text-sm font-medium">Record a manual sale</summary>
             <div className="mt-4">
-              <ManualOrderForm />
+              <ManualOrderForm suppliers={activeSuppliers} />
             </div>
           </details>
           {manualEntries.length === 0 ? (
@@ -111,14 +113,16 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
                     </TableCell>
                     <TableCell className="text-right">{formatMoney(o.amountCents)}</TableCell>
                     <TableCell className="text-right">
-                      <OrderProfitCell order={freshById.get(o.id)} typedProfitCents={o.profitCents} />
+                      <OrderProfitCell order={freshById.get(o.id)} typedProfitCents={manualTypedProfit(o)} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <Link href={`/admin/allocations/manual/${o.id}`} className="mr-2 text-xs underline">
                         Accounts
                       </Link>
                       <EditManualOrderButton
-                        entry={{ id: o.id, customerName: o.customerName, soldOn: o.soldAt.toISOString().slice(0, 10), amountCents: o.amountCents, profitCents: o.profitCents, notes: o.notes }}
+                        entry={{ id: o.id, customerName: o.customerName, soldOn: o.soldAt.toISOString().slice(0, 10), amountCents: o.amountCents, profitCents: manualTypedProfit(o), notes: o.notes, accounts: o.accounts, supplierId: o.supplierId, older: o.createdAt < NEW_ORDERS_FROM }}
+                        // Keeps a supplier that was picked and later switched off in the list.
+                        suppliers={supplierRows.filter((s) => s.active || s.id === o.supplierId)}
                       />
                       <ActionButton
                         action={deleteManualOrder.bind(null, o.id)}

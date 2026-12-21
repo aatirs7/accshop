@@ -211,6 +211,13 @@
       "when": 1797803651434,
       "tag": "0029_portal_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797889146105,
+      "tag": "0030_manual_order_cost",
+      "breakpoints": true
     }
   ]
 }

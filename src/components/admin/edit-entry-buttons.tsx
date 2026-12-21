@@ -9,11 +9,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ManualOrderForm, type ManualOrderEntry } from "./manual-order-form";
+import { ManualOrderForm, type ManualOrderEntry, type SupplierOption } from "./manual-order-form";
 import { BulkSaleForm, type BulkSaleEntry } from "./bulk-sale-form";
 
 /** "Edit" button that opens the manual-order form pre-filled in a dialog. */
-export function EditManualOrderButton({ entry }: { entry: ManualOrderEntry }) {
+export function EditManualOrderButton({ entry, suppliers }: { entry: ManualOrderEntry; suppliers: SupplierOption[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -25,10 +25,10 @@ export function EditManualOrderButton({ entry }: { entry: ManualOrderEntry }) {
           <DialogHeader>
             <DialogTitle>Edit manual order</DialogTitle>
             <DialogDescription>
-              Changes update the revenue numbers at the top.
+              Changes update the revenue and profit everywhere this order is counted.
             </DialogDescription>
           </DialogHeader>
-          <ManualOrderForm entry={entry} onSaved={() => setOpen(false)} />
+          <ManualOrderForm entry={entry} suppliers={suppliers} onSaved={() => setOpen(false)} />
         </DialogContent>
       </Dialog>
     </>

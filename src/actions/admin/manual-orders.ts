@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { manualOrders } from "@/lib/db/schema";
+import { manualOrders, suppliers } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
 import type { ActionResult } from "./orders";
@@ -18,17 +18,23 @@ const manualOrderSchema = z.object({
   profit: z.coerce.number().min(-100_000_000).max(100_000_000).optional(),
   soldOn: z.string().regex(DAY_RE, "Pick the date of the order."),
   notes: z.string().trim().max(2000).optional(),
+  accounts: z.coerce.number().int().min(1).max(500).optional(),
+  supplierId: z.string().trim().max(100).optional(),
 });
 
 type ManualOrderInput = {
   customerName: string;
   amountCents: number;
   profitCents: number;
+  profitEntered: boolean;
+  // Left out when the form didn't send them, so an edit never clears them.
+  accounts?: number;
+  supplierId?: string | null;
   soldAt: Date;
   notes: string | null;
   // Kept in dollars for the audit log.
   amount: number;
-  profit: number;
+  profit: number | null;
   soldOn: string;
 };
 
@@ -43,6 +49,8 @@ function parseManualOrder(
     profit: rawProfit === "" ? undefined : rawProfit,
     soldOn: formData.get("soldOn"),
     notes: formData.get("notes") ?? undefined,
+    accounts: String(formData.get("accounts") ?? "").trim() || undefined,
+    supplierId: String(formData.get("supplierId") ?? "").trim() || undefined,
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -52,10 +60,11 @@ function parseManualOrder(
       amount: "Enter the order amount in dollars.",
       profit: "Enter the profit in dollars, or leave it blank.",
       soldOn: "Pick the date of the order.",
+      accounts: "Enter how many accounts were sold (1 to 500).",
     };
     return { ok: false, error: friendly[field] ?? issue?.message ?? "Check the form." };
   }
-  const { customerName, amount, profit, soldOn, notes } = parsed.data;
+  const { customerName, amount, profit, soldOn, notes, accounts, supplierId } = parsed.data;
 
   // Store the chosen day as a UTC timestamp so it sorts and filters
   // consistently no matter which timezone the server runs in.
@@ -71,13 +80,27 @@ function parseManualOrder(
       customerName,
       amountCents: Math.round(amount * 100),
       profitCents: Math.round((profit ?? 0) * 100),
+      profitEntered: profit != null,
+      ...(accounts != null ? { accounts } : {}),
+      ...(formData.has("supplierId") ? { supplierId: supplierId ?? null } : {}),
       soldAt,
       notes: notes || null,
       amount,
-      profit: profit ?? 0,
+      profit: profit ?? null,
       soldOn,
     },
   };
+}
+
+async function supplierExists(id: string | null | undefined): Promise<boolean> {
+  if (!id) return true;
+  const [s] = await db.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.id, id));
+  return Boolean(s);
+}
+
+/** Every page that shows this order's figures. */
+function revalidateManual(id: string) {
+  for (const p of ["/admin", "/admin/finances", "/admin/records", "/admin/purchasing/finance", `/admin/allocations/manual/${id}`]) revalidatePath(p);
 }
 
 /**
@@ -89,19 +112,12 @@ export async function addManualOrder(formData: FormData): Promise<ActionResult> 
   const admin = await requireAdmin();
   const parsed = parseManualOrder(formData);
   if (!parsed.ok) return parsed;
-  const { customerName, amountCents, profitCents, soldAt, notes, amount, profit, soldOn } =
-    parsed.data;
+  const { amount, profit, soldOn, ...values } = parsed.data;
+  if (!(await supplierExists(values.supplierId))) return { ok: false, error: "Pick a supplier from the list." };
 
   const [row] = await db
     .insert(manualOrders)
-    .values({
-      customerName,
-      amountCents,
-      profitCents,
-      soldAt,
-      notes,
-      createdBy: admin.id,
-    })
+    .values({ ...values, createdBy: admin.id })
     .returning({ id: manualOrders.id });
 
   await audit({
@@ -109,11 +125,10 @@ export async function addManualOrder(formData: FormData): Promise<ActionResult> 
     action: "manual_order.add",
     entityType: "manual_order",
     entityId: row.id,
-    metadata: { customerName, amount, profit, soldOn },
+    metadata: { customerName: values.customerName, amount, profit, soldOn, accounts: values.accounts, supplierId: values.supplierId },
   });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/records");
+  revalidateManual(row.id);
   return { ok: true };
 }
 
@@ -125,12 +140,12 @@ export async function updateManualOrder(
   const admin = await requireAdmin();
   const parsed = parseManualOrder(formData);
   if (!parsed.ok) return parsed;
-  const { customerName, amountCents, profitCents, soldAt, notes, amount, profit, soldOn } =
-    parsed.data;
+  const { amount, profit, soldOn, ...values } = parsed.data;
+  if (!(await supplierExists(values.supplierId))) return { ok: false, error: "Pick a supplier from the list." };
 
   const [updated] = await db
     .update(manualOrders)
-    .set({ customerName, amountCents, profitCents, soldAt, notes })
+    .set(values)
     .where(eq(manualOrders.id, id))
     .returning({ id: manualOrders.id });
   if (!updated) return { ok: false, error: "That entry no longer exists." };
@@ -140,11 +155,10 @@ export async function updateManualOrder(
     action: "manual_order.update",
     entityType: "manual_order",
     entityId: id,
-    metadata: { customerName, amount, profit, soldOn },
+    metadata: { customerName: values.customerName, amount, profit, soldOn, accounts: values.accounts, supplierId: values.supplierId },
   });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/records");
+  revalidateManual(id);
   return { ok: true };
 }
 
@@ -164,7 +178,6 @@ export async function deleteManualOrder(id: string): Promise<ActionResult> {
     metadata: { customerName: removed.customerName },
   });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/records");
+  revalidateManual(id);
   return { ok: true };
 }

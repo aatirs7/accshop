@@ -368,7 +368,7 @@ describe("7. one calculation everywhere, history untouched", () => {
       const p =
         o.kind === "retail"
           ? (await retailOrderFinance(db, [o.id])).get(o.id)!.profit
-          : (await slotOrderFinance(db, o.kind, [{ id: o.id, revenueCents: o.revenueCents, accounts: o.kind === "bulk" ? o.accountsSold : null }])).get(o.id)!;
+          : (await slotOrderFinance(db, o.kind, [{ id: o.id, revenueCents: o.revenueCents, accounts: o.kind === "bulk" ? o.accountsSold : null, typedProfitCents: o.typedProfitCents }])).get(o.id)!;
       expect(p).toEqual(datedOrderProfit(o));
       cards += p.netContributionCents;
     }

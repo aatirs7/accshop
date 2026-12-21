@@ -41,9 +41,17 @@ export async function overviewMoney(db: Database, windows: DateWindow[]): Promis
 /** What a total is made of, in plain words, so an estimate is never read as exact. */
 export function basisNote(p: Pick<OverviewProfit, "hasLegacy" | "fresh">): { short: string; long: string; exact: boolean } {
   const est = p.fresh.orders > 0 && p.fresh.estimated;
-  if (p.hasLegacy && est) return { short: "Some costs estimated, older sales as entered", long: "Includes older sales with the profit as you entered it, and some account costs estimated at the default.", exact: false };
+  if (p.fresh.unknownOrders > 0) {
+    const n = p.fresh.unknownOrders;
+    return {
+      short: `Cost not known on ${n} ${n === 1 ? "order" : "orders"}`,
+      long: `${formatMoney(p.fresh.unresolvedCents)} of revenue is left out of profit because its account cost isn't known yet.${p.hasLegacy ? " Includes older sales with the profit as you entered it." : ""}`,
+      exact: false,
+    };
+  }
+  if (p.hasLegacy && est) return { short: "Some costs estimated, older sales as entered", long: "Includes older sales with the profit as you entered it, and some account costs estimated.", exact: false };
   if (p.hasLegacy) return { short: "Older sales as entered", long: "Includes older sales with the profit as you entered it, not recalculated.", exact: false };
-  if (est) return { short: "Some costs estimated", long: "Some accounts have no stock assigned yet, so their cost is estimated at the default.", exact: false };
+  if (est) return { short: "Some costs estimated", long: "Some accounts have no stock assigned yet, so their cost is estimated.", exact: false };
   if (p.fresh.orders > 0) return { short: "Costs confirmed", long: "Every cost is the actual cost of the account assigned.", exact: true };
   return { short: "No sales in this period", long: "No paid sales in this period.", exact: true };
 }
