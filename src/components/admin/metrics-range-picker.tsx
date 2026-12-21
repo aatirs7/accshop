@@ -9,6 +9,7 @@ import type { MetricsPreset } from "@/lib/admin/metrics-range";
 
 const PRESETS: { key: MetricsPreset; label: string }[] = [
   { key: "today", label: "Today" },
+  { key: "7d", label: "Last 7 days" },
   { key: "month", label: "This month" },
   { key: "all", label: "All time" },
   { key: "custom", label: "Custom" },

@@ -114,6 +114,13 @@ export function parseMetricsRange(params: Params, now: Date = new Date()): Metri
   }
 }
 
+/** "Dec 15 to Dec 21, New York time" for the last 7 days; null for the other periods. */
+export function rangeSpan(range: MetricsRange): string | null {
+  if (range.preset !== "7d" || !range.from || !range.to) return null;
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: SHOP_TZ, month: "short", day: "numeric" });
+  return `${day.format(range.from)} to ${day.format(new Date(range.to.getTime() - 1))}, New York time`;
+}
+
 export function rangeLabel(range: MetricsRange): string {
   switch (range.preset) {
     case "today":
