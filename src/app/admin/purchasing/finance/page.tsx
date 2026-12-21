@@ -134,7 +134,7 @@ export default async function FinancePage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card><CardContent className="pt-6"><Figure label={`Revenue (${n.orders} orders)`} value={formatMoney(n.revenueCents)} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label={`Stock cost, actual (${n.assignedUnits} assigned)`} value={formatMoney(n.actualCostCents)} /></CardContent></Card>
-        <Card><CardContent className="pt-6"><Figure label={`Stock cost, estimated (${n.unassignedUnits} not assigned)`} value={formatMoney(n.estimatedCostCents)} note={n.unknownOrders ? `${n.unknownOrders} not known, ${formatMoney(n.unresolvedCents)} left out of profit` : undefined} /></CardContent></Card>
+        <Card><CardContent className="pt-6"><Figure label={`Stock cost, estimated${n.unassignedUnits > 0 ? ` (${n.unassignedUnits} not assigned)` : ""}`} value={formatMoney(n.estimatedCostCents)} note={n.unknownOrders ? `${n.unknownOrders} not known, ${formatMoney(n.unresolvedCents)} left out of profit` : undefined} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Gross margin" value={formatMoney(n.grossMarginCents)} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Replacements (counted once)" value={formatMoney(n.replacementCostCents + n.estimatedReplacementCents)} note={n.estimatedReplacementCents ? `${formatMoney(n.estimatedReplacementCents)} estimated` : undefined} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Refunds" value={formatMoney(n.refundCents)} /></CardContent></Card>
