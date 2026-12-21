@@ -20,23 +20,32 @@ export type ManualOrderEntry = {
   customerName: string;
   soldOn: string; // YYYY-MM-DD
   amountCents: number;
-  profitCents: number;
+  /** Null when the profit was left blank. */
+  profitCents: number | null;
   notes: string | null;
+  accounts: number | null;
+  supplierId: string | null;
+  /** Logged before per-account stock: its profit is kept as typed, so there is nothing to estimate. */
+  older: boolean;
 };
+
+export type SupplierOption = { id: string; name: string; defaultCostCents: number | null };
 
 const centsToInput = (cents: number) => (cents / 100).toFixed(2);
 
 /**
- * Manual entry for a single order taken outside of checkout — name, date,
- * amount. On success the form clears and the Overview refreshes so the new
+ * Manual entry for a single order taken outside of checkout: name, date,
+ * amount, how many accounts and, optionally, the supplier and the profit. On success the form clears and the Overview refreshes so the new
  * revenue shows up in the stat cards straight away. Pass `entry` to edit an
  * order that was already logged instead of adding a new one.
  */
 export function ManualOrderForm(props: {
   entry?: ManualOrderEntry;
   onSaved?: () => void;
-} = {}) {
-  const { entry, onSaved } = props;
+  suppliers: SupplierOption[];
+}) {
+  const { entry, onSaved, suppliers } = props;
+  const older = entry?.older ?? false;
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
@@ -106,6 +115,41 @@ export function ManualOrderForm(props: {
           What the customer paid you.
         </p>
       </div>
+      {!older && (
+        <>
+          <div>
+            <Label className="text-xs" htmlFor={fid("accounts")}>Accounts sold</Label>
+            <Input
+              id={fid("accounts")}
+              name="accounts"
+              type="number"
+              min={1}
+              max={500}
+              step={1}
+              required
+              defaultValue={entry?.accounts ?? 1}
+              className="mt-1"
+            />
+          </div>
+          <div>
+            <Label className="text-xs" htmlFor={fid("supplier")}>Supplier (optional)</Label>
+            <select
+              id={fid("supplier")}
+              name="supplierId"
+              defaultValue={entry?.supplierId ?? ""}
+              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="">Not picked, use the product cost</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}, {s.defaultCostCents != null ? `$${centsToInput(s.defaultCostCents)} each` : "no cost set"}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">Only used to estimate the cost until stock is assigned.</p>
+          </div>
+        </>
+      )}
       <div>
         <Label className="text-xs" htmlFor={fid("profit")}>Profit ($, optional)</Label>
         <Input
@@ -113,14 +157,16 @@ export function ManualOrderForm(props: {
           name="profit"
           type="number"
           step="0.01"
-          placeholder="0.00"
+          placeholder={older ? "0.00" : "Estimated for you"}
           defaultValue={
-            entry && entry.profitCents ? centsToInput(entry.profitCents) : undefined
+            entry?.profitCents != null ? centsToInput(entry.profitCents) : undefined
           }
           className="mt-1"
         />
         <p className="mt-1 text-xs text-muted-foreground">
-          Leave blank to only count the amount as revenue.
+          {older
+            ? "Leave blank to only count the amount as revenue."
+            : "Leave blank to estimate it from the account cost. If you enter it, use the profit before replacements. The actual cost takes over once stock is assigned."}
         </p>
       </div>
       <div>
@@ -135,7 +181,7 @@ export function ManualOrderForm(props: {
       </div>
       <div className={entry ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving…" : entry ? "Save changes" : "Add order"}
+          {pending ? "Saving..." : entry ? "Save changes" : "Add order"}
         </Button>
       </div>
     </form>

@@ -959,6 +959,14 @@ export const manualOrders = pgTable(
     customerName: text("customer_name").notNull(),
     amountCents: integer("amount_cents").notNull(),
     profitCents: integer("profit_cents").notNull().default(0),
+    // True when the owner typed a profit (even $0), false when left blank.
+    // Null on entries from before this was recorded: there, 0 means blank.
+    profitEntered: boolean("profit_entered"),
+    // How many accounts were sold. Null when it was never recorded.
+    accounts: integer("accounts"),
+    // Supplier the owner expects to use, for the cost estimate only. The
+    // actual supplier and cost come from the stock assigned to the order.
+    supplierId: text("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
     // Day of the sale (stored as UTC midday); drives the Overview's range
     // filter the same way `bulkSales.soldAt` does.
     soldAt: timestamp("sold_at", { withTimezone: true, mode: "date" }).notNull(),

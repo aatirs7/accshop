@@ -16,7 +16,7 @@ import { assignedLabel, stockOptionLabels, warrantyText } from "@/lib/inventory/
 import { RecipientForm, SetUpSlotsForm, SlotControls } from "@/components/admin/account-slot";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProfitCard } from "@/components/admin/profit-card";
-import { NEW_ORDERS_FROM, slotOrderFinance } from "@/lib/finance/reports";
+import { NEW_ORDERS_FROM, manualParent, manualTypedProfit, slotOrderFinance } from "@/lib/finance/reports";
 import { PageHeader } from "@/components/crm/page-header";
 import { env } from "@/lib/env";
 import { ACCEPTABLE_REVIEW, REVIEW_TEXT, STATUS_LABEL, payPath, wholesaleDetail, type ReviewReason } from "@/lib/wholesale/store";
@@ -57,9 +57,8 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
   let meta: string;
   let createdAt: Date;
   let defaultCount: number;
-  let revenueCents: number;
-  let typedProfitCents: number;
-  let soldAccounts: number | null;
+  let typedProfitCents: number | null;
+  let parent: Parameters<typeof slotOrderFinance>[2][number];
   if (kind === "bulk") {
     const [b] = await db.select().from(bulkSales).where(eq(bulkSales.id, id));
     if (!b) notFound();
@@ -67,19 +66,17 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
     meta = `Bulk order · ${b.accounts} accounts · ${formatMoney(b.revenueCents)} · ${formatDate(b.soldAt)}`;
     createdAt = b.createdAt;
     defaultCount = b.accounts;
-    revenueCents = b.revenueCents;
     typedProfitCents = b.profitCents;
-    soldAccounts = b.accounts;
+    parent = { id, revenueCents: b.revenueCents, accounts: b.accounts, typedProfitCents: b.profitCents };
   } else {
     const [m] = await db.select().from(manualOrders).where(eq(manualOrders.id, id));
     if (!m) notFound();
     title = m.customerName;
     meta = `Manual order · ${formatMoney(m.amountCents)} · ${formatDate(m.soldAt)}`;
     createdAt = m.createdAt;
-    defaultCount = 1;
-    revenueCents = m.amountCents;
-    typedProfitCents = m.profitCents;
-    soldAccounts = null;
+    defaultCount = m.accounts ?? 1;
+    typedProfitCents = manualTypedProfit(m);
+    parent = manualParent(m);
   }
 
   const [slots, stockRows, link] = await Promise.all([
@@ -92,7 +89,7 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
   // A payment link order has no profit to show until it is paid.
   const notPaidLink = Boolean(link && link.status !== "paid");
   const profit =
-    isNew && !notPaidLink ? (await slotOrderFinance(db, kind, [{ id, revenueCents, accounts: soldAccounts }])).get(id) ?? null : null;
+    isNew && !notPaidLink ? (await slotOrderFinance(db, kind, [parent])).get(id) ?? null : null;
   const payUrl = link ? `${env.APP_URL}${payPath(link.token)}` : null;
   const heldNotDelivered = slots.filter((s) => s.stockAccountId && !s.deliveredAt).length;
   const options = stockOptionLabels(stockRows);

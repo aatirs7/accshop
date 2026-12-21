@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FEES_EXCLUDED_NOTE, SMALL_SAMPLE } from "@/lib/finance/profit";
 import { NEW_ORDERS_FROM, financeTotals, lowStock, newOrders, orderReconciliation, supplierFinance } from "@/lib/finance/reports";
-import { sumProfit } from "@/lib/finance/profit";
+import { profitStatus, sumProfit } from "@/lib/finance/profit";
 import { ThresholdForm } from "@/components/admin/purchasing";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
 import { InventoryTabs } from "@/components/crm/section-tabs";
@@ -134,7 +134,7 @@ export default async function FinancePage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card><CardContent className="pt-6"><Figure label={`Revenue (${n.orders} orders)`} value={formatMoney(n.revenueCents)} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label={`Stock cost, actual (${n.assignedUnits} assigned)`} value={formatMoney(n.actualCostCents)} /></CardContent></Card>
-        <Card><CardContent className="pt-6"><Figure label={`Stock cost, estimated (${n.unassignedUnits} not assigned)`} value={formatMoney(n.estimatedCostCents)} /></CardContent></Card>
+        <Card><CardContent className="pt-6"><Figure label={`Stock cost, estimated${n.unassignedUnits > 0 ? ` (${n.unassignedUnits} not assigned)` : ""}`} value={formatMoney(n.estimatedCostCents)} note={n.unknownOrders ? `${n.unknownOrders} not known, ${formatMoney(n.unresolvedCents)} left out of profit` : undefined} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Gross margin" value={formatMoney(n.grossMarginCents)} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Replacements (counted once)" value={formatMoney(n.replacementCostCents + n.estimatedReplacementCents)} note={n.estimatedReplacementCents ? `${formatMoney(n.estimatedReplacementCents)} estimated` : undefined} /></CardContent></Card>
         <Card><CardContent className="pt-6"><Figure label="Refunds" value={formatMoney(n.refundCents)} /></CardContent></Card>
@@ -156,7 +156,7 @@ export default async function FinancePage() {
                 <p className="truncate text-xs text-muted-foreground">
                   {o.status} · {formatDate(o.at)}
                   {o.profit
-                    ? ` · revenue ${formatMoney(o.profit.revenueCents)} · stock ${formatMoney(o.profit.cogsCents)} · margin ${formatMoney(o.profit.grossMarginCents)} · profit ${formatMoney(o.profit.netContributionCents)}${
+                    ? ` · revenue ${formatMoney(o.profit.revenueCents)} · ${o.profit.costBasis === "unknown" ? "cost and profit not known" : `stock ${formatMoney(o.profit.cogsCents)} · margin ${formatMoney(o.profit.grossMarginCents)} · profit ${formatMoney(o.profit.netContributionCents)}`}${
                         o.typedProfitCents != null ? ` · you entered ${formatMoney(o.typedProfitCents)}` : ""
                       }`
                     : o.typedProfitCents != null
@@ -167,7 +167,7 @@ export default async function FinancePage() {
                 </p>
               </div>
               <Badge variant="outline" className="shrink-0">
-                {o.profit ? (o.profit.reconciled ? "Costs confirmed" : "Estimated") : o.typedProfitCents != null ? "As entered" : "Older sale"}
+                {o.profit ? profitStatus(o.profit) : o.typedProfitCents != null ? "As entered" : "Older sale"}
               </Badge>
             </Link>
           </li>

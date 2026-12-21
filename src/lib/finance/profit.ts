@@ -2,9 +2,16 @@
  * Order profit, pure so every figure can be tested. Integer USD cents.
  *
  * - Stock cost (COGS) is the actual cost of the stock assigned to each
- *   original account. An account with no stock yet is costed at the default
- *   and marked estimated, so estimated and fully reconciled profit never mix
- *   silently.
+ *   original account. An account with no stock yet is costed at the
+ *   supplier's or product's configured cost and marked estimated, so
+ *   estimated and fully reconciled profit never mix silently.
+ * - A gross profit the owner typed on a manual order stands in for the
+ *   estimate until every account has an actual cost: the stock cost still
+ *   unknown is revenue minus that profit minus the actual cost so far. Once
+ *   every cost is actual the typed figure changes nothing, and a difference
+ *   is reported, not hidden.
+ * - When neither a cost nor a typed profit is known, the sale is unresolved:
+ *   it counts in revenue and never as profit.
  * - Gross margin = revenue - stock cost.
  * - Net contribution = gross margin - replacement cost - verified deductions.
  *   Replacement cost comes from the replacements ledger, one charge per
@@ -21,17 +28,27 @@ export type OrderProfitInput = {
   revenueCents: number;
   /** One entry per original account: its actual cost, or null when no stock is assigned yet. */
   accountCosts: (number | null)[];
-  /** Default cost per account, used as the estimate for unassigned accounts. */
-  estimateCents: number;
+  /** Configured cost per account, the estimate for unassigned accounts. Null when none is configured. */
+  estimateCents: number | null;
   /** Replacement charges from the ledger (actual cost; 0 for supplier-funded). */
   replacementCostCents: number;
   /** Replacement accounts still waiting for stock: estimated at the default. */
   pendingReplacements: number;
   refundCents: number;
   commissionCents: number;
-  /** A manual order with no accounts set up yet: its stock cost isn't known, so it can't be reconciled. */
+  /** A manual order whose number of accounts was never recorded: its stock cost can't be estimated or reconciled. */
   accountsUnknown?: boolean;
+  /** Gross profit the owner typed on a manual order (0 is a real zero), or null when left blank. */
+  enteredGrossCents?: number | null;
 };
+
+/**
+ * Where the stock cost comes from:
+ * actual: every cost is the assigned stock's. entered: worked back from the
+ * gross profit the owner typed. configured: supplier or product cost for the
+ * accounts with no stock. unknown: nothing to go on.
+ */
+export type CostBasis = "actual" | "entered" | "configured" | "unknown";
 
 export type OrderProfit = {
   revenueCents: number;
@@ -47,6 +64,13 @@ export type OrderProfit = {
   refundCents: number;
   commissionCents: number;
   netContributionCents: number;
+  /** Revenue left out of profit because its stock cost isn't known. */
+  unresolvedCents: number;
+  /** The sale's stock cost, or a waiting replacement's, isn't known. */
+  costUnknown: boolean;
+  costBasis: CostBasis;
+  /** A typed profit the costs don't agree with; the costs are used. */
+  enteredConflictCents: number | null;
   /** True when every cost is actual (no estimate in it). */
   reconciled: boolean;
 };
@@ -57,10 +81,34 @@ export function orderProfit(i: OrderProfitInput): OrderProfit {
   const assigned = i.accountCosts.filter((c): c is number => c != null);
   const unassignedUnits = i.accountCosts.length - assigned.length;
   const actualCostCents = assigned.reduce((t, c) => t + c, 0);
-  const estimatedCostCents = unassignedUnits * i.estimateCents;
+  const allActual = unassignedUnits === 0 && !i.accountsUnknown;
+  const entered = i.enteredGrossCents ?? null;
+
+  let costBasis: CostBasis = "actual";
+  let estimatedCostCents = 0;
+  let enteredConflictCents: number | null = null;
+  if (allActual) {
+    if (entered != null && entered !== i.revenueCents - actualCostCents) enteredConflictCents = entered;
+  } else {
+    // What the typed profit leaves for the accounts with no actual cost yet.
+    const left = entered == null ? null : i.revenueCents - entered - actualCostCents;
+    // With some stock assigned, nothing left (or less) would mean the rest cost nothing: not believable.
+    if (left != null && (assigned.length ? left > 0 : left >= 0)) {
+      costBasis = "entered";
+      estimatedCostCents = left;
+    } else {
+      if (entered != null) enteredConflictCents = entered;
+      if (i.accountsUnknown || i.estimateCents == null) costBasis = "unknown";
+      else {
+        costBasis = "configured";
+        estimatedCostCents = unassignedUnits * i.estimateCents;
+      }
+    }
+  }
   const cogsCents = actualCostCents + estimatedCostCents;
-  const grossMarginCents = i.revenueCents - cogsCents;
-  const estimatedReplacementCents = i.pendingReplacements * i.estimateCents;
+  const unresolvedCents = costBasis === "unknown" ? Math.max(0, i.revenueCents - actualCostCents) : 0;
+  const grossMarginCents = i.revenueCents - cogsCents - unresolvedCents;
+  const estimatedReplacementCents = i.pendingReplacements * (i.estimateCents ?? 0);
   return {
     revenueCents: i.revenueCents,
     units: i.accountCosts.length,
@@ -76,7 +124,11 @@ export function orderProfit(i: OrderProfitInput): OrderProfit {
     commissionCents: i.commissionCents,
     netContributionCents:
       grossMarginCents - i.replacementCostCents - estimatedReplacementCents - i.refundCents - i.commissionCents,
-    reconciled: unassignedUnits === 0 && i.pendingReplacements === 0 && !i.accountsUnknown,
+    unresolvedCents,
+    costUnknown: costBasis === "unknown" || (i.pendingReplacements > 0 && i.estimateCents == null),
+    costBasis,
+    enteredConflictCents,
+    reconciled: allActual && i.pendingReplacements === 0,
   };
 }
 
@@ -108,15 +160,17 @@ export type DatedOrder = {
   href: string;
   saleAt: Date;
   accountsSold: number;
-  /** Manual and bulk: the profit typed in, kept for reference only. */
+  /** Manual and bulk: the profit typed in, null when left blank. */
   typedProfitCents: number | null;
+  /** Manual: the typed profit stands in for costs that aren't known yet. */
+  typedIsProvisional?: boolean;
   status: string;
   revenueCents: number;
   accountCosts: (number | null)[];
-  estimateCents: number;
+  estimateCents: number | null;
   refundCents: number;
   commissionCents: number;
-  /** cents null: no stock yet, estimated at the default cost. */
+  /** cents null: no stock yet, estimated at the configured cost. */
   replacements: { at: Date; cents: number | null }[];
   accountsUnknown?: boolean;
 };
@@ -134,10 +188,13 @@ export function datedOrderProfit(o: DatedOrder, w?: DateWindow): OrderProfit {
     refundCents: sale ? o.refundCents : 0,
     commissionCents: sale ? o.commissionCents : 0,
     accountsUnknown: sale && o.accountsUnknown,
+    enteredGrossCents: sale && o.typedIsProvisional ? o.typedProfitCents : null,
   });
 }
 
-export type ProfitTotals = Omit<OrderProfit, "reconciled"> & {
+export type ProfitTotals = Omit<OrderProfit, "reconciled" | "costUnknown" | "costBasis" | "enteredConflictCents"> & {
+  /** Orders whose stock cost isn't known; their revenue is not counted as profit. */
+  unknownOrders: number;
   siteOrders: number;
   manualOrders: number;
   bulkOrders: number;
@@ -164,6 +221,8 @@ export function sumProfit(list: DatedOrder[], w?: DateWindow): ProfitTotals {
     refundCents: 0,
     commissionCents: 0,
     netContributionCents: 0,
+    unresolvedCents: 0,
+    unknownOrders: 0,
     siteOrders: 0,
     manualOrders: 0,
     bulkOrders: 0,
@@ -196,6 +255,8 @@ export function sumProfit(list: DatedOrder[], w?: DateWindow): ProfitTotals {
     t.refundCents += p.refundCents;
     t.commissionCents += p.commissionCents;
     t.netContributionCents += p.netContributionCents;
+    t.unresolvedCents += p.unresolvedCents;
+    if (p.costUnknown) t.unknownOrders += 1;
     if (!p.reconciled) t.estimated = true;
   }
   return t;
@@ -255,8 +316,10 @@ export function overviewProfit(legacy: LegacyTotals, fresh: ProfitTotals): Overv
 }
 
 /** One order's label. */
-export function profitStatus(p: Pick<OrderProfit, "reconciled">): "Reconciled" | "Estimated" {
-  return p.reconciled ? "Reconciled" : "Estimated";
+export function profitStatus(p: Pick<OrderProfit, "reconciled" | "costUnknown" | "costBasis">): string {
+  if (p.costUnknown) return "Cost not known";
+  if (p.reconciled) return "Costs confirmed";
+  return p.costBasis === "entered" ? "Estimated from your profit" : "Some costs estimated";
 }
 
 /** What a total is made of, said plainly so a mix is never read as fully reconciled. */

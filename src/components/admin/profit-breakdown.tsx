@@ -2,6 +2,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import {
   FEES_EXCLUDED_NOTE,
   datedOrderProfit,
+  profitStatus,
   type DatedOrder,
   type OverviewProfit,
 } from "@/lib/finance/profit";
@@ -34,9 +35,10 @@ function Column({ title, p }: { title: string; p: OverviewProfit }) {
         <>
           <Line label="Revenue" value={formatMoney(f.revenueCents)} />
           <Line label={`Stock cost, actual (${f.assignedUnits} assigned)`} value={minus(f.actualCostCents)} />
-          {f.unassignedUnits > 0 && (
-            <Line label={`Stock cost, estimated (${f.unassignedUnits} not assigned)`} value={minus(f.estimatedCostCents)} />
+          {(f.unassignedUnits > 0 || f.estimatedCostCents > 0) && (
+            <Line label={`Stock cost, estimated${f.unassignedUnits > 0 ? ` (${f.unassignedUnits} not assigned)` : ""}`} value={minus(f.estimatedCostCents)} />
           )}
+          {f.unresolvedCents > 0 && <Line label={`Left out, cost not known (${f.unknownOrders} ${f.unknownOrders === 1 ? "order" : "orders"})`} value={minus(f.unresolvedCents)} />}
           <Line label="Gross margin" value={formatMoney(f.grossMarginCents)} strong />
           {f.replacementCostCents > 0 && <Line label="Replacements (counted once)" value={minus(f.replacementCostCents)} />}
           {f.estimatedReplacementCents > 0 && (
@@ -90,7 +92,8 @@ export function OverviewProfitCard(props: { periodLabel: string; period: Overvie
               Contribution then takes off replacements, refunds and commissions that were recorded, each once.
             </p>
             <p>
-              Estimated means some accounts have no stock assigned yet and are costed at the default. Reconciled means every cost is the actual
+              Estimated means some accounts have no stock assigned yet. They are costed from the profit you entered on a manual sale, or else at
+              the supplier&apos;s or product&apos;s set cost. A sale whose cost isn&apos;t known counts in revenue and is left out of profit. Reconciled means every cost is the actual
               stock cost. Older orders keep the profit typed in, or the site margin, exactly as before.
             </p>
             <p>
@@ -104,7 +107,7 @@ export function OverviewProfitCard(props: { periodLabel: string; period: Overvie
 }
 
 /** Profit cell on the Overview's manual and bulk lists. */
-export function OrderProfitCell({ order, typedProfitCents }: { order: DatedOrder | undefined; typedProfitCents: number }) {
+export function OrderProfitCell({ order, typedProfitCents }: { order: DatedOrder | undefined; typedProfitCents: number | null }) {
   if (!order) {
     return (
       <div className="leading-tight">
@@ -116,11 +119,10 @@ export function OrderProfitCell({ order, typedProfitCents }: { order: DatedOrder
   const p = datedOrderProfit(order);
   return (
     <div className="leading-tight">
-      <span className="font-medium text-brand-gold">{formatMoney(p.netContributionCents)}</span>
-      <span className="block text-[11px] text-muted-foreground">
-        {p.reconciled ? "Costs confirmed" : "Some costs estimated"}
-      </span>
-      <span className="sr-only">You entered {formatMoney(typedProfitCents)}</span>
+      <span className="font-medium text-brand-gold">{p.costBasis === "unknown" ? "Not known" : formatMoney(p.netContributionCents)}</span>
+      <span className="block text-[11px] text-muted-foreground">{profitStatus(p)}</span>
+      {p.enteredConflictCents != null && <span className="block text-[11px] text-brand-warning">You entered {formatMoney(p.enteredConflictCents)}</span>}
+      {typedProfitCents != null && p.enteredConflictCents == null && <span className="sr-only">You entered {formatMoney(typedProfitCents)}</span>}
     </div>
   );
 }

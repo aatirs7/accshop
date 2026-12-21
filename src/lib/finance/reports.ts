@@ -49,9 +49,21 @@ export async function excludedUserIds(db: Database): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-async function defaultCostCents(db: Database): Promise<number> {
+/** The product's configured cost, or null when there is none, so a missing cost is never taken as $0. */
+async function defaultCostCents(db: Database): Promise<number | null> {
   const [p] = await db.select({ c: products.costCents }).from(products).orderBy(asc(products.sort)).limit(1);
-  return p?.c ?? 0;
+  return p?.c || null;
+}
+
+/** A manual order's typed profit: null when left blank. On entries from before that was recorded, 0 means blank. */
+export function manualTypedProfit(m: { profitCents: number; profitEntered: boolean | null }): number | null {
+  if (m.profitEntered === false) return null;
+  return m.profitEntered || m.profitCents !== 0 ? m.profitCents : null;
+}
+
+/** A manual order as the shared calculation needs it. */
+export function manualParent(m: typeof manualOrders.$inferSelect): SlotParent {
+  return { id: m.id, revenueCents: m.amountCents, accounts: m.accounts, supplierId: m.supplierId, label: m.customerName, saleAt: m.soldAt, typedProfitCents: manualTypedProfit(m) };
 }
 
 export type OrderFinanceRow = {
@@ -62,7 +74,7 @@ export type OrderFinanceRow = {
   at: Date;
   /** Set for orders placed from release 2 on. */
   profit: OrderProfit | null;
-  /** Manual and bulk: the profit typed in. Legacy figure on older orders, reference only on newer ones. */
+  /** Manual and bulk: the profit typed in. Legacy figure on older orders; on newer manual orders it stands in for unknown costs. */
   typedProfitCents: number | null;
   /** Older site orders: revenue minus recorded or default cost, as before. */
   legacyMarginCents: number | null;
@@ -156,7 +168,7 @@ async function retailDated(db: Database, where: { ids?: string[]; from?: Date })
         status: o.paymentStatus === "refunded" ? "Refunded" : "Paid",
         revenueCents: o.totalCents,
         accountCosts: originals.map((d) => d.costCents ?? null),
-        estimateCents: productCost,
+        estimateCents: productCost || null,
         refundCents: o.paymentStatus === "refunded" ? o.totalCents : 0,
         commissionCents: commBy.get(o.id) ?? 0,
         replacements: reps,
@@ -177,6 +189,8 @@ type SlotParent = {
   id: string;
   revenueCents: number;
   accounts: number | null;
+  /** Manual: supplier picked for the estimate. */
+  supplierId?: string | null;
   label?: string;
   saleAt?: Date;
   typedProfitCents?: number | null;
@@ -199,13 +213,17 @@ async function slotDated(db: Database, kind: "manual" | "bulk", parents: SlotPar
     .from(accountSlots)
     .where(inArray(col, parents.map((p) => p.id)));
   const charges = await chargesFor(db, slots.map((s) => s.id));
-  const estimate = await defaultCostCents(db);
+  const productCost = await defaultCostCents(db);
+  const supIds = [...new Set(parents.map((p) => p.supplierId).filter((x): x is string => !!x))];
+  const supCost = new Map(
+    supIds.length ? (await db.select({ id: suppliers.id, c: suppliers.defaultCostCents }).from(suppliers).where(inArray(suppliers.id, supIds))).map((r) => [r.id, r.c]) : [],
+  );
   for (const p of parents) {
     const mine = slots.filter((s) => s.parentId === p.id);
     const originals = mine.filter((s) => !s.replacesSlotId);
-    const costs: (number | null)[] = originals.map((s) => (s.stockAccountId ? (s.unitCostCents ?? 0) : null));
+    const costs: (number | null)[] = originals.map((s) => (s.stockAccountId ? s.unitCostCents : null));
     // Accounts sold but not set up as slots yet are unassigned too.
-    const sold = p.accounts ?? originals.length;
+    const sold = Math.max(p.accounts ?? 0, originals.length);
     for (let i = costs.length; i < sold; i++) costs.push(null);
     const reps: DatedOrder["replacements"] = [];
     for (const s of mine) {
@@ -222,14 +240,16 @@ async function slotDated(db: Database, kind: "manual" | "bulk", parents: SlotPar
       saleAt: p.saleAt ?? new Date(0),
       accountsSold: kind === "bulk" ? (p.accounts ?? 0) : 0,
       typedProfitCents: p.typedProfitCents ?? null,
+      typedIsProvisional: kind === "manual",
       status: kind === "bulk" ? "Bulk" : "Manual",
       revenueCents: p.revenueCents,
       accountCosts: costs,
-      estimateCents: estimate,
+      // The picked supplier's cost when there is one, else the product's.
+      estimateCents: p.supplierId ? (supCost.get(p.supplierId) ?? null) : productCost,
       refundCents: 0,
       commissionCents: 0,
       replacements: reps,
-      // No accounts set up on a manual order: its cost isn't known yet.
+      // A manual order with no number of accounts: its cost can't be estimated.
       accountsUnknown: sold === 0,
     });
   }
@@ -259,7 +279,7 @@ export async function newOrders(db: Database): Promise<DatedOrder[]> {
     slotDated(
       db,
       "manual",
-      manual.map((x) => ({ id: x.id, revenueCents: x.amountCents, accounts: null, label: x.customerName, saleAt: x.soldAt, typedProfitCents: x.profitCents })),
+      manual.map(manualParent),
     ),
     slotDated(
       db,

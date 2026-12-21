@@ -23,13 +23,13 @@ import {
   warrantyClaims,
 } from "@/lib/db/schema";
 import {
-  bulkSalesSummary,
-  manualOrdersSummary,
+  legacyTotals,
   partnerVolumes,
-  replacementsSummary,
-  revenueSummary,
   topCustomers,
 } from "@/lib/db/queries/reporting";
+import { NEW_ORDERS_FROM, newOrders } from "@/lib/finance/reports";
+import { datedOrderProfit, overviewProfit, profitStatus, sumProfit, type DatedOrder } from "@/lib/finance/profit";
+import { basisNote } from "@/lib/admin/dashboard";
 import { demoUserIds, testBuyerUserIds } from "@/lib/db/queries/demo-exclusion";
 import { allPromoCodes } from "@/lib/promo-status";
 import { WARRANTY_DAYS } from "@/lib/orders/status";
@@ -126,22 +126,27 @@ const LOOKUPS: Lookup[] = [
     ),
     run: async (input) => {
       const { from, to } = range(input);
-      const [site, bulk, manual, repl] = await Promise.all([
-        revenueSummary({ from, to }),
-        bulkSalesSummary({ from, to }),
-        manualOrdersSummary({ from, to }),
-        replacementsSummary({ from, to }),
-      ]);
+      const w = { from, to };
+      const [legacy, fresh] = await Promise.all([legacyTotals({ from, to, createdBefore: NEW_ORDERS_FROM }), newOrders(db)]);
+      const all = overviewProfit(legacy, sumProfit(fresh, w));
+      const of = (kind: DatedOrder["kind"]) => sumProfit(fresh.filter((o) => o.kind === kind), w);
+      const [site, bulk, manual] = [of("retail"), of("bulk"), of("manual")];
+      const f = all.fresh;
       return {
         from: day(from),
         to: day(new Date(to.getTime() - 1)),
-        total_revenue: money(site.revenueCents + bulk.revenueCents + manual.amountCents),
-        total_profit: money(site.marginCents + bulk.profitCents + manual.profitCents - repl.costCents),
-        site: { revenue: money(site.revenueCents), profit: money(site.marginCents), orders: site.orderCount, accounts: site.accountsSold },
-        bulk_to_coaches: { revenue: money(bulk.revenueCents), profit: money(bulk.profitCents), sales: bulk.saleCount, accounts: bulk.accountsSold },
-        manual_orders: { revenue: money(manual.amountCents), profit: money(manual.profitCents), orders: manual.orderCount },
-        replacements: { cost: money(repl.costCents), accounts: repl.accounts },
-        accounts_sold_total: site.accountsSold + bulk.accountsSold,
+        total_revenue: money(all.revenueCents),
+        total_profit: money(all.contributionCents),
+        profit_basis: basisNote(all).long,
+        // Gross profit per kind, before replacements, refunds and commissions (listed below, each taken off the total once).
+        site: { revenue: money(legacy.siteRevenueCents + site.revenueCents), gross_profit: money(legacy.siteMarginCents + site.grossMarginCents), orders: all.orders.site, accounts: legacy.siteAccounts + site.accountsSold },
+        bulk_to_coaches: { revenue: money(legacy.bulkRevenueCents + bulk.revenueCents), gross_profit: money(legacy.bulkTypedProfitCents + bulk.grossMarginCents), sales: all.orders.bulk, accounts: legacy.bulkAccounts + bulk.accountsSold },
+        manual_orders: { revenue: money(legacy.manualRevenueCents + manual.revenueCents), gross_profit: money(legacy.manualTypedProfitCents + manual.grossMarginCents), orders: all.orders.manual },
+        replacements: { cost: money(legacy.replacementCents + f.replacementCostCents + f.estimatedReplacementCents) },
+        refunds: money(f.refundCents),
+        commissions: money(f.commissionCents),
+        revenue_left_out_of_profit_cost_unknown: money(f.unresolvedCents),
+        accounts_sold_total: all.orders.accounts,
       };
     },
   },
@@ -413,13 +418,22 @@ const LOOKUPS: Lookup[] = [
     tool: tool("manual_and_bulk_orders", "Orders entered by hand: manual one-off orders and bulk orders to coaches, newest first, optionally in a date range.", dateRange),
     run: async (input) => {
       const { from, to } = range(input);
-      const [man, bulk] = await Promise.all([
+      const [fresh, man, bulk] = await Promise.all([
+        newOrders(db),
         db.select().from(manualOrders).where(and(gte(manualOrders.soldAt, from), lt(manualOrders.soldAt, to))).orderBy(desc(manualOrders.soldAt)).limit(MAX_ROWS),
         db.select().from(bulkSales).where(and(gte(bulkSales.soldAt, from), lt(bulkSales.soldAt, to), countedBulkSale)).orderBy(desc(bulkSales.soldAt)).limit(MAX_ROWS),
       ]);
+      const byId = new Map(fresh.map((o) => [o.id, o]));
+      // The same profit the order page shows; older sales keep the profit as entered.
+      const profit = (id: string, typed: number) => {
+        const o = byId.get(id);
+        if (!o) return { profit: money(typed), profit_basis: "as entered" };
+        const p = datedOrderProfit(o);
+        return { profit: p.costBasis === "unknown" ? "not known" : money(p.netContributionCents), profit_basis: profitStatus(p) };
+      };
       return {
-        manual_orders: man.map((m) => ({ customer: m.customerName, amount: money(m.amountCents), profit: money(m.profitCents), sold: day(m.soldAt), notes: m.notes })),
-        bulk_orders: bulk.map((b) => ({ coach: b.coachName, accounts: b.accounts, revenue: money(b.revenueCents), profit: money(b.profitCents), sold: day(b.soldAt) })),
+        manual_orders: man.map((m) => ({ customer: m.customerName, amount: money(m.amountCents), ...profit(m.id, m.profitCents), sold: day(m.soldAt), notes: m.notes })),
+        bulk_orders: bulk.map((b) => ({ coach: b.coachName, accounts: b.accounts, revenue: money(b.revenueCents), ...profit(b.id, b.profitCents), sold: day(b.soldAt) })),
       };
     },
   },
