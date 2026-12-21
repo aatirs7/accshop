@@ -1,4 +1,4 @@
-# Security contact for ACCSHOP (RFC 9116)
+# Security contact for ACCSHOPP (RFC 9116)
 Contact: mailto:aashirsiddiqui13@gmail.com
 Preferred-Languages: en
 Canonical: https://accshop-six.vercel.app/.well-known/security.txt

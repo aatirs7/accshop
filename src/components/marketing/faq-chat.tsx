@@ -70,7 +70,7 @@ export function FaqChat({ paymentAnswer }: { paymentAnswer: string }) {
           {/* Header */}
           <div className="bg-atmosphere border-b border-border/60 px-5 py-4">
             <p className="font-display text-base font-semibold text-brand-gold">
-              ACCSHOP Assistant
+              ACCSHOPP Assistant
             </p>
             <p className="text-xs text-muted-foreground">
               Answers to common questions

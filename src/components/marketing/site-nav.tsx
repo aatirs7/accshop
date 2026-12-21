@@ -20,7 +20,7 @@ export async function SiteNav() {
           href="/"
           className="font-display text-lg font-bold tracking-[0.25em] text-brand-gold"
         >
-          ACCSHOP
+          ACCSHOPP
         </Link>
         <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
           {links.map((l) => (

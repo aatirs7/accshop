@@ -55,7 +55,7 @@ export default function ContactPage() {
           </Card>
         </div>
         <p className="mt-10 text-center text-sm text-muted-foreground">
-          You can also reply to any ACCSHOP email, replies land directly in
+          You can also reply to any ACCSHOPP email, replies land directly in
           our inbox.
         </p>
       </div>

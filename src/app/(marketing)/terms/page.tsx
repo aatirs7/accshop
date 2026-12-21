@@ -12,7 +12,7 @@ export const metadata = { title: "Terms of Service" };
 const sections = (pay: ReturnType<typeof paymentCopy>) => [
   {
     title: "The short version",
-    body: "By placing an order on ACCSHOP you agree to these terms. If anything here is unclear, contact us before you buy.",
+    body: "By placing an order on ACCSHOPP you agree to these terms. If anything here is unclear, contact us before you buy.",
   },
   {
     title: "What you're buying",
@@ -36,7 +36,7 @@ const sections = (pay: ReturnType<typeof paymentCopy>) => [
   },
   {
     title: "Limitation of liability",
-    body: "ACCSHOP's liability for any order is limited to the amount you paid for that order. We're not liable for indirect losses, such as lost income from an account being suspended after delivery for reasons outside our control.",
+    body: "ACCSHOPP's liability for any order is limited to the amount you paid for that order. We're not liable for indirect losses, such as lost income from an account being suspended after delivery for reasons outside our control.",
   },
   {
     title: "Changes",
@@ -57,7 +57,7 @@ export default async function TermsPage() {
             Terms of Service
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground text-balance">
-            The rules that govern every order placed on ACCSHOP.
+            The rules that govern every order placed on ACCSHOPP.
           </p>
         </div>
         <div className="mt-12 space-y-10">

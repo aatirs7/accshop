@@ -66,7 +66,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "Can I earn by referring people?",
     answer:
-      `Yes! Join the affiliate program free, pick your own code, and earn ${formatMoney(AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS)} for every account sold with it. ACCSHOP pays you out directly, and you track every sale in your affiliate dashboard.`,
+      `Yes! Join the affiliate program free, pick your own code, and earn ${formatMoney(AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS)} for every account sold with it. ACCSHOPP pays you out directly, and you track every sale in your affiliate dashboard.`,
     keywords: ["affiliate", "refer", "referral", "commission", "earn", "code", "money", "payout"],
     link: { href: "/affiliates", label: "Become an affiliate" },
   },
@@ -87,7 +87,7 @@ export const FAQS: FaqEntry[] = [
 ];
 
 export const FAQ_GREETING =
-  "Hi! I'm the ACCSHOP assistant. Ask me about delivery, payments, warranty, or bulk pricing, or tap a question below.";
+  "Hi! I'm the ACCSHOPP assistant. Ask me about delivery, payments, warranty, or bulk pricing, or tap a question below.";
 
 export const FAQ_FALLBACK =
   "I'm not totally sure about that one. The quickest way to get a solid answer is our team, they reply fast.";

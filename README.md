@@ -1,4 +1,4 @@
-# ACCSHOP
+# ACCSHOPP
 
 Premium storefront + integrated CRM for selling established TikTok Affiliate accounts. Next.js (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/Cash App + Stripe + Zelle · Resend.
 

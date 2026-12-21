@@ -16,7 +16,7 @@ export function portalCodeEmail(to: string, code: string) {
     from: env.PORTAL_EMAIL_FROM!,
     to,
     subject: `Your sign-in code: ${code}`,
-    text: `Your ACCSHOP partner portal sign-in code is ${code}.\n\nIt works once, for 10 minutes. If you did not ask for it, you can ignore this email.`,
+    text: `Your ACCSHOPP partner portal sign-in code is ${code}.\n\nIt works once, for 10 minutes. If you did not ask for it, you can ignore this email.`,
     ...(env.PORTAL_EMAIL_REPLY_TO ? { replyTo: env.PORTAL_EMAIL_REPLY_TO } : {}),
   };
 }

@@ -16,7 +16,7 @@ export default async function PortalWorkspaceLayout({ children }: { children: Re
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link href="/partner-portal" className="font-display text-lg font-bold tracking-[0.25em] text-brand-gold">
-              ACCSHOP
+              ACCSHOPP
             </Link>
             <span className="truncate text-sm text-muted-foreground">{viewer.businessName}</span>
           </div>

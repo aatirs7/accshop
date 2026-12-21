@@ -15,7 +15,7 @@ export default function CheckEmailPage() {
       <Card className="w-full max-w-md text-center">
         <CardHeader>
           <span className="font-display text-xl font-bold tracking-[0.2em] text-brand-gold">
-            ACCSHOP
+            ACCSHOPP
           </span>
           <CardTitle className="mt-4 text-2xl">Check your email</CardTitle>
           <CardDescription>

@@ -244,7 +244,7 @@ function EditUnit({ unit, onClose }: { unit: UnitRow; onClose: () => void }) {
             {unit.receivedAt ? (
               <Input type="date" value={distributedOn} min={day(unit.receivedAt)} onChange={(e) => setDistributedOn(e.target.value)} />
             ) : (
-              <span className="block text-xs text-muted-foreground">You can set this once ACCSHOP has handed the unit over to you.</span>
+              <span className="block text-xs text-muted-foreground">You can set this once ACCSHOPP has handed the unit over to you.</span>
             )}
           </label>
           <label className="block space-y-1 text-sm">
