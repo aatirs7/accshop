@@ -21,6 +21,17 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Partner portal release A to D (2026-12-22, no migration)
+
+Aashir approved items A to D of the portal readiness audit (hub message 05375d31). The portal, ordering and emailed sign-in codes stay OFF; nobody was invited.
+
+- **A. Copy all** on `/admin/inventory/<id>`: `copyAllStockSecrets` copies the open account's fields as labelled lines. Same admin check, same hourly limit (it counts once per field) and same audit action, `mode: "copy_all"`, field names only.
+- **B. Unit details for members:** `/partner-portal/units/<slotId>`. `src/lib/portal/unit-access.ts` is the ONLY portal code that decrypts. One query requires: active member, approved partner with an open portal, own payment link order, order `paid`, handed over, stock assigned, not replaced. Everything else gives one same refusal. The audit row `unit.details_opened` (field names only) is written in the same transaction before anything is returned. 60 opens an hour per member. Values come only from the server action, never the page, table, CSV or preview, and hide after 5 minutes.
+- **C. Owner tools with the portal off:** members, look and preview always show on the partner page. Opening one partner's portal still needs `PARTNER_PORTAL=on`; closing never does. The preview can't edit, pay, open details or send anything.
+- **D. Commissions:** `resolveCredit` (`src/lib/orders/credit.ts`) decides credit at checkout. A price set by a partner's own pricing rule credits nobody, whatever code or link came with it. Retail prices are unchanged, including a partner who orders too few to reach a partner price. Payment links and portal orders never reach the commission code. Nothing historic was changed; on 2026-12-22 production had no order this would have affected.
+- **Known, not changed:** a partner paying the RETAIL price with an affiliate's code is saved as a referral with their own partner id, so their own referral percentage (if one is set) is also written.
+- **Verified:** full suite, `tests/unit/portal-unit-access.test.ts`, `tests/unit/wholesale-commission.test.ts` (real checkout and paid step); tests fail when the protections are removed; a local build with made-up data opened in Chrome with the portal off and on.
+
 ## Partner attribution (2026-12-19, no migration)
 
 Aashir approved (msg ea6cb112) the deferred partner financial attribution correction. Read only; no revenue, settlement, payment, allocation or warranty change.

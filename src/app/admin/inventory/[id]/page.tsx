@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { products, stockAccounts, suppliers, users } from "@/lib/db/schema";
 import { formatDate, formatMoney } from "@/lib/format";
 import { UnitCostForm } from "@/components/admin/account-slot";
-import { CHECK_LABELS, STATUS_LABEL, codeAccessLabel, contactLabel, signInSteps } from "@/lib/inventory/shared";
+import { CHECK_LABELS, STATUS_LABEL, signInSteps, stockFieldsFor } from "@/lib/inventory/shared";
 import { StockReview } from "@/components/admin/stock-review";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,12 +56,7 @@ export default async function StockAccountPage({ params }: { params: Promise<{ i
   if (!row) notFound();
 
   const legacy = row.reviewStatus === "legacy_unverified";
-  const fields = [
-    { field: "username", label: "Username (reference only)" },
-    { field: "contact", label: legacy ? "Email" : contactLabel(row.contactKind) },
-    { field: "accountPassword", label: "Account password (TikTok login)" },
-    ...(legacy ? [] : [{ field: "codeAccess", label: codeAccessLabel(row.codeMethod) }]),
-  ];
+  const fields = stockFieldsFor(row).map(({ field, label }) => ({ field, label }));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

@@ -34,6 +34,7 @@ const ACTION_LABEL: Record<string, string> = {
   "signin.code_throttled": "Too many sign-in codes asked for",
   "order.placed": "Placed an order",
   "unit.received": "Unit handed over by ACCSHOPP",
+  "unit.details_opened": "Opened a unit's sign-in details",
   "unit.updated": "Updated a unit's details",
   "portal.brand_set": "Portal name or colour changed by ACCSHOPP",
 };

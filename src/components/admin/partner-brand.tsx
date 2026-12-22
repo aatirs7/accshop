@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { setPartnerBrandAction } from "@/actions/admin/portal";
-import { PORTAL_ACCENTS, type PortalAccent } from "@/lib/portal/brand";
+import { PORTAL_ACCENTS, accentColour, type PortalAccent } from "@/lib/portal/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -31,8 +31,8 @@ export function PartnerBrand(props: { partnerId: string; businessName: string; d
               className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs ${accent === k ? "border-foreground" : "border-border/60"}`}
             >
               <span
-                className="size-3 rounded-full bg-brand-gold"
-                style={PORTAL_ACCENTS[k].value ? ({ "--brand-gold": PORTAL_ACCENTS[k].value } as React.CSSProperties) : undefined}
+                className="size-3 rounded-full"
+                style={{ backgroundColor: accentColour(k) }}
               />
               {PORTAL_ACCENTS[k].label}
             </button>

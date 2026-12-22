@@ -220,7 +220,7 @@ describe("owner manages members", () => {
     expect(JSON.stringify(audits)).not.toContain("@");
   });
 
-  test("only an admin can use the member actions, and only while the portal is on", async () => {
+  test("only an admin can use the member actions, and opening a portal needs the main switch", async () => {
     h.session = null;
     await expect(addPartnerMemberAction(form({ partnerId: orgA, email: "z@example.test", displayName: "Zed", confirmed: "on" }))).rejects.toThrow();
     asCustomer();
@@ -231,8 +231,8 @@ describe("owner manages members", () => {
     await expect(removePartnerMemberAction(orgA, "x")).rejects.toThrow();
     asAdmin();
     env.PARTNER_PORTAL = "";
-    expect(await addPartnerMemberAction(form({ partnerId: orgA, email: "z@example.test", displayName: "Zed", confirmed: "on" }))).toEqual({ ok: false, error: "The partner portal is switched off." });
-    expect(await setPartnerPortalAction(orgA, true)).toMatchObject({ ok: false });
+    // Members are managed while the portal is off (covered in portal-unit-access); only opening waits for the switch.
+    expect(await setPartnerPortalAction(orgA, true)).toMatchObject({ ok: false, error: expect.stringContaining("main portal switch") });
     expect(await revokeMemberSessionsAction(orgA, "x")).toMatchObject({ ok: false });
     expect(await db.select().from(s.partnerMembers).where(eq(s.partnerMembers.email, "z@example.test"))).toHaveLength(0);
     env.PARTNER_PORTAL = "on";

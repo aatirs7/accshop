@@ -5,44 +5,19 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   approveStockAccount,
+  copyAllStockSecrets,
   rejectStockAccount,
   revealStockSecret,
   setStockCheck,
 } from "@/actions/admin/inventory";
 import { deleteStockAccount } from "@/actions/admin/catalog";
+import { copyFromServer } from "@/lib/copy-from-server";
 import { MASK } from "@/lib/inventory/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 
 type Checks = { accessVerified: boolean; shopEligible: boolean; inboxPrivacy: boolean; device: boolean };
-
-/** Copies a value fetched from the server. Uses a pending ClipboardItem so
- *  iOS Safari keeps the tap as the user gesture. */
-async function copyFromServer(fetchValue: () => Promise<string | null>): Promise<boolean> {
-  let result: string | null = null;
-  const pending = fetchValue().then((v) => {
-    result = v;
-    if (v == null) throw new Error("no value");
-    return new Blob([v], { type: "text/plain" });
-  });
-  try {
-    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-      await navigator.clipboard.write([new ClipboardItem({ "text/plain": pending })]);
-      return true;
-    }
-  } catch {
-    // fall through to writeText
-  }
-  try {
-    await pending.catch(() => null);
-    if (result == null) return false;
-    await navigator.clipboard.writeText(result);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function SecretField({ id, field, label }: { id: string; field: string; label: string }) {
   const [value, setValue] = useState<string | null>(null);
@@ -95,6 +70,33 @@ function SecretField({ id, field, label }: { id: string; field: string; label: s
   );
 }
 
+/** One press copies every detail of the account that is open, labelled line by line. Nothing is shown on screen. */
+function CopyAll({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="border-t border-border/60 pt-4 text-center">
+      <Button
+        className="h-11 w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const ok = await copyFromServer(async () => {
+            const r = await copyAllStockSecrets(id);
+            if (r.ok) return r.value;
+            toast.error(r.error);
+            return null;
+          });
+          setBusy(false);
+          if (ok) toast.success("Copied all details for this account");
+        }}
+      >
+        {busy ? "Copying" : "Copy all"}
+      </Button>
+      <p className="mt-2 text-xs text-muted-foreground">Copies every field above for this account only, with its labels.</p>
+    </div>
+  );
+}
+
 export function StockReview({
   id,
   fields,
@@ -133,6 +135,7 @@ export function StockReview({
           {fields.map((f) => (
             <SecretField key={f.field} id={id} field={f.field} label={f.label} />
           ))}
+          <CopyAll id={id} />
         </CardContent>
       </Card>
 

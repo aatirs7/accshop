@@ -6,6 +6,8 @@ export interface ResolvedPrice {
   unitPriceCents: number;
   source: "retail" | "partner";
   partnerId: string | null;
+  /** True only when one of the partner's own wholesale price rules set this price. */
+  wholesale: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export async function resolveUnitPrice(
     unitPriceCents: product.retailPriceCents,
     source: "retail",
     partnerId: null,
+    wholesale: false,
   };
   if (!userId) return retail;
 
@@ -52,5 +55,6 @@ export async function resolveUnitPrice(
     unitPriceCents: rule.unitPriceCents,
     source: "partner",
     partnerId: partner.id,
+    wholesale: true,
   };
 }

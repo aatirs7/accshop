@@ -86,6 +86,9 @@ export function unitStatus(u: {
   return "sourcing";
 }
 
+/** Units whose sign-in details a member can open: handed over and not replaced. */
+export const unitDetailsReady = (status: string) => status === "received" || status === "distributed";
+
 async function ownLinkOrders(db: Database, partnerId: string) {
   return db
     .select({

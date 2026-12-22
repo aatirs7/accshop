@@ -60,7 +60,8 @@ const envSchema = z.object({
   // Email-capture discount, in cents ($10 off by default).
   DISCOUNT_AMOUNT_CENTS: z.coerce.number().int().default(1000),
   // Partner portal. OFF unless exactly "on". Off: every portal page 404s and
-  // every portal and portal-admin action refuses.
+  // every member action refuses. The owner can still prepare members, the
+  // look and the preview in admin.
   PARTNER_PORTAL: z.string().default(""),
   // Portal sign-in by emailed one-time code. OFF unless exactly "on", and
   // only usable when a portal email sender is configured (below).

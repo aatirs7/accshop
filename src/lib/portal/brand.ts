@@ -35,3 +35,11 @@ export function brandStyle(brand: PortalBrand): Record<string, string> {
   const v = PORTAL_ACCENTS[brand.accent].value;
   return v ? { "--brand-gold": v } : {};
 }
+
+/** The shop's own gold, spelled out for the admin, whose theme redefines --brand-gold. Same value as globals.css. */
+const SHOP_GOLD = "oklch(0.83 0.115 85)";
+
+/** The accent as members see it, for swatches and the preview inside the admin. */
+export function accentColour(accent: PortalAccent): string {
+  return PORTAL_ACCENTS[accent].value ?? SHOP_GOLD;
+}

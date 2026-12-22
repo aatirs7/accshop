@@ -10,6 +10,7 @@ import { sendPortalCode } from "@/lib/portal/email";
 import { clearPortalCookie, currentPortalMember, setPortalCookie } from "@/lib/portal/gate";
 import { portalCan } from "@/lib/portal/permissions";
 import { revokeOwnSession } from "@/lib/portal/sessions";
+import { openUnitDetails, type UnitDetailsResult } from "@/lib/portal/unit-access";
 import { updateOwnUnit } from "@/lib/portal/units";
 import { placePortalOrder, portalQuote, type Quote } from "@/lib/portal/checkout";
 import { liveDeps } from "@/lib/wholesale/live";
@@ -86,6 +87,13 @@ export async function portalUpdateUnit(input: {
   if (!r.ok) return r;
   revalidatePath("/partner-portal");
   return { ok: true };
+}
+
+/** One handed-over unit's sign-in details. Checked again from the session and the database on every call. */
+export async function portalOpenUnit(slotId: string): Promise<UnitDetailsResult> {
+  const viewer = await currentPortalMember();
+  if (!viewer) return { ok: false, error: "Please sign in again." };
+  return openUnitDetails(db, viewer, slotId);
 }
 
 /** Price and availability for a quantity, from the organization's approved prices. */
