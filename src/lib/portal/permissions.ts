@@ -9,6 +9,7 @@ export const PORTAL_PERMISSIONS = [
   "view_activity",
   "manage_own_devices",
   "view_orders",
+  "view_unit_details",
   "edit_unit_notes",
   "place_orders",
 ] as const;

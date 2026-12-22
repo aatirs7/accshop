@@ -18,16 +18,17 @@ import {
 } from "@/lib/portal/members";
 
 /**
- * Owner controls for partner portal membership. Admin only, and refused while
- * the portal switch is off. Nothing here sends an email or an invitation: the
- * owner tells the member themselves once the pilot is accepted.
+ * Owner controls for partner portal membership and look. Admin only. They work
+ * while the main portal switch is off, so an organization can be prepared
+ * first; no member can sign in until the switch is on. Nothing here sends an
+ * email or an invitation: the owner tells the member themselves.
  */
 
-const OFF = { ok: false as const, error: "The partner portal is switched off." };
+/** Opening a partner's portal is the one step that waits for the main switch. Closing never does. */
+const OFF = { ok: false as const, error: "The main portal switch is off, so a partner's portal can't be opened yet." };
 
 export async function addPartnerMemberAction(formData: FormData): Promise<MemberResult> {
   const admin = await requireAdmin();
-  if (!portalOn()) return OFF;
   const partnerId = String(formData.get("partnerId") ?? "");
   const r = await addPartnerMember(db, {
     partnerId,
@@ -45,7 +46,6 @@ export async function addPartnerMemberAction(formData: FormData): Promise<Member
 
 export async function removePartnerMemberAction(partnerId: string, memberId: string): Promise<PlainResult> {
   const admin = await requireAdmin();
-  if (!portalOn()) return OFF;
   const r = await removePartnerMember(db, { memberId, actorUserId: admin.id });
   if (r.ok) {
     await audit({ actorUserId: admin.id, action: "partner.member_removed", entityType: "partner", entityId: partnerId, metadata: { memberId } });
@@ -56,7 +56,6 @@ export async function removePartnerMemberAction(partnerId: string, memberId: str
 
 export async function revokeMemberSessionsAction(partnerId: string, memberId: string): Promise<PlainResult> {
   const admin = await requireAdmin();
-  if (!portalOn()) return OFF;
   const r = await revokeMemberSessions(db, { memberId, actorUserId: admin.id });
   if (r.ok) {
     await audit({ actorUserId: admin.id, action: "partner.member_signed_out", entityType: "partner", entityId: partnerId, metadata: { memberId } });
@@ -67,7 +66,7 @@ export async function revokeMemberSessionsAction(partnerId: string, memberId: st
 
 export async function setPartnerPortalAction(partnerId: string, open: boolean): Promise<PlainResult> {
   const admin = await requireAdmin();
-  if (!portalOn()) return OFF;
+  if (open && !portalOn()) return OFF;
   const r = await setPartnerPortal(db, { partnerId, open, actorUserId: admin.id });
   if (r.ok) {
     await audit({ actorUserId: admin.id, action: open ? "partner.portal_opened" : "partner.portal_closed", entityType: "partner", entityId: partnerId });
@@ -78,7 +77,6 @@ export async function setPartnerPortalAction(partnerId: string, open: boolean): 
 
 export async function setPartnerBrandAction(partnerId: string, displayName: string, accent: string): Promise<PlainResult> {
   const admin = await requireAdmin();
-  if (!portalOn()) return OFF;
   const r = await setPartnerBrand(db, { partnerId, displayName, accent, actorUserId: admin.id });
   if (r.ok) {
     await audit({ actorUserId: admin.id, action: "partner.portal_brand_set", entityType: "partner", entityId: partnerId, metadata: { accent } });

@@ -32,6 +32,8 @@ export function PartnerMembers(props: {
   partnerId: string;
   partnerApproved: boolean;
   portalOpen: boolean;
+  /** The main switch for the whole portal. Off: members can be prepared here, nobody can sign in. */
+  portalOn: boolean;
   members: MemberRow[];
   emailCodesReady: boolean;
 }) {
@@ -54,19 +56,21 @@ export function PartnerMembers(props: {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3">
         <div className="text-sm">
           <span className="font-medium">Portal for this partner: </span>
-          {props.portalOpen ? (
+          {!props.portalOn ? (
+            <span className="text-muted-foreground">Off for everyone. You can add members and set the look now; no one can sign in.</span>
+          ) : props.portalOpen ? (
             <span className="text-brand-success">Open. Active members can sign in.</span>
           ) : (
             <span className="text-muted-foreground">Closed. No member can sign in.</span>
           )}
-          {!props.emailCodesReady && (
+          {props.portalOn && !props.emailCodesReady && (
             <span className="block text-xs text-muted-foreground">Sign-in codes are not switched on yet, so no one can sign in even when it is open.</span>
           )}
         </div>
         <Button
           size="sm"
           variant={props.portalOpen ? "outline" : "default"}
-          disabled={pending || (!props.portalOpen && !props.partnerApproved)}
+          disabled={pending || (!props.portalOpen && (!props.partnerApproved || !props.portalOn))}
           onClick={() => {
             const msg = props.portalOpen
               ? "Close the portal for this partner? Every member is signed out until you open it again."

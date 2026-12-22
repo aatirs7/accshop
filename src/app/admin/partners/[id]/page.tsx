@@ -73,7 +73,7 @@ export default async function AdminPartnerDetailPage({
     wholesaleFormData(),
     wholesaleSummaries(db, { partnerId: id }),
     partnerAttribution(db, [id]),
-    portal ? adminMemberList(db, id) : Promise.resolve([]),
+    adminMemberList(db, id),
   ]);
   const awaiting = await unitsAwaitingHandover(db, id);
   const handoverStock = await handoverStockOptions(db, [...new Set(awaiting.filter((u) => !u.hasStock).map((u) => u.productId))]);
@@ -141,27 +141,26 @@ export default async function AdminPartnerDetailPage({
         )}
       </div>
 
-      {portal && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Portal members</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PartnerMembers
-              partnerId={partner.id}
-              partnerApproved={partner.status === "approved"}
-              portalOpen={Boolean(partner.portalEnabledAt)}
-              emailCodesReady={emailCodesAvailable()}
-              members={members.map((m) => ({
-                ...m,
-                addedAt: m.addedAt.toISOString(),
-                removedAt: m.removedAt?.toISOString() ?? null,
-                lastSignInAt: m.lastSignInAt?.toISOString() ?? null,
-              }))}
-            />
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Portal members</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <PartnerMembers
+            partnerId={partner.id}
+            partnerApproved={partner.status === "approved"}
+            portalOpen={Boolean(partner.portalEnabledAt)}
+            portalOn={portal}
+            emailCodesReady={emailCodesAvailable()}
+            members={members.map((m) => ({
+              ...m,
+              addedAt: m.addedAt.toISOString(),
+              removedAt: m.removedAt?.toISOString() ?? null,
+              lastSignInAt: m.lastSignInAt?.toISOString() ?? null,
+            }))}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -179,27 +178,23 @@ export default async function AdminPartnerDetailPage({
         </CardContent>
       </Card>
 
-      {portal && (
-        <p className="text-center text-sm">
-          <a href={`/admin/partners/${partner.id}/portal-preview`} className="text-brand-gold underline-offset-4 hover:underline">
-            Preview this partner&apos;s portal
-          </a>
-        </p>
-      )}
+      <p className="text-center text-sm">
+        <a href={`/admin/partners/${partner.id}/portal-preview`} className="text-brand-gold underline-offset-4 hover:underline">
+          Preview this partner&apos;s portal
+        </a>
+      </p>
 
-      {portal && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Portal look</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {(() => {
-              const b = brandFor(partner.portalBrand, partner.businessName);
-              return <PartnerBrand partnerId={partner.id} businessName={partner.businessName} displayName={b.displayName} accent={b.accent} />;
-            })()}
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Portal look</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {(() => {
+            const b = brandFor(partner.portalBrand, partner.businessName);
+            return <PartnerBrand partnerId={partner.id} businessName={partner.businessName} displayName={b.displayName} accent={b.accent} />;
+          })()}
+        </CardContent>
+      </Card>
 
       <div className="space-y-2">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Wholesale purchases</p>

@@ -1,6 +1,6 @@
 "use server";
 
-import { partnerCanRefer } from "@/lib/partners/referral";
+import { resolveCredit } from "@/lib/orders/credit";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
@@ -8,9 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
-  affiliates,
   orders,
-  partners,
   productVariants,
   products,
   users,
@@ -108,51 +106,16 @@ export async function startCheckout(
 
   const price = await resolveUnitPrice(userId, product.id, quantity);
 
-  let source: "retail" | "partner" | "referral" = price.source;
-  let partnerId = price.partnerId;
-  let affiliateId: string | null = null;
-  let attributedCode: string | null = null;
-
-  // Referral: a code entered at checkout matches an affiliate first, then a
-  // partner/coach code. ?ref=partnerId link still works for partners.
-  // A typed code wins; otherwise fall back to the affiliate link the buyer
+  // A code typed at checkout wins; otherwise the affiliate link the buyer
   // arrived through, so a forgotten code no longer costs the affiliate.
   const typedCode = (referralCode ?? "").trim().toUpperCase();
   const linkCode = typedCode ? null : cleanAffCode((await cookies()).get(AFF_COOKIE)?.value);
-  const codeInput = typedCode || linkCode || "";
-  if (codeInput) {
-    const affiliate = await db.query.affiliates.findFirst({
-      where: eq(affiliates.code, codeInput),
-    });
-    // Suspended or deactivated affiliates' codes no longer attribute sales.
-    if (affiliate && affiliate.status === "active" && affiliate.userId !== userId) {
-      affiliateId = affiliate.id;
-      attributedCode = affiliate.code;
-      source = "referral";
-    } else {
-      const coach = await db.query.partners.findFirst({
-        where: and(
-          eq(partners.referralCode, codeInput),
-          eq(partners.status, "approved"),
-        ),
-      });
-      // A name-only partner (no user) has no referral access.
-      if (coach && partnerCanRefer(coach.userId, userId) && price.source === "retail") {
-        partnerId = coach.id;
-        attributedCode = coach.referralCode;
-        source = "referral";
-      }
-    }
-  }
-  if (!attributedCode && ref && price.source === "retail") {
-    const refPartner = await db.query.partners.findFirst({
-      where: and(eq(partners.id, ref), eq(partners.status, "approved")),
-    });
-    if (refPartner && partnerCanRefer(refPartner.userId, userId)) {
-      source = "referral";
-      partnerId = refPartner.id;
-    }
-  }
+  const { source, partnerId, affiliateId, attributedCode } = await resolveCredit(db, {
+    price,
+    buyerUserId: userId,
+    code: typedCode || linkCode || "",
+    refPartnerId: ref,
+  });
 
   // Variant price delta (e.g. "Enable TikTok Shop" +$50).
   let variant: { id: string; label: string; priceDeltaCents: number } | null =

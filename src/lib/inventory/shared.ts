@@ -17,6 +17,23 @@ export function contactLabel(kind: string | null): string {
   return "Email or phone";
 }
 
+/**
+ * The sign-in details one stock account carries, in the order they are shown.
+ * `label` is for the screen, `copyLabel` for pasted text. Older stock loaded
+ * before review existed has no code access on file.
+ */
+export function stockFieldsFor(row: { reviewStatus: string; contactKind: string | null; codeMethod: string | null }) {
+  const legacy = row.reviewStatus === "legacy_unverified";
+  const contact = legacy ? "Email" : contactLabel(row.contactKind);
+  const code = codeAccessLabel(row.codeMethod);
+  return [
+    { field: "username" as SecretField, label: "Username (reference only)", copyLabel: "Username" },
+    { field: "contact" as SecretField, label: contact, copyLabel: contact },
+    { field: "accountPassword" as SecretField, label: "Account password (TikTok login)", copyLabel: "Account password" },
+    ...(legacy ? [] : [{ field: "codeAccess" as SecretField, label: code, copyLabel: code }]),
+  ];
+}
+
 /** What the admin sees before revealing: never derived from the value. */
 export const MASK = "••••••••";
 

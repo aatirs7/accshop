@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { portalUpdateUnit } from "@/actions/portal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -79,7 +80,8 @@ const STATUS_TONE: Record<string, string> = {
   replaced: "border-border text-muted-foreground",
 };
 
-export function UnitsTable({ units }: { units: UnitRow[] }) {
+/** `previewBase` is set only on the owner's preview: nothing can be edited and details link to the preview page. */
+export function UnitsTable({ units, previewBase }: { units: UnitRow[]; previewBase?: string }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<UnitRow | null>(null);
@@ -187,7 +189,14 @@ export function UnitsTable({ units }: { units: UnitRow[] }) {
                     {u.notes}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    {u.status !== "replaced" && (
+                    {(u.status === "received" || u.status === "distributed") && (
+                      <Button asChild variant="ghost" size="sm">
+                        <Link href={`${previewBase ?? "/partner-portal"}/units/${u.id}`} prefetch={false}>
+                          Details
+                        </Link>
+                      </Button>
+                    )}
+                    {u.status !== "replaced" && !previewBase && (
                       <Button variant="ghost" size="sm" onClick={() => setEditing(u)}>
                         Edit
                       </Button>
@@ -257,7 +266,7 @@ function EditUnit({ unit, onClose }: { unit: UnitRow; onClose: () => void }) {
               className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
             />
           </label>
-          <p className="text-xs text-muted-foreground">Never put passwords or login details here.</p>
+          <p className="text-xs text-muted-foreground">Never put passwords or login details here. They are on the unit&apos;s Details page.</p>
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
         <DialogFooter>
@@ -273,7 +282,7 @@ function EditUnit({ unit, onClose }: { unit: UnitRow; onClose: () => void }) {
   );
 }
 
-export function OrdersTable({ orders }: { orders: OrderRow[] }) {
+export function OrdersTable({ orders, preview = false }: { orders: OrderRow[]; preview?: boolean }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const shown = useMemo(() => {
@@ -355,7 +364,7 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
                   <td className="px-3 py-2">{o.status === "paid" ? o.received : ""}</td>
                   <td className="px-3 py-2">{o.status === "paid" ? o.waiting : ""}</td>
                   <td className="px-3 py-2 text-right">
-                    {o.payPath && (
+                    {o.payPath && !preview && (
                       <Button asChild size="sm">
                         <a href={o.payPath}>Pay</a>
                       </Button>
