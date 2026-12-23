@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dateOrder, dryRun, parseCsv, readDate, readTab, refuse, type OrderRef } from "@/lib/historical/sheet";
+import { knownStatus, dateOrder, dryRun, parseCsv, readDate, readTab, refuse, type OrderRef } from "@/lib/historical/sheet";
 
 const HEAD = "Date Delivered,Status,Warranty ends,Client,Delivered By";
 const tab = (lines: string[], head = HEAD) => readTab("Main", [head, ...lines].join("\n"));
@@ -133,6 +133,26 @@ describe("the dry run report", () => {
     expect(r.maybeInAccshopp.map((x) => x.row)).toEqual([2, 3, 4]);
   });
 
+  test("a status with a picture is read by its word, and its text stays as written", () => {
+    for (const text of ["🟢 Delivered", "🟢Delivered", "Delivered ✅", " 🟢  delivered ", "✔️ Delivered"]) expect(knownStatus(text), text).toBe("Delivered");
+    expect(knownStatus("🔴 Refunded")).toBe("Refunded");
+    for (const text of ["🟢", "🟢 Delivered late", "Not Delivered", "🟢 Deliver3d", ""]) expect(knownStatus(text), text).toBeNull();
+    // 55 lines with Client and Delivered By empty, as in the owner's main tab. Invented dates.
+    const t = readTab("Main", [HEAD, ...Array.from({ length: 55 }, (_, i) => `12/${(i % 20) + 1}/2026,🟢 Delivered,1/${(i % 20) + 1}/2027,,`)].join("\n"));
+    expect(t.problems).toEqual([]);
+    expect(t.rows).toHaveLength(55);
+    expect(t.rows[0]).toMatchObject({ status: "🟢 Delivered", client: "", by: "" });
+    const r = dryRun([{ tab: "Main", ...t }], [], []);
+    expect(r).toMatchObject({ read: 55, ready: 55, repeats: [], suggested: [] });
+    expect(r.noClient).toHaveLength(55);
+    expect(r.statuses).toEqual([{ text: "🟢 Delivered", rows: 55, known: true, readAs: "Delivered" }]);
+    // A picture does not let anything else through.
+    expect(readTab("Main", `${HEAD}\n12/1/2026,🟢 Kx9!pQ2z,1/1/2027,,`).problems).toHaveLength(1);
+  });
+  test("a tab without its headings is refused, and the main tab can go alone", () => {
+    expect(readTab("Second", "12/1/2026,Delivered,1/1/2027,,").rows).toEqual([]);
+    expect(dryRun([{ tab: "Main", ...readTab("Main", `${HEAD}\n12/1/2026,Delivered,1/1/2027,,`) }], [], []).tabs).toHaveLength(1);
+  });
   test("a warranty end is never worked out from the date added", () => {
     const r = run(["12/21/2026,Delivered,,Sam,Evan"]);
     expect(r.unclearWarranty).toEqual([{ tab: "Main", row: 2, why: "empty" }]);

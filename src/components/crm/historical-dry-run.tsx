@@ -84,8 +84,8 @@ export function HistoricalDryRun({ buyers }: { buyers: Buyer[] }) {
             <li>
               Copy only these five columns, side by side, and paste them into cell A1 with Paste special, Values only: <span className="text-foreground">{COLUMNS.map((c) => c.heading).join(", ")}</span>.
             </li>
-            <li>Do the same in a second tab for the other tab, and give both tabs their original names.</li>
-            <li>On each tab choose File, Download, Comma separated values. Choose both files here.</li>
+            <li>Give the tab its original name. Another tab can come along or be left out. Each one needs the five headings in its first row, so add them if it has none.</li>
+            <li>On each tab choose File, Download, Comma separated values. Choose the files here, one for each tab.</li>
           </ol>
           <p className="text-sm">Each file is checked in this browser first. If anything looks like a login, email, phone number, link or code, the whole file is refused and stays on this computer.</p>
           <Input ref={file} type="file" accept=".csv,text/csv" multiple aria-label="CSV files, one for each tab" onChange={(e) => void choose(e.target.files)} />
@@ -179,6 +179,9 @@ function Report({ r, picked }: { r: DryRun; picked: boolean }) {
           </Finding>
           <Finding title="Client is unknown" count={r.noClient.length}>
             {rowList(r.noClient)}
+          </Finding>
+          <Finding title="Status as written, and how it is read" count={r.statuses.filter((s) => s.known).reduce((n, s) => n + s.rows, 0)}>
+            {r.statuses.filter((s) => s.known).map((s) => `${s.text}: ${s.rows}, read as ${s.readAs}`).join(" · ")}
           </Finding>
           <Finding title="Status we do not know" count={r.statuses.filter((s) => !s.known).reduce((n, s) => n + s.rows, 0)}>
             {r.statuses.filter((s) => !s.known).map((s) => `${s.text}: ${s.rows}`).join(" · ")}
