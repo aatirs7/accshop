@@ -1,0 +1,19 @@
+import { env } from "@/lib/env";
+import { feedAccess } from "@/lib/feeds/auth";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+/**
+ * Read-only business summary for the owner's ASID workspace.
+ * `Authorization: Bearer <ASID_FEED_SECRET>`, checked before the database is
+ * even loaded. Not set: 503. Wrong: 401. Removing the variable closes it.
+ */
+export async function GET(req: Request): Promise<Response> {
+  const headers = { "Cache-Control": "no-store" };
+  const access = feedAccess(req.headers.get("authorization"), env.ASID_FEED_SECRET);
+  if (access === "closed") return Response.json({ error: "Feed not configured" }, { status: 503, headers });
+  if (access === "unauthorized") return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  const [{ db }, { asidFeed }] = await Promise.all([import("@/lib/db"), import("@/lib/feeds/asid")]);
+  return Response.json(await asidFeed(db), { headers });
+}

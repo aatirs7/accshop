@@ -44,6 +44,9 @@ const envSchema = z.object({
   // Support address shown to buyers post-purchase and in emails.
   SUPPORT_EMAIL: z.string().default("aashirsiddiqui13@gmail.com"),
   CRON_SECRET: z.string().optional(),
+  // Read-only business summary for the owner's ASID workspace
+  // (GET /api/feeds/asid). Not set: the feed is closed.
+  ASID_FEED_SECRET: z.string().optional(),
   // Ask AI (the CRM assistant). Billed per question; capped per day.
   ANTHROPIC_API_KEY: z.string().optional(),
   ASSISTANT_DAILY_LIMIT: z.coerce.number().int().positive().default(300),
