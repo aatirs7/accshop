@@ -27,8 +27,8 @@ export const secretValues = (n: string) => {
   return [v.username, v.accountPassword, v.contact, v.codeAccess];
 };
 
-export async function makeWorld() {
-  const db = drizzle(new PGlite(), { schema: s }) as unknown as Database;
+export async function makeWorld(client = new PGlite()) {
+  const db = drizzle(client, { schema: s }) as unknown as Database;
   await migrate(db as never, { migrationsFolder: "drizzle" });
   const discord = new FakeDiscord();
   const [admin] = await db.insert(s.users).values({ email: "owner@example.test", role: "admin" }).returning();

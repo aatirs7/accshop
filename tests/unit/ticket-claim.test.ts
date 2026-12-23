@@ -169,6 +169,13 @@ describe("everyone else", () => {
     await expect(db.update(s.unitDistributions).set({ state: "claimed", claimedAt: new Date(), claimedDiscordId: PERSON.kim, claimedName: "Kim", accessEndsAt: new Date() }).where(eq(s.unitDistributions.id, sendId))).rejects.toThrow();
   });
 
+  test("the only function that decrypts checks the person itself, before and after the claim", async () => {
+    const as = async (id: string) => openUnitForStudent(db, { noticeTokenHash: hashToken(token), sessionTokenHash: hashToken((await startClaimSession(db, token, { id, name: "Someone" }))!.sessionToken) });
+    expect(await as(PERSON.kim)).toEqual({ ok: false, reason: "wrong" });
+    expect(await as(PERSON.sam)).toMatchObject({ ok: true, first: true });
+    expect(await as(PERSON.kim)).toEqual({ ok: false, reason: "wrong" });
+  });
+
   test("not signed in, a made-up session, and a sign-in for another unit", async () => {
     expect(await open()).toEqual({ ok: false, state: "signin" });
     h.jar.set("acc_claim", randomBytes(32).toString("base64url"));

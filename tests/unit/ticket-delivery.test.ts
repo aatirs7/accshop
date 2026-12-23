@@ -89,6 +89,7 @@ describe("the ticket list", () => {
     w.discord.intercept = (_, p) => (p === `/channels/${broken}/messages` ? new Response("{}", { status: 500 }) : null);
     const r = await listTickets(db, deps(), w.ana, { slotId: unit });
     if (!r.ok) throw new Error(r.error);
+    expect(r.tickets.map((t) => t.canPick)).toEqual([true, false, false, false]);
     const by = new Map(r.tickets.map((t) => [t.channelId, t]));
     expect(by.get(w.tickets.sam)).toMatchObject({ canPick: true, note: null });
     expect(by.get(w.tickets.kim)).toMatchObject({ canPick: false, note: expect.stringContaining("confirm") });

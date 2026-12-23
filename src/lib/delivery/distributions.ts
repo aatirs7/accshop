@@ -166,6 +166,8 @@ export async function listTickets(db: Database, deps: Pick<DeliveryDeps, "reader
       return { channelId: channel.id, ticket: channel.name.slice(0, 100), openedAt: new Date(0).toISOString(), student: null, username: null, idEnd: null, canPick: false, note: "Discord did not answer for this ticket. Search again in a minute.", otherUnits: 0, sameAsOriginal: false };
     }
   });
+  // The ones that can be chosen come first on the page.
+  tickets.sort((a, b) => Number(b.canPick) - Number(a.canPick));
   return { ok: true, tickets, total: all.length, page, pages };
 }
 
