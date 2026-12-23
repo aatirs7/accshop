@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { portalOpenUnit } from "@/actions/portal";
 import { MASK } from "@/lib/inventory/shared";
@@ -10,9 +11,12 @@ import { Button } from "@/components/ui/button";
 const HIDE_AFTER_MS = 5 * 60 * 1000;
 
 /**
- * One unit's sign-in details, hidden until the member asks. The page itself
- * never contains a value: they arrive only from the server action, are kept
- * in this component's memory and go away on hide or leaving the page.
+ * One unit's sign-in details, opened by opening this page. The page itself
+ * never contains a value: once it is really open in the member's browser it
+ * asks the server action, which checks and records every open. A link to the
+ * page, a page load ahead of time or the server's own render asks for nothing.
+ * Values are kept in this component's memory only and go away on hide, after
+ * HIDE_AFTER_MS or on leaving the page, and then come back only on a press.
  * With no `slotId` (the owner's preview) nothing can be opened.
  */
 export function UnitDetails({ slotId, fields }: { slotId: string | null; fields: { field: string; label: string }[] }) {
@@ -26,15 +30,43 @@ export function UnitDetails({ slotId, fields }: { slotId: string | null; fields:
     return () => clearTimeout(t);
   }, [values]);
 
-  const open = () => {
+  // Counts up on every ask and on leaving, so a late answer is dropped.
+  const turn = useRef(0);
+  const open = useCallback(() => {
     if (!slotId) return;
+    const mine = ++turn.current;
     start(async () => {
       setError(null);
-      const r = await portalOpenUnit(slotId);
+      const r = await portalOpenUnit(slotId).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Check your connection and try again." }));
+      if (mine !== turn.current) return;
       if (r.ok) setValues(Object.fromEntries(r.fields.map((f) => [f.field, f.value])));
       else setError(r.error);
     });
-  };
+  }, [slotId]);
+
+  // Opening the page is the access action: one ask, once the page is truly on screen.
+  const asked = useRef(false);
+  useEffect(() => {
+    const first = () => {
+      if (asked.current) return;
+      asked.current = true;
+      open();
+    };
+    if (!(document as Document & { prerendering?: boolean }).prerendering) return first();
+    document.addEventListener("prerenderingchange", first, { once: true });
+    return () => document.removeEventListener("prerenderingchange", first);
+  }, [open]);
+
+  // A browser can keep a left page whole for its Back button. Never with values on it.
+  useEffect(() => {
+    const leave = () => {
+      turn.current++;
+      flushSync(() => setValues(null));
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, []);
+
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
