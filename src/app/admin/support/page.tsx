@@ -9,6 +9,7 @@ import { botConfigured, guildChannels } from "@/lib/support/discord";
 import { categoryHealth } from "@/lib/support/eligibility";
 import { CATEGORY_LABELS } from "@/lib/support/ai";
 import { MetricCard } from "@/components/crm/metric-card";
+import { deliverySetupVisible } from "@/lib/delivery/config";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
 import { CategoryNotice } from "@/components/crm/support/category-notice";
 import { DraftCard, ModeSwitch, OpenTickets, SyncServersButton } from "@/components/crm/support/support-controls";
@@ -99,6 +100,15 @@ export default async function SupportPage() {
             <Link href="/admin/support/tickets" className="underline-offset-2 hover:underline">
               ticket preview
             </Link>
+            {deliverySetupVisible() && (
+              <>
+                {" "}
+                ·{" "}
+                <Link href="/admin/support/delivery" className="underline-offset-2 hover:underline">
+                  ticket delivery
+                </Link>
+              </>
+            )}
           </p>
           <Suspense fallback={null}>
             <Categories server={server} />

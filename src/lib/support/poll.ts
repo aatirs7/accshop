@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { supportDrafts, supportKnowledge, supportMessages, supportServers, supportTickets } from "@/lib/db/schema";
 import { env } from "@/lib/env";
+import { deliveryNoticeIds, unitSentInTicket } from "@/lib/delivery/notice";
 import { sendPushToAdmins } from "@/lib/push/send";
 import { ALWAYS_HUMAN, CATEGORY_LABELS, decide, suggestLesson, type TranscriptLine } from "./ai";
 import { botConfigured, botUser, channelMessages, displayName, dmUser, guildChannels, guildMember, sendMessage, type DiscordMessage } from "./discord";
@@ -189,13 +190,17 @@ async function sweepServer(server: Server, botId: string, knowledge: Awaited<Ret
 
 export async function ingest(
   ticket: Ticket,
-  msgs: DiscordMessage[],
+  read: DiscordMessage[],
   botId: string,
   server: Server,
   rolesOf: (id: string) => Promise<string[]>,
   report: PollReport,
 ): Promise<Ticket> {
-  if (!msgs.length) return ticket;
+  if (!read.length) return ticket;
+  // A unit delivery notice is not part of the conversation: it never names the
+  // student, is never stored, and never reaches the AI. Reading still moves past it.
+  const notices = await deliveryNoticeIds(db, read, botId);
+  const msgs = notices.size ? read.filter((m) => !notices.has(m.id)) : read;
   let openerId = ticket.openerId;
   let openerName = ticket.openerName;
   if (!openerId) {
@@ -261,8 +266,8 @@ export async function ingest(
     report.newMessages += inserted.length;
   }
 
-  const last = msgs[msgs.length - 1];
-  const patch: Partial<Ticket> = { lastMessageId: last.id, lastActivityAt: new Date(last.timestamp), openerId, openerName };
+  const last = msgs.at(-1);
+  const patch: Partial<Ticket> = { lastMessageId: read[read.length - 1].id, ...(last ? { lastActivityAt: new Date(last.timestamp) } : {}), openerId, openerName };
   if (staffReplied) {
     Object.assign(patch, { humanJoined: true, aiPaused: true, pauseReason: "A team member replied" });
     await db.update(supportDrafts).set({ status: "superseded" }).where(and(eq(supportDrafts.ticketId, ticket.id), eq(supportDrafts.status, "pending")));
@@ -334,11 +339,17 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
     images = [];
   }
 
+  // In a ticket a unit was sent to, a screenshot may show its sign-in details:
+  // it never goes to the AI, and a person looks at it instead. Not knowing
+  // counts as yes. While claims are closed on the server this asks nothing.
+  const heldBack = env.UNIT_CLAIMS === "on" && images.length > 0 && (await unitSentInTicket(db, ticket.channelId).catch(() => true));
+  if (heldBack) images = [];
+
   const d = await decide(knowledge, lines, images);
   if (!d) return;
   report.decisions++;
 
-  const mustEscalate = d.action === "escalate" || ALWAYS_HUMAN.has(d.category);
+  const mustEscalate = heldBack || d.action === "escalate" || ALWAYS_HUMAN.has(d.category);
   const summary = d.summary || ticket.summary;
   if (d.action === "no_reply" && !mustEscalate) {
     await db.insert(supportDrafts).values({ ticketId: ticket.id, replyToMessageId: last.discordMessageId, body: "", status: "superseded", category: d.category, reason: "Nothing to answer" }).onConflictDoNothing();
@@ -352,7 +363,7 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
   // answer (escalation, unsure, or a reply that touches a login), it says a
   // person is taking over and the ticket waits for the team.
   const handOff = server.mode === "auto" && !canAuto;
-  const why = mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null;
+  const why = heldBack ? "Needs you: a screenshot that may show a unit's details" : mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null;
   const body = handOff ? HANDOFF_MESSAGE : d.reply;
   const [draft] = await db
     .insert(supportDrafts)

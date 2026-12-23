@@ -84,6 +84,18 @@ const envSchema = z.object({
   // The archive inside the partner portal, each organization seeing its own.
   // OFF unless exactly "on", and it needs PARTNER_PORTAL too.
   HISTORICAL_ARCHIVE_PORTAL: z.string().default(""),
+
+  // Ticket delivery. Three separate switches, each OFF unless exactly "on"
+  // here AND switched on in the database (src/lib/delivery/config.ts).
+  // Saving the owner's confirmation for unclear tickets, and the nightly comparison:
+  TICKET_COMPARISON: z.string().default(""),
+  // The student's claim page, and posting the notice in the ticket:
+  UNIT_CLAIMS: z.string().default(""),
+  // The partner's Distribute action (also needs PARTNER_PORTAL and UNIT_CLAIMS):
+  PARTNER_DISTRIBUTION: z.string().default(""),
+  // "Sign in with Discord" on the claim page. Without both it stays closed.
+  DISCORD_CLIENT_ID: z.string().optional(),
+  DISCORD_CLIENT_SECRET: z.string().optional(),
   // A sender used ONLY for portal sign-in codes, so switching portal codes on
   // does not switch on every other email the shop can send. Falls back to
   // nothing: RESEND_API_KEY is deliberately not reused.

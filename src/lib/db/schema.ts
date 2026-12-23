@@ -1707,6 +1707,210 @@ export const supportKnowledge = pgTable(
   (t) => [index("support_knowledge_status_idx").on(t.status)],
 );
 
+// ---------------------------------------------------------------------------
+// Ticket delivery: a partner sends a unit it received to one student's ticket.
+// Everything here is unused until its switches are on (src/lib/delivery/config.ts).
+// No row in these tables ever holds a sign-in detail, a link or a plain token.
+// ---------------------------------------------------------------------------
+
+/** The database half of each switch. No row means off. */
+export const deliverySwitches = pgTable(
+  "delivery_switches",
+  {
+    key: text("key").primaryKey(),
+    enabled: boolean("enabled").notNull().default(false),
+    updatedByUserId: text("updated_by_user_id").references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [check("delivery_switches_key_ck", sql`${t.key} in ('comparison', 'claims', 'distribution')`)],
+);
+
+/** Which Discord ticket categories belong to which partner. One partner per category, several categories per partner. */
+export const partnerTicketCategories = pgTable(
+  "partner_ticket_categories",
+  {
+    categoryId: text("category_id").primaryKey(),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => supportServers.id),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    assignedByUserId: text("assigned_by_user_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("partner_ticket_categories_partner_idx").on(t.partnerId)],
+);
+
+/** What the last comparison saw for one ticket: ids and permissions as a fingerprint, never message text. */
+export const ticketEvidence = pgTable(
+  "ticket_evidence",
+  {
+    channelId: text("channel_id").primaryKey(),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => supportServers.id),
+    ticketName: text("ticket_name").notNull(),
+    // ready | confirm | waiting | left | no, as src/lib/support/eligibility.ts decides. Null until read once.
+    state: text("state"),
+    reason: text("reason"),
+    studentId: text("student_id"),
+    studentName: text("student_name"),
+    evidenceHash: text("evidence_hash"),
+    result: text("result").notNull(),
+    // What went wrong the last time, as a status only. Never a name or a message.
+    error: text("error"),
+    failures: integer("failures").notNull().default(0),
+    checkedAt: timestamp("checked_at", { withTimezone: true, mode: "date" }).notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [
+    index("ticket_evidence_server_idx").on(t.serverId, t.checkedAt),
+    check("ticket_evidence_result_ck", sql`${t.result} in ('new', 'same', 'changed', 'closed', 'hidden', 'moved', 'failed')`),
+  ],
+);
+
+/**
+ * The owner said who an unclear ticket belongs to. It stands only while the
+ * ticket's evidence is exactly what the owner was looking at. Rows are ended,
+ * never deleted, so who confirmed what stays on record.
+ */
+export const ticketConfirmations = pgTable(
+  "ticket_confirmations",
+  {
+    id: id(),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => supportServers.id),
+    channelId: text("channel_id").notNull(),
+    discordUserId: text("discord_user_id").notNull(),
+    discordName: text("discord_name").notNull(),
+    evidenceHash: text("evidence_hash").notNull(),
+    // Why the ticket was unclear at that moment.
+    reason: text("reason").notNull(),
+    confirmedByUserId: text("confirmed_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true, mode: "date" }),
+    endedReason: text("ended_reason"),
+    endedByUserId: text("ended_by_user_id").references(() => users.id),
+  },
+  (t) => [
+    uniqueIndex("ticket_confirmations_active_uq").on(t.channelId).where(sql`${t.endedAt} is null`),
+    check("ticket_confirmations_ended_ck", sql`(${t.endedAt} is null) = (${t.endedReason} is null)`),
+    check("ticket_confirmations_reason_ck", sql`${t.endedReason} is null or ${t.endedReason} in ('revoked', 'evidence_changed', 'confirmed_again')`),
+  ],
+);
+
+/** One line per comparison run. Counts only. */
+export const ticketComparisonRuns = pgTable(
+  "ticket_comparison_runs",
+  {
+    id: id(),
+    // "nightly" | "owner"
+    trigger: text("trigger").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
+    counts: jsonb("counts").$type<Record<string, number>>(),
+    // Servers that could not be read at all, as statuses only.
+    errors: jsonb("errors").$type<string[]>(),
+  },
+  (t) => [index("ticket_comparison_runs_started_idx").on(t.startedAt)],
+);
+
+/**
+ * One unit sent to one student. The database allows one live send per unit,
+ * and none ever again once a student has opened it. The claim link's token is
+ * kept only as a SHA-256. "Claimed" cannot be stored without the chosen
+ * student's own Discord id, and "notified" not without Discord's message id.
+ */
+export const unitDistributions = pgTable(
+  "unit_distributions",
+  {
+    id: id(),
+    slotId: text("slot_id")
+      .notNull()
+      .references(() => accountSlots.id),
+    // The account that was in the unit when it was sent. If the unit is given another one, the link stops.
+    stockAccountId: text("stock_account_id")
+      .notNull()
+      .references(() => stockAccounts.id),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => supportServers.id),
+    channelId: text("channel_id").notNull(),
+    ticketName: text("ticket_name").notNull(),
+    recipientDiscordId: text("recipient_discord_id").notNull(),
+    // Display name when the ticket was picked. A label only, never evidence.
+    recipientName: text("recipient_name").notNull(),
+    evidenceHash: text("evidence_hash").notNull(),
+    // Set when the owner had confirmed the student.
+    confirmationId: text("confirmation_id").references(() => ticketConfirmations.id),
+    state: text("state").notNull().default("selected"),
+    // Made in the browser once per confirm, so a double click is one send.
+    requestKey: text("request_key").notNull(),
+    // The send on the original unit, when this unit is its replacement.
+    originalDistributionId: text("original_distribution_id"),
+    createdByMemberId: text("created_by_member_id")
+      .notNull()
+      .references(() => partnerMembers.id),
+    createdAt: createdAt(),
+    noticeTokenHash: text("notice_token_hash").notNull().unique(),
+    noticeStartedAt: timestamp("notice_started_at", { withTimezone: true, mode: "date" }),
+    noticeMessageId: text("notice_message_id").unique(),
+    // A status only, for example "Discord answered 403".
+    noticeError: text("notice_error"),
+    notifiedAt: timestamp("notified_at", { withTimezone: true, mode: "date" }),
+    // The first opening must happen before this.
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true, mode: "date" }),
+    claimedDiscordId: text("claimed_discord_id"),
+    claimedName: text("claimed_name"),
+    // After the first opening, the student can open it again until this.
+    accessEndsAt: timestamp("access_ends_at", { withTimezone: true, mode: "date" }),
+    endedAt: timestamp("ended_at", { withTimezone: true, mode: "date" }),
+    // partner | accshopp | confirmation_revoked | not_sent | not_opened
+    endedReason: text("ended_reason"),
+    endedByMemberId: text("ended_by_member_id").references(() => partnerMembers.id),
+    endedByUserId: text("ended_by_user_id").references(() => users.id),
+  },
+  (t) => [
+    uniqueIndex("unit_distributions_live_uq")
+      .on(t.slotId)
+      .where(sql`${t.state} in ('selected', 'notifying', 'notified', 'claimed') or ${t.claimedAt} is not null`),
+    uniqueIndex("unit_distributions_request_uq").on(t.partnerId, t.requestKey),
+    index("unit_distributions_partner_idx").on(t.partnerId, t.createdAt),
+    index("unit_distributions_channel_idx").on(t.channelId),
+    check("unit_distributions_state_ck", sql`${t.state} in ('selected', 'notifying', 'notified', 'claimed', 'failed', 'expired', 'revoked')`),
+    check("unit_distributions_notified_ck", sql`(${t.notifiedAt} is null) = (${t.noticeMessageId} is null) and (${t.state} <> 'notified' or ${t.notifiedAt} is not null)`),
+    check(
+      "unit_distributions_claimed_ck",
+      sql`(${t.state} <> 'claimed' or ${t.claimedAt} is not null) and num_nonnulls(${t.claimedAt}, ${t.claimedDiscordId}, ${t.claimedName}, ${t.accessEndsAt}) in (0, 4) and (${t.claimedDiscordId} is null or ${t.claimedDiscordId} = ${t.recipientDiscordId})`,
+    ),
+  ],
+);
+
+/** A student who signed in with Discord, for one send only and a short time. Only the token's SHA-256 is stored. */
+export const unitClaimSessions = pgTable(
+  "unit_claim_sessions",
+  {
+    id: id(),
+    distributionId: text("distribution_id")
+      .notNull()
+      .references(() => unitDistributions.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    discordUserId: text("discord_user_id").notNull(),
+    discordName: text("discord_name").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("unit_claim_sessions_distribution_idx").on(t.distributionId, t.createdAt)],
+);
+
 
 /**
  * Card checkout settings, one row per processor (only "blitz" today). Secrets

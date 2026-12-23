@@ -3,27 +3,15 @@ import { db } from "@/lib/db";
 import { supportServers, supportTickets } from "@/lib/db/schema";
 import { botUser, channelMessages, DiscordError, displayName, guildChannels, guildMember, type DiscordChannel } from "./discord";
 import { categoryHealth, isTicketName, judge, openingMessage, type TicketState } from "./eligibility";
+import { born, failure, inTurn, pool } from "./reading";
+
+export { failure };
 
 /** Stage A, owner only. Every Discord call here is a read. Nothing is saved, sent or changed. */
 export const PAGE_SIZE = 10;
 /** "unread" is a ticket Discord did not answer for. It is shown as that and never counted as anything else. */
 export type RowState = TicketState | "unread";
 export type PreviewRow = { channelId: string; name: string; category: string; openedAt: number; student: string | null; state: RowState; reason: string };
-
-/** What went wrong, for the log: never a name, an id or an address. */
-export const failure = (e: unknown) => (e instanceof DiscordError ? `Discord answered ${e.status}` : e instanceof Error ? e.name : "unknown");
-
-/** Discord limits how fast people may be looked up, so lookups wait for each other. */
-function inTurn() {
-  let last: Promise<unknown> = Promise.resolve();
-  return <T,>(fn: () => Promise<T>): Promise<T> => {
-    const next = last.then(fn, fn);
-    last = next.catch(() => {});
-    return next;
-  };
-}
-
-const born = (id: string) => Number((BigInt(id) >> BigInt(22)) + BigInt(1420070400000));
 
 async function setup(serverId: string) {
   const [server] = await db.select().from(supportServers).where(eq(supportServers.id, serverId));
@@ -66,18 +54,6 @@ async function row(s: Setup, c: DiscordChannel): Promise<PreviewRow> {
     console.error("ticket preview, one ticket not read:", failure(e));
     return { channelId: c.id, name: c.name, category: s.channels.find((x) => x.id === c.parent_id)?.name ?? "", openedAt: born(c.id), student: null, state: "unread", reason: "Discord did not answer for this ticket. Open the page again to retry" };
   }
-}
-
-async function pool<T, R>(list: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  let i = 0;
-  await Promise.all(Array.from({ length: Math.min(size, list.length) }, async () => {
-    while (i < list.length) {
-      const k = i++;
-      out[k] = await fn(list[k]);
-    }
-  }));
-  return out;
 }
 
 /** One page of tickets, newest first. Students are looked up only for the rows shown. */

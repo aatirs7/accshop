@@ -36,6 +36,13 @@ const ACTION_LABEL: Record<string, string> = {
   "unit.received": "Unit handed over by ACCSHOPP",
   "unit.details_opened": "Opened a unit's sign-in details",
   "unit.updated": "Updated a unit's details",
+  "unit.student_selected": "Picked a student for a unit",
+  "unit.student_notified": "Student notified in their ticket",
+  "unit.send_failed": "Notice could not be sent",
+  "unit.send_expired": "Unit not opened in time",
+  "unit.send_revoked": "Stopped a unit's link",
+  "unit.claimed": "Opened the unit for the first time",
+  "unit.claim_reopened": "Opened the unit again",
   "portal.brand_set": "Portal name or colour changed by ACCSHOPP",
 };
 
@@ -73,7 +80,11 @@ export async function portalActivity(db: Database, viewer: PortalViewer, limit =
         ? "ACCSHOPP"
         : e.actorKind === "member" && e.actorMemberId
           ? names.get(e.actorMemberId) ?? "A former member"
-          : subject ?? "Sign-in";
+          : e.action.startsWith("unit.claim")
+            ? "Student"
+            : e.entityType === "unit"
+              ? "Ticket delivery"
+              : subject ?? "Sign-in";
     return {
       id: e.id,
       when: e.createdAt,

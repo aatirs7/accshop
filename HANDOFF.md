@@ -21,9 +21,9 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
-## "How did you hear about us?" at checkout (2026-12-23, needs its migration)
+## "How did you hear about us?" at checkout (2026-12-23, migration 0033)
 
-Built on branch `claude/checkout-source`, not released. No switch: it is on once deployed.
+No switch: it is on once deployed.
 
 - One optional list on the retail checkout, "Skip this" by default. Never shown to an approved partner, on `/pay/w` or in the portal. An answer sent by a partner anyway is ignored.
 - `HEARD_FROM` in `src/lib/sources/constants.ts` maps each answer to an existing channel and platform. The database checks the same keys, so a new answer needs a migration.
@@ -43,6 +43,21 @@ The owner approved a private connection for their own ChatGPT: reads, and four e
 - **Audit:** the usual `audit_logs` rows and order history, by the owner, with `via: connector`.
 - **Migration 0032** only creates five `connector_*` tables. Nothing old reads them.
 - **Tests:** `tests/unit/connector.test.ts`.
+
+## Partner ticket delivery (2026-12-23, migration 0035, ALL OFF)
+
+A partner sends a received unit to a student's Discord ticket, and only that student can open it. Built and tested with invented data on branch `claude/ticket-delivery`; never run against the real Discord server or the live database.
+
+- **Switches** (`src/lib/delivery/config.ts`): each needs an environment value of exactly `on` AND a row in `delivery_switches` that the owner turns on at `/admin/support/delivery`. `TICKET_COMPARISON` (nightly comparison, owner confirmation), `UNIT_CLAIMS` (claim page and notices), `PARTNER_DISTRIBUTION` (the Distribute button; also needs `PARTNER_PORTAL` and claims). Off: new routes are not found and nothing new shows. The one exception is `/admin/support/delivery-preview`, admin only, invented data, no database and no Discord.
+- **Turn on in this order:** comparison, claims, distribution. **Turn off in reverse,** on the owner page first. Keep `UNIT_CLAIMS=on` in the environment after real sends: with it off the support bot no longer holds back screenshots in tickets where a unit was sent.
+- **Discord sign-in:** `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, redirect address `APP_URL` + `/api/claim/callback`, scope `identify` only. The bot needs View Channel, Read Message History and Send Messages in the ticket categories.
+- **Categories:** a partner sees only tickets in the categories assigned to it on the owner page. Assign the overflow category too.
+- **Cron:** `/api/cron/tickets` checks `CRON_SECRET`, then its switch. NOT scheduled. To schedule it add `{ "path": "/api/cron/tickets", "schedule": "37 8 * * *" }` to `vercel.json`.
+- **States:** selected, notifying, notified, claimed, failed, expired, revoked. One live send per unit and never another after a claim, both by unique index. Notified for 72 hours, open again for 24 hours after the claim. Only a claim makes a unit distributed. A notice whose answer was lost stays "notifying" until the ticket is read again; it is never sent twice.
+- **Owner confirmation** stands only while the ticket's evidence (ids and permissions, never names or messages) is the same. Whatever ends it also stops an unopened send that relied on it (`endConfirmation`). A change is noticed when the ticket is next read: the nightly run, a partner's list, or a send. Not at the claim itself.
+- **Claim:** the link is a random token kept as a SHA-256; opening it changes nothing. "Show my details" checks the Discord ID, server membership, state, payment, handover and the account again, then decrypts, claims and writes the audit row in one transaction (`openUnitForStudent`). The partner's own access ends there.
+- **Support bot:** notices are recognised by their stored link and are never read, stored or sent to the AI. With `UNIT_CLAIMS=on`, a screenshot in a ticket with a sent unit goes to a person, also when that can't be checked.
+- **Tests:** `tests/unit/ticket-delivery.test.ts`, `ticket-claim`, `ticket-support-bot`, `ticket-delivery-admin`, on a stand-in for Discord at the level of web requests.
 
 ## Sale sources (2026-12-23, needs migration 0031)
 
