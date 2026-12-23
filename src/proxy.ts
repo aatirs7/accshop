@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AFF_COOKIE, affCookieOptions, cleanAffCode } from "@/lib/affiliate-ref";
+import { SRC_COOKIE, SRC_PARAM, readLanding, srcCookieOptions } from "@/lib/sources/touch";
 
 /**
  * Cheap early redirect for unauthenticated visitors. This only checks cookie
@@ -12,19 +13,35 @@ export function proxy(request: NextRequest) {
   // Checkout re-validates the code, so nothing is trusted from the cookie.
   if (!request.nextUrl.pathname.startsWith("/dashboard")) {
     const code = cleanAffCode(request.nextUrl.searchParams.get("code"));
+    // Where the visit came from, for reporting only (src/lib/sources/touch.ts).
+    // Its cookie is its own: it never changes the affiliate one or ?ref=.
+    const landing = readLanding({
+      method: request.method,
+      path: request.nextUrl.pathname,
+      params: request.nextUrl.searchParams,
+      header: (name) => request.headers.get(name),
+      cookie: request.cookies.get(SRC_COOKIE)?.value,
+      affiliateCode: code !== null,
+    });
+    const withLanding = (res: NextResponse) => {
+      if (landing.cookie) res.cookies.set(SRC_COOKIE, landing.cookie, srcCookieOptions);
+      return res;
+    };
     // Checkout reads ?code= itself, so leave that URL alone.
-    if (!code || request.nextUrl.pathname.startsWith("/checkout")) {
+    const keepCode = !code || request.nextUrl.pathname.startsWith("/checkout");
+    if (keepCode && !landing.strip) {
       const res = NextResponse.next();
       if (code) res.cookies.set(AFF_COOKIE, code, affCookieOptions);
-      return res;
+      return withLanding(res);
     }
-    // Store the tag on a redirect to the same page minus ?code=, because a
+    // Store the tag on a redirect to the same page minus ?code= (and ?src=), because a
     // page that redirects on its own (/accounts does) would drop the cookie.
     const clean = request.nextUrl.clone();
-    clean.searchParams.delete("code");
+    if (!keepCode) clean.searchParams.delete("code");
+    if (landing.strip) clean.searchParams.delete(SRC_PARAM);
     const res = NextResponse.redirect(clean);
-    res.cookies.set(AFF_COOKIE, code, affCookieOptions);
-    return res;
+    if (code) res.cookies.set(AFF_COOKIE, code, affCookieOptions);
+    return withLanding(res);
   }
 
   const hasSession =

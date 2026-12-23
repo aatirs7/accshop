@@ -14,6 +14,8 @@ export async function GET(req: Request): Promise<Response> {
   const access = feedAccess(req.headers.get("authorization"), env.ASID_FEED_SECRET);
   if (access === "closed") return Response.json({ error: "Feed not configured" }, { status: 503, headers });
   if (access === "unauthorized") return Response.json({ error: "Unauthorized" }, { status: 401, headers });
-  const [{ db }, { asidFeed }] = await Promise.all([import("@/lib/db"), import("@/lib/feeds/asid")]);
-  return Response.json(await asidFeed(db), { headers });
+  const [{ db }, { SOURCES_HEADER, SOURCES_V1, asidFeed, asidFeedWithSources }] = await Promise.all([import("@/lib/db"), import("@/lib/feeds/asid")]);
+  // The receiver refuses fields it doesn't know, so sales by source are sent only when asked for.
+  const wantsSources = req.headers.get(SOURCES_HEADER) === SOURCES_V1;
+  return Response.json(await (wantsSources ? asidFeedWithSources(db) : asidFeed(db)), { headers });
 }

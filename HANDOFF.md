@@ -21,6 +21,19 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Sale sources (2026-12-23, needs migration 0031)
+
+Aashir approved recording where each NEW sale came from. Reporting only: no price, credit, commission, stock or total reads it. On branch `claude/sale-source`, not released yet.
+
+- **Migration 0031** only creates `sale_sources` (one row per sale, on exactly one of site order, bulk sale or manual order; unique; goes when the sale is deleted) and `source_tags` (the owner's tracked links). No backfill: an older sale has no row, reads "Not recorded", and can't be given one.
+- **Channel** (last touch counted, first kept beside it), **platform**, **link**, **how it is known**. Buyer type, repeat status and payment method are worked out from the sale (`src/lib/sources/report.ts`), never stored, except when a site order is moved to bulk: its payment method and buyer id are kept on the row because the order is gone.
+- **Tracked links:** `/accounts?src=live-7k3mq9`, made on `/admin/sources`; tags are random, names stay in admin. The proxy keeps first and last touch in the cookie `acc_src` (90 days) and reloads without `?src=`. A plain visit is written only when nothing is stored. "Website" needs `Sec-Fetch-Site: none`, no referrer and no `ref`, `code`, `utm_` or click id on the address; anything else is Unknown. The affiliate cookie and `?ref=` are not touched. Tags are checked against the list at checkout.
+- **Saved** in the order's own transaction behind a savepoint, so a problem never stops checkout or a payment link. Credited referrals read "Referral"; payment links, portal orders and site orders at a partner price with no tracked link read "Wholesale relationship".
+- **Owner corrections** on the order page and the manual and bulk forms, audited as `sale_source.updated` in the same transaction.
+- **ASID feed:** `sources` is added only when the request has `x-asid-accept: sources-1`; without it the output is unchanged. Example: `tests/fixtures/asid-feed.sources-1.json`. Splits run the Overview's own calculation on its own orders, so they add up to its totals. Sales from before 2026-12-17 22:00 UTC are one "older" amount ("not_recorded" by channel).
+- **Waiting on the owner:** a checkout question, reminders for unknown sources. The `/accounts?ref=` issue is separate and was left alone.
+- **Tests:** `tests/unit/sale-source*.test.ts`.
+
 ## Old delivery sheet dry run and ticket preview (2026-12-23, no migration)
 
 - `/admin/partners/historical`: the owner drops a cleaned CSV per tab. `src/lib/historical/sheet.ts` accepts only the five approved headings, refuses anything that looks like a login, and never repeats the refused text. It runs in the browser first, then again on the server. The report is made in a read only database transaction and nothing is saved. There is no import.

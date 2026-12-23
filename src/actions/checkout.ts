@@ -4,6 +4,8 @@ import { resolveCredit } from "@/lib/orders/credit";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
+import { SRC_COOKIE } from "@/lib/sources/touch";
+import { insertSourceSafely, sourceAtCheckout } from "@/lib/sources/store";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -141,29 +143,44 @@ export async function startCheckout(
   const appliedPromoCode = discountCents > 0 ? promoInput : null;
   const totalCents = subtotalCents - discountCents;
 
+  // Where the sale came from, for reporting only: it reads the credit decided
+  // above and changes nothing about it. The form fills in a code that came
+  // from a link, so a code only counts as typed when it isn't that one.
+  const jar = await cookies();
+  const saleSource = await sourceAtCheckout(db, {
+    cookie: jar.get(SRC_COOKIE)?.value,
+    referred: source === "referral",
+    codeTyped: Boolean(typedCode) && typedCode === attributedCode && typedCode !== cleanAffCode(jar.get(AFF_COOKIE)?.value),
+    partnerPrice: price.wholesale,
+  });
+
   let order;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      [order] = await db
-        .insert(orders)
-        .values({
-          orderCode: generateOrderCode(),
-          userId,
-          partnerId,
-          affiliateId,
-          referralCode: attributedCode,
-          productId: product.id,
-          quantity,
-          unitPriceCents,
-          variantId: variant?.id ?? null,
-          variantLabel: variant?.label ?? null,
-          discountCode: appliedPromoCode,
-          discountCents,
-          totalCents,
-          paymentMethod: method,
-          source,
-        })
-        .returning();
+      order = await db.transaction(async (tx) => {
+        const [made] = await tx
+          .insert(orders)
+          .values({
+            orderCode: generateOrderCode(),
+            userId,
+            partnerId,
+            affiliateId,
+            referralCode: attributedCode,
+            productId: product.id,
+            quantity,
+            unitPriceCents,
+            variantId: variant?.id ?? null,
+            variantLabel: variant?.label ?? null,
+            discountCode: appliedPromoCode,
+            discountCents,
+            totalCents,
+            paymentMethod: method,
+            source,
+          })
+          .returning();
+        await insertSourceSafely(tx, { kind: "order", id: made.id }, saleSource, null);
+        return made;
+      });
       break;
     } catch (err) {
       if (attempt === 2) throw err; // order-code collision is ~1e-9; retry twice

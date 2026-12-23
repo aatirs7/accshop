@@ -1,12 +1,14 @@
 "use client";
 
-import { useId, useRef, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { addManualOrder, updateManualOrder } from "@/actions/admin/manual-orders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { SourceDraft, TagOption } from "@/lib/sources/constants";
+import { SourceFields } from "./source-fields";
 
 function todayInputValue(): string {
   const d = new Date();
@@ -27,6 +29,8 @@ export type ManualOrderEntry = {
   supplierId: string | null;
   /** Logged before per-account stock: its profit is kept as typed, so there is nothing to estimate. */
   older: boolean;
+  /** Null: from before sources were recorded. */
+  source: SourceDraft | null;
 };
 
 export type SupplierOption = { id: string; name: string; defaultCostCents: number | null };
@@ -43,8 +47,12 @@ export function ManualOrderForm(props: {
   entry?: ManualOrderEntry;
   onSaved?: () => void;
   suppliers: SupplierOption[];
+  /** The owner's tracked links. */
+  tags: TagOption[];
 }) {
-  const { entry, onSaved, suppliers } = props;
+  const { entry, onSaved, suppliers, tags } = props;
+  // A saved form starts over at Unknown.
+  const [round, setRound] = useState(0);
   const older = entry?.older ?? false;
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -62,7 +70,10 @@ export function ManualOrderForm(props: {
             : await addManualOrder(fd);
           if (r.ok) {
             toast.success(entry ? "Order updated" : "Order added");
-            if (!entry) formRef.current?.reset();
+            if (!entry) {
+              formRef.current?.reset();
+              setRound((n) => n + 1);
+            }
             router.refresh();
             onSaved?.();
           } else {
@@ -178,6 +189,9 @@ export function ManualOrderForm(props: {
           defaultValue={entry?.notes ?? undefined}
           className="mt-1"
         />
+      </div>
+      <div className={entry ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
+        <SourceFields key={round} source={entry ? entry.source : undefined} tags={tags} />
       </div>
       <div className={entry ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
         <Button type="submit" size="sm" disabled={pending}>
