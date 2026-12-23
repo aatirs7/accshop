@@ -494,7 +494,7 @@ export { Refusal as SlotRefusal };
 
 /** Makes slots 1..count on a manual or bulk order; existing ones are kept. */
 export async function setUpSlots(
-  db: Database,
+  db: Db,
   input: { kind: "manual" | "bulk"; parentId: string; count: number },
 ): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
   const count = Math.floor(input.count);

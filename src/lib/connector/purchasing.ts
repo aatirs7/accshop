@@ -55,12 +55,15 @@ async function subjectOf(tx: Db, e: PurchasingEntry): Promise<Subject> {
     supplierId = p.supplierId;
     orderIds = p.poId ? [p.poId] : [];
   }
-  // These two locks hold off every other new order, delivery or payment for
-  // this supplier until the end: each of those points at one of these rows.
+  return { ...(await lockSupplier(tx, supplierId)), orderIds };
+}
+
+/** These two locks hold off every other new order, delivery or payment for this supplier until the end: each of those points at one of these rows. */
+export async function lockSupplier(tx: Db, supplierId: string): Promise<Omit<Subject, "orderIds">> {
   const [sup] = await tx.select({ name: suppliers.name }).from(suppliers).where(eq(suppliers.id, supplierId)).for("update");
   if (!sup) throw new ConnectorError("Supplier not found. Use list_suppliers to get its id.");
   await tx.select({ id: purchaseOrders.id }).from(purchaseOrders).where(eq(purchaseOrders.supplierId, supplierId)).orderBy(asc(purchaseOrders.id)).for("update");
-  return { supplierId, supplierName: sup.name, orderIds };
+  return { supplierId, supplierName: sup.name };
 }
 
 export const poColumns = {
@@ -75,14 +78,19 @@ export const poColumns = {
 export const orderSnaps = async (tx: Db, supplierId: string) =>
   snapshots(tx, await tx.select(poColumns).from(purchaseOrders).where(eq(purchaseOrders.supplierId, supplierId)).orderBy(asc(purchaseOrders.id)));
 
-/** A hash of the entry and of everything its totals depend on. */
-async function fingerprint(tx: Db, e: PurchasingEntry, s: Subject): Promise<string> {
-  const [supplier] = await tx.select({ active: suppliers.active }).from(suppliers).where(eq(suppliers.id, s.supplierId));
+/** Everything a supplier's totals depend on. */
+export async function supplierState(tx: Db, supplierId: string) {
+  const [supplier] = await tx.select({ active: suppliers.active }).from(suppliers).where(eq(suppliers.id, supplierId));
   const payments = await tx
     .select({ id: supplierPayments.id, po: supplierPayments.purchaseOrderId, kind: supplierPayments.kind, cents: supplierPayments.amountCents, on: supplierPayments.paidOn, reverses: supplierPayments.reversesId })
     .from(supplierPayments)
-    .where(eq(supplierPayments.supplierId, s.supplierId))
+    .where(eq(supplierPayments.supplierId, supplierId))
     .orderBy(asc(supplierPayments.id));
+  return { supplier, orders: await orderSnaps(tx, supplierId), payments };
+}
+
+/** A hash of the entry and of everything its totals depend on. */
+async function fingerprint(tx: Db, e: PurchasingEntry, s: Subject): Promise<string> {
   const extra: Record<string, unknown> = {};
   if (e.action === "delivery") {
     extra.stock = await tx
@@ -95,7 +103,7 @@ async function fingerprint(tx: Db, e: PurchasingEntry, s: Subject): Promise<stri
   if (e.action === "purchase_order") extra.orders = Number((await tx.select({ n: count() }).from(purchaseOrders))[0].n);
   // A reversal is dated the day it is saved.
   if (e.action === "reversal") extra.today = shopToday();
-  return hash(canonical({ e, supplier, orders: await orderSnaps(tx, s.supplierId), payments, ...extra }));
+  return hash(canonical({ e, ...(await supplierState(tx, s.supplierId)), ...extra }));
 }
 
 export type Totals = { supplier: Record<string, string | number>; orders: Record<string, string | number | boolean>[] };
@@ -297,9 +305,15 @@ async function describe(db: Database, e: PurchasingEntry, r: Run<Subject, Totals
     );
   }
   if (r.after.orders.some((o) => o.practice)) lines.push("This is a practice order, so it is left out of the supplier's totals.");
+  lines.push(...r.saved.warnings.map((w) => `Warning: ${w}`), ...position(r));
+  return lines;
+}
+
+/** Where the owner stands with the supplier, before and after. */
+export function position(r: Run<Subject, Totals>): string[] {
   const b = r.before.supplier;
   const a = r.after.supplier;
-  lines.push(...r.saved.warnings.map((w) => `Warning: ${w}`));
+  const lines: string[] = [];
   lines.push(`Before: paid ${b.paid}, payable ${b.payable}, unused advance ${b.unused_advance}, ${plural(Number(b.units_due), "unit")} due.`);
   lines.push(`After: paid ${a.paid}, payable ${a.payable}, unused advance ${a.unused_advance}, ${plural(Number(a.units_due), "unit")} due.`);
   return lines;

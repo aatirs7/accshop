@@ -33,7 +33,7 @@ export function parseSaleId(s: string): SaleRef {
   if (!key || (kind !== "site" && kind !== "bulk" && kind !== "manual")) throw new ConnectorError("That sale id is not right. Use list_sales to get it.");
   return { kind: kind === "site" ? "order" : kind, id: key };
 }
-const saleId = z.string().trim().min(3).max(80).describe("The sale_id from list_sales.");
+export const saleId = z.string().trim().min(3).max(80).describe("The sale_id from list_sales.");
 
 type Safe = Omit<OrderRow, "who" | "payToken" | "href" | "userId"> & { customer: string; userId: string | null };
 /** The Orders list without anything private. The page falls back to a buyer's email when there is no name; this never does. */
@@ -60,7 +60,7 @@ async function safeRows(db: Database, now: Date): Promise<Safe[]> {
   }));
 }
 /** A name typed as an email or a phone number is contact data, so it stays out. */
-function cleanName(s: string | null | undefined): string {
+export function cleanName(s: string | null | undefined): string {
   const t = (s ?? "").replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 200);
   return !t || t.includes("@") || (t.match(/\d/g) ?? []).length >= 7 ? NO_NAME : t;
 }
@@ -407,7 +407,7 @@ function warrantyText(w: ReturnType<typeof accountWarranty>): string {
 }
 
 /** The same profit the order's own page shows. Older sales keep the figure as it was entered. */
-async function profitOf(db: Database, ref: SaleRef) {
+export async function profitOf(db: Database, ref: SaleRef) {
   const fresh = (await newOrders(db)).find((o) => o.id === ref.id);
   if (fresh) return money(datedOrderProfit(fresh));
   const old = (await orderReconciliation(db, 5000)).find((o) => o.id === ref.id);
@@ -416,7 +416,7 @@ async function profitOf(db: Database, ref: SaleRef) {
 }
 
 /** Each account on a sale. account_id is what the delivery and cost tools take. */
-async function accountsOf(db: Database, ref: SaleRef) {
+export async function accountsOf(db: Database, ref: SaleRef) {
   if (ref.kind === "order") {
     const [o] = await db.select({ at: orders.createdAt, delivered: orders.deliveredAt }).from(orders).where(eq(orders.id, ref.id));
     const rows = await db

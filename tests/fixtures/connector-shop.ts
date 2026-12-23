@@ -34,10 +34,19 @@ export const PRIVATE = {
   poNotes: "sentinel-po-notes",
 };
 
+/** The migrations run once per test file; each shop starts from a copy of the result. */
+let blank: Promise<File | Blob> | undefined;
+async function emptyShop() {
+  const pg = new PGlite();
+  await migrate(drizzle(pg) as never, { migrationsFolder: "drizzle" });
+  const copy = await pg.dumpDataDir("none");
+  await pg.close();
+  return copy;
+}
+
 export async function makeShop(share: (db: Database) => void) {
-  const db = drizzle(new PGlite(), { schema: s }) as unknown as Database;
+  const db = drizzle(new PGlite({ loadDataDir: await (blank ??= emptyShop()) }), { schema: s }) as unknown as Database;
   share(db);
-  await migrate(db as never, { migrationsFolder: "drizzle" });
   const now = new Date();
   const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
   let n = 0;

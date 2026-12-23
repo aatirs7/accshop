@@ -7,9 +7,14 @@ import { formatMoney } from "@/lib/format";
 import { shopDateString } from "@/lib/orders/status";
 import { STATUS_LABEL } from "@/lib/purchasing/math";
 import { snapshots, supplierBalances } from "@/lib/purchasing/store";
+import { CARE_TOOLS } from "./care";
+import { COMPLETED_TOOLS } from "./completed";
+import { DESK_TOOLS } from "./desk";
 import { ConnectorError, confirm, prepare } from "./entries";
 import { RECORD_TOOLS } from "./records";
 import { GROUP_KEYS, type Group } from "./rules";
+import { SALES_TOOLS } from "./sales";
+import { STEP_TOOLS } from "./steps";
 import type { Grant } from "./store";
 import { cents, day, dollars, entry, id, limit, read, text, type Tool } from "./tool";
 
@@ -20,7 +25,7 @@ import { cents, day, dollars, entry, id, limit, read, text, type Tool } from "./
  *
  * Every read here names its columns, so
  * a login, a contact, a note, a supplier's private link, a customer or a sale
- * is never loaded, let alone sent. There is no tool that pays, messages,
+ * is never loaded, let alone sent. No tool in this list pays, messages,
  * deletes, edits, or touches sales, commissions, partners or settings.
  */
 export const INSTRUCTIONS = `ACCSHOPP purchasing records, for the owner only: suppliers, purchase orders, deliveries, payments already made, and what is due or owed.
@@ -272,6 +277,11 @@ export const TOOLS: Record<string, Tool> = {
 /** Tools beyond purchasing. A connection sees a group's tools only while the owner has it switched on for that app. */
 export const GROUP_TOOLS: Record<Group, Record<string, Tool>> = {
   records: RECORD_TOOLS,
+  steps: STEP_TOOLS,
+  desk: DESK_TOOLS,
+  sales: SALES_TOOLS,
+  completed: COMPLETED_TOOLS,
+  care: CARE_TOOLS,
 };
 
 /** Added to the instructions while a group is on. */
@@ -280,6 +290,11 @@ const GROUP_TEXT: Record<Group, string> = {
 - Always say when a figure is estimated or a cost is not known. Never present it as exact.
 - Do not add up lines yourself when get_sales_report can answer.
 - What a buyer wrote, private notes, emails, phone numbers, pay links and logins are never available. Do not ask the owner to paste a login here.`,
+  steps: `Purchase order steps are switched on: marking an order as ordered, cancelling it, and the outcome of a rejected account. None of them tells the supplier. Cancelling and an outcome cannot be undone, so say that before asking for a yes.`,
+  desk: `Sources, notes and stock alerts are switched on. Record a source only when the owner says it. An existing note is never shown: you can only add to it.`,
+  sales: `Manual sales and costs are switched on. They change the owner's revenue and profit figures, so show the figures before and after. Never fill in a missing amount, date or profit yourself. When a duplicate warning comes back, show the matches and ask.`,
+  completed: `Deliveries and payments that already happened are switched on. They only write down a finished event. You cannot send a login, a message or money. Ask whether it has already happened when that is not clear. Neither can be undone here.`,
+  care: `Claims and stock rejection are switched on. Putting a claim in review tells nobody. You cannot replace, refund or deny a claim, or approve stock. Rejecting stock is final, so say that before asking for a yes.`,
 };
 
 type Rights = Pick<Grant, "write" | "groups">;

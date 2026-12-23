@@ -2,9 +2,14 @@ import { and, eq } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import { connectorGrants, connectorPreviews } from "@/lib/db/schema";
 import type { Db } from "@/lib/purchasing/store";
+import { care, type CareEntry } from "./care";
+import { completed, type CompletedEntry } from "./completed";
+import { desk, type DeskEntry } from "./desk";
 import { ConnectorError, type Kind, type Run, type Saved } from "./kit";
 import { purchasing, type PurchasingEntry } from "./purchasing";
 import { PREVIEW_MS, canonical, hash, isSecret, newSecret, type Group } from "./rules";
+import { sales, type SalesEntry } from "./sales";
+import { steps, type StepEntry } from "./steps";
 import { clearOldPreviews, connectorAudit, ownerStands, switchedOn, type Grant } from "./store";
 
 export { ConnectorError } from "./kit";
@@ -18,7 +23,7 @@ export { MOVES_NO_MONEY } from "./purchasing";
  * again and keeps it only when both the records it starts from and the totals
  * it ends on are the ones the owner was shown.
  */
-export type Entry = PurchasingEntry;
+export type Entry = PurchasingEntry | StepEntry | DeskEntry | SalesEntry | CompletedEntry | CareEntry;
 
 type AnyKind = Kind<{ action: string }, unknown, Record<string, unknown>>;
 const kind = (k: unknown) => k as AnyKind;
@@ -27,6 +32,20 @@ const KINDS: Record<Entry["action"], AnyKind> = {
   delivery: kind(purchasing),
   payment: kind(purchasing),
   reversal: kind(purchasing),
+  order_placed: kind(steps),
+  order_cancelled: kind(steps),
+  unit_outcome: kind(steps),
+  sale_source: kind(desk),
+  note: kind(desk),
+  stock_alert: kind(desk),
+  manual_sale: kind(sales),
+  bulk_sale: kind(sales),
+  sale_correction: kind(sales),
+  account_cost: kind(sales),
+  account_delivery: kind(completed),
+  order_payment: kind(completed),
+  claim_review: kind(care),
+  stock_rejection: kind(care),
 };
 const kindOf = (action: string): AnyKind => {
   if (!Object.hasOwn(KINDS, action)) throw new ConnectorError("That preview was not found. Prepare the entry again.");

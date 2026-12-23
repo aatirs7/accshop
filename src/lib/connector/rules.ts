@@ -20,6 +20,11 @@ export const WRITE = "purchasing.write";
  */
 export const GROUPS = {
   records: { label: "Sales and stock reports", hint: "Reads only: sales and profit, orders, stock counts, waiting orders, claims, and partner totals. It sees customer names, order codes and partner business names." },
+  steps: { label: "Purchase order steps", hint: "Mark an order as ordered, cancel it, and record what happens to a rejected account. A cancelled order and a saved outcome have no undo." },
+  desk: { label: "Sources, notes and stock alerts", hint: "Record where a sale came from, add a private note to a sale or partner, and set the low stock alert. Also switch on Sales and stock reports, which finds the sale." },
+  sales: { label: "Manual sales and costs", hint: "Record or correct a manual sale or bulk order, and correct what an account cost. It changes your revenue and profit figures. Also switch on Sales and stock reports, which finds the sale." },
+  completed: { label: "Deliveries and payments that already happened", hint: "Record that a buyer already got an account, or already paid you outside the shop. It sends nothing and moves no money. Recording a payment follows the shop's commission rules and has no undo. Also switch on Sales and stock reports, which finds the sale." },
+  care: { label: "Claims and stock rejection", hint: "Put a claim in review with a private note, and reject a stock account that failed your check. A rejected account cannot be approved again. Also switch on Sales and stock reports, which finds the claim or the account." },
 } as const;
 export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
