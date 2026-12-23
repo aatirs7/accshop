@@ -627,7 +627,7 @@ describe("the nightly comparison", () => {
     expect((await run()).counts).toMatchObject({ confirmations_ended: 1 });
   });
 
-  test("it only reads Discord, and changes nothing but its own records", async () => {
+  test("it only reads Discord, and with no confirmation at stake changes nothing but its own records", async () => {
     await go();
     const others = async () => JSON.stringify([await db.select().from(s.unitDistributions), await db.select().from(s.accountSlots), await db.select().from(s.supportTickets), await db.select().from(s.portalAuditEvents)]);
     const before = await others();
