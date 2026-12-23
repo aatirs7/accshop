@@ -26,7 +26,7 @@ export default async function PortalPreviewPage({ params }: { params: Promise<{ 
       </div>
       <h1 className="text-center font-display text-3xl text-brand-gold">{ws.brand.displayName}</h1>
       <WorkspaceSummary summary={ws.summary} />
-      <UnitsTable units={ws.units.map((u) => ({ ...u, receivedAt: iso(u.receivedAt), distributedAt: iso(u.distributedAt), warrantyEndsAt: iso(u.warrantyEndsAt) }))} previewBase={`/admin/partners/${id}/portal-preview`} />
+      <UnitsTable units={ws.units.map((u) => ({ ...u, receivedAt: iso(u.receivedAt), distributedAt: iso(u.distributedAt), warrantyEndsAt: iso(u.warrantyEndsAt), delivery: u.delivery && { state: u.delivery.state, student: u.delivery.student, claimed: u.delivery.claimedAt !== null } }))} previewBase={`/admin/partners/${id}/portal-preview`} />
       <OrdersTable orders={ws.orders.map((o) => ({ ...o, createdAt: o.createdAt.toISOString(), paidAt: iso(o.paidAt), payPath: null }))} preview />
     </div>
   );

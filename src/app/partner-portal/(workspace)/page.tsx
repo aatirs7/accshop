@@ -13,6 +13,8 @@ import { portalWorkspace } from "@/lib/portal/workspace";
 import { brandStyle } from "@/lib/portal/brand";
 import { portalCatalog, portalCheckoutOn } from "@/lib/portal/checkout";
 import { OrderForm } from "@/components/portal/order-form";
+import { ReadyToDistribute } from "@/components/delivery/ready-units";
+import { distributionOn } from "@/lib/delivery/config";
 
 export default async function PortalHomePage() {
   const viewer = await requirePortalMember();
@@ -23,6 +25,7 @@ export default async function PortalHomePage() {
     portalWorkspace(db, viewer),
   ]);
   const checkout = portalCheckoutOn();
+  const distribute = await distributionOn(db);
   const catalog = checkout ? await portalCatalog(db, viewer) : [];
   const iso = (x: Date | null) => (x ? x.toISOString() : null);
   const units = ws.units.map((u) => ({
@@ -30,6 +33,7 @@ export default async function PortalHomePage() {
     receivedAt: iso(u.receivedAt),
     distributedAt: iso(u.distributedAt),
     warrantyEndsAt: iso(u.warrantyEndsAt),
+    delivery: u.delivery && { state: u.delivery.state, student: u.delivery.student, claimed: u.delivery.claimedAt !== null },
   }));
   const orders = ws.orders.map((o) => ({ ...o, createdAt: o.createdAt.toISOString(), paidAt: iso(o.paidAt) }));
   const when = (d: Date) =>
@@ -58,7 +62,8 @@ export default async function PortalHomePage() {
           <TabsTrigger value="team">Team</TabsTrigger>
         </TabsList>
         <TabsContent value="units" className="mt-4">
-          <UnitsTable units={units} />
+          {distribute && <ReadyToDistribute units={units} />}
+          <UnitsTable units={units} distribute={distribute} />
           <p className="mt-3 text-xs text-muted-foreground">
             Received is the day ACCSHOPP handed the unit over to you. Each unit&apos;s 14 day warranty starts then, and a replacement keeps the original end date.
           </p>

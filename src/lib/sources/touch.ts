@@ -67,7 +67,7 @@ export function readTouches(raw: string | null | undefined, now: Date = new Date
 }
 
 /** Pages that are not the storefront: a visit there says nothing about where a buyer came from. /r/CODE writes its own. */
-const PRIVATE_PATH = /^\/(?:admin|admin-login|dashboard|portal|partner-portal|supplier|pay|login|r)(?:\/|$)|^\/affiliates\/(?:dashboard|live|settings|login|join)(?:\/|$)/;
+const PRIVATE_PATH = /^\/(?:admin|admin-login|dashboard|portal|partner-portal|supplier|pay|claim|login|r)(?:\/|$)|^\/affiliates\/(?:dashboard|live|settings|login|join)(?:\/|$)/;
 
 export type Landing = {
   method: string;

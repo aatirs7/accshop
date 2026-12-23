@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { accountSlots, bulkPaymentLinks, bulkSales, partners, portalUnitNotes, products } from "@/lib/db/schema";
+import { accountSlots, bulkPaymentLinks, bulkSales, partners, portalUnitNotes, products, unitDistributions } from "@/lib/db/schema";
 import { perAccountWarranty, warrantyEndsAt } from "@/lib/inventory/slots";
+import { effectiveState, type SendState } from "@/lib/delivery/state";
 import { brandFor, type PortalBrand } from "./brand";
 import type { PortalViewer } from "./sessions";
 
@@ -70,6 +71,8 @@ export type PortalUnit = {
   replacedBy: number | null;
   studentRef: string | null;
   notes: string | null;
+  /** The latest send to a student's ticket, if the unit was ever sent. Claimed means distributed; notified does not. */
+  delivery: { state: SendState; student: string; notifiedAt: Date | null; claimedAt: Date | null } | null;
 };
 
 /** Pure: a unit's status from its own facts. */
@@ -135,7 +138,7 @@ export async function portalWorkspace(db: Database, viewer: PortalViewer, now: D
   ]);
 
   const paidIds = orders.filter((o) => o.status === "paid").map((o) => o.id);
-  const [slots, notes] = await Promise.all([
+  const [slots, notes, sends] = await Promise.all([
     slotsFor(db, paidIds),
     db
       .select({
@@ -146,7 +149,20 @@ export async function portalWorkspace(db: Database, viewer: PortalViewer, now: D
       })
       .from(portalUnitNotes)
       .where(eq(portalUnitNotes.partnerId, viewer.partnerId)),
+    db
+      .select({
+        slotId: unitDistributions.slotId,
+        state: unitDistributions.state,
+        expiresAt: unitDistributions.expiresAt,
+        student: unitDistributions.recipientName,
+        notifiedAt: unitDistributions.notifiedAt,
+        claimedAt: unitDistributions.claimedAt,
+      })
+      .from(unitDistributions)
+      .where(eq(unitDistributions.partnerId, viewer.partnerId))
+      .orderBy(asc(unitDistributions.createdAt), asc(unitDistributions.id)),
   ]);
+  const sendBy = new Map(sends.map((x) => [x.slotId, x]));
   const noteBy = new Map(notes.map((n) => [n.slotId, n]));
   const orderBy = new Map(orders.map((o) => [o.id, o]));
   const slotById = new Map(slots.map((s) => [s.id, s]));
@@ -173,6 +189,8 @@ export async function portalWorkspace(db: Database, viewer: PortalViewer, now: D
   const units: PortalUnit[] = slots.map((s) => {
     const o = orderBy.get(s.bulkSaleId!)!;
     const n = noteBy.get(s.id);
+    const sent = sendBy.get(s.id);
+    const distributedAt = sent?.claimedAt ?? n?.distributedAt ?? null;
     const root = rootOf(s.id);
     const rootSlot = slotById.get(root);
     const perUnit = perAccountWarranty(o.createdAt);
@@ -181,7 +199,7 @@ export async function portalWorkspace(db: Database, viewer: PortalViewer, now: D
     const status = unitStatus({
       hasStock: Boolean(s.hasStock),
       receivedAt: s.receivedAt,
-      distributedAt: n?.distributedAt ?? null,
+      distributedAt,
       replaced: replacedBy.has(s.id),
     });
     return {
@@ -193,13 +211,14 @@ export async function portalWorkspace(db: Database, viewer: PortalViewer, now: D
       status,
       statusLabel: UNIT_STATUS_LABEL[status],
       receivedAt: s.receivedAt,
-      distributedAt: n?.distributedAt ?? null,
+      distributedAt,
       warrantyEndsAt: perUnit ? warrantyEndsAt(warrantyStart) : null,
       perUnitWarranty: perUnit,
       replacementFor: s.replacesSlotId ? unitNo.get(root) ?? null : null,
       replacedBy: replacedBy.has(s.id) ? unitNo.get(root) ?? null : null,
       studentRef: n?.studentRef ?? null,
       notes: n?.notes ?? null,
+      delivery: sent ? { state: effectiveState(sent, now), student: sent.student, notifiedAt: sent.notifiedAt, claimedAt: sent.claimedAt } : null,
     };
   });
 
@@ -233,6 +252,8 @@ export async function portalWorkspace(db: Database, viewer: PortalViewer, now: D
     received: paid.reduce((t, o) => t + o.received, 0),
     waiting: paid.reduce((t, o) => t + o.waiting, 0),
     distributed: units.filter((u) => u.status === "distributed").length,
+    /** Told in their ticket, not opened yet. Counted apart from distributed. */
+    notified: units.filter((u) => u.delivery?.state === "notified" && u.status !== "replaced").length,
     awaitingPayment: portalOrders.filter((o) => o.payPath).length,
   };
 
