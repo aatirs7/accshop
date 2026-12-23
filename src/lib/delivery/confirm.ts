@@ -1,11 +1,9 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { partnerTicketCategories, supportServers, ticketConfirmations, unitDistributions } from "@/lib/db/schema";
-import { portalAudit } from "@/lib/portal/audit";
+import { partnerTicketCategories, supportServers, ticketConfirmations } from "@/lib/db/schema";
 import { failure } from "@/lib/support/reading";
 import type { TicketReader } from "./reader";
-import { LIVE_STATES } from "./state";
-import { inspectTicket, openServer, type Inspection } from "./tickets";
+import { endConfirmation, inspectTicket, openServer, type Inspection } from "./tickets";
 
 /** Owner only: say who an unclear ticket belongs to, and take it back. The callers check the admin and the switch. */
 
@@ -49,10 +47,8 @@ export async function confirmStudent(
   const person = t.i.people.find((p) => p.id === input.discordUserId);
   if (!person) return { ok: false, error: "That person has no access of their own to this ticket." };
   return db.transaction(async (tx) => {
-    await tx
-      .update(ticketConfirmations)
-      .set({ endedAt: now, endedReason: "confirmed_again", endedByUserId: input.actorUserId })
-      .where(and(eq(ticketConfirmations.channelId, input.channelId), isNull(ticketConfirmations.endedAt)));
+    const [old] = await tx.select({ id: ticketConfirmations.id }).from(ticketConfirmations).where(and(eq(ticketConfirmations.channelId, input.channelId), isNull(ticketConfirmations.endedAt)));
+    if (old) await endConfirmation(tx, old.id, "confirmed_again", input.actorUserId, now);
     const [row] = await tx
       .insert(ticketConfirmations)
       .values({
@@ -71,27 +67,8 @@ export async function confirmStudent(
   });
 }
 
-/**
- * Takes a confirmation back. It said who the student is, so any send that
- * relied on it and was not opened yet stops with it. An opened one is left:
- * that student has already seen the details, and it can be stopped on its own.
- */
+/** Takes a confirmation back, and stops any send that relied on it and was not opened yet. */
 export async function revokeConfirmation(db: Database, id: string, actorUserId: string, now = new Date()): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .update(ticketConfirmations)
-      .set({ endedAt: now, endedReason: "revoked", endedByUserId: actorUserId })
-      .where(and(eq(ticketConfirmations.id, id), isNull(ticketConfirmations.endedAt)))
-      .returning({ id: ticketConfirmations.id });
-    if (!row) return { ok: false as const, error: "That confirmation already ended." };
-    const stopped = await tx
-      .update(unitDistributions)
-      .set({ state: "revoked", endedAt: now, endedReason: "confirmation_revoked", endedByUserId: actorUserId })
-      .where(and(eq(unitDistributions.confirmationId, id), inArray(unitDistributions.state, [...LIVE_STATES])))
-      .returning({ partnerId: unitDistributions.partnerId, slotId: unitDistributions.slotId });
-    for (const s of stopped) {
-      await portalAudit(tx, { partnerId: s.partnerId, actor: { kind: "admin", userId: actorUserId }, action: "unit.send_revoked", entityType: "unit", entityId: s.slotId, metadata: { reason: "confirmation_revoked" } });
-    }
-    return { ok: true as const, stopped: stopped.length };
-  });
+  const stopped = await db.transaction((tx) => endConfirmation(tx, id, "revoked", actorUserId, now));
+  return stopped === null ? { ok: false, error: "That confirmation already ended." } : { ok: true, stopped };
 }

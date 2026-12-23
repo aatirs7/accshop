@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { partnerTicketCategories, supportServers, supportTickets, ticketConfirmations } from "@/lib/db/schema";
+import { partnerTicketCategories, supportServers, supportTickets, ticketConfirmations, unitDistributions } from "@/lib/db/schema";
+import { portalAudit, type Tx } from "@/lib/portal/audit";
 import { DiscordError, displayName, type DiscordChannel } from "@/lib/support/discord";
 import { isTicketName, judge, openingMessage, type TicketState } from "@/lib/support/eligibility";
 import { born, inTurn } from "@/lib/support/reading";
 import type { TicketReader } from "./reader";
+import { LIVE_STATES } from "./state";
 import { cleanLabel } from "./text";
 
 /**
@@ -134,19 +136,43 @@ export type Student = { id: string; name: string; username: string | null };
 export type Resolved = Inspection & { student: Student | null; confirmationId: string | null };
 
 /**
+ * Ends a confirmation, whatever ended it, and with it every send that relied
+ * on it and was not opened yet: a link stands only while the reason to trust
+ * its student does. An opened one is left, because that student has already
+ * seen the details; it can be stopped on its own. Null: it had ended before.
+ */
+export async function endConfirmation(tx: Tx, id: string, reason: "revoked" | "evidence_changed" | "confirmed_again", actorUserId: string | null, now: Date): Promise<number | null> {
+  const [row] = await tx
+    .update(ticketConfirmations)
+    .set({ endedAt: now, endedReason: reason, endedByUserId: actorUserId })
+    .where(and(eq(ticketConfirmations.id, id), isNull(ticketConfirmations.endedAt)))
+    .returning({ id: ticketConfirmations.id });
+  if (!row) return null;
+  const why = reason === "revoked" ? "confirmation_revoked" : reason;
+  const stopped = await tx
+    .update(unitDistributions)
+    .set({ state: "revoked", endedAt: now, endedReason: why, endedByUserId: actorUserId })
+    .where(and(eq(unitDistributions.confirmationId, id), inArray(unitDistributions.state, [...LIVE_STATES])))
+    .returning({ id: unitDistributions.id, partnerId: unitDistributions.partnerId, slotId: unitDistributions.slotId });
+  for (const s of stopped) {
+    await portalAudit(tx, { partnerId: s.partnerId, actor: actorUserId ? { kind: "admin", userId: actorUserId } : { kind: "system" }, action: "unit.send_revoked", entityType: "unit", entityId: s.slotId, metadata: { distributionId: s.id, reason: why } });
+  }
+  return stopped.length;
+}
+
+/**
  * The student a send may go to, or null. Either Ticket King and the channel's
  * own access agree on one person, or the owner confirmed one and nothing about
  * the ticket has changed since. A confirmation whose evidence changed is ended
- * here for good, so changing it back does not bring it back.
+ * here for good, so changing it back does not bring it back, and an unopened
+ * send that relied on it stops too.
  */
 export async function resolveStudent(db: Database, ctx: ServerContext, i: Inspection, now = new Date()): Promise<Resolved> {
   const [saved] = await db.select().from(ticketConfirmations).where(and(eq(ticketConfirmations.channelId, i.channelId), isNull(ticketConfirmations.endedAt)));
   let standing: typeof saved | null = saved ?? null;
   if (standing && standing.evidenceHash !== i.evidenceHash) {
-    await db
-      .update(ticketConfirmations)
-      .set({ endedAt: now, endedReason: "evidence_changed" })
-      .where(and(eq(ticketConfirmations.id, standing.id), isNull(ticketConfirmations.endedAt)));
+    const { id } = standing;
+    await db.transaction((tx) => endConfirmation(tx, id, "evidence_changed", null, now));
     standing = null;
   }
   const none = { ...i, student: null, confirmationId: null };

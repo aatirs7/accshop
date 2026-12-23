@@ -496,6 +496,41 @@ describe("the owner confirms an unclear ticket", () => {
     expect(await go()).toMatchObject({ ok: false, error: expect.stringContaining("confirm") });
   });
 
+  test("the evidence changed after a send: the unopened link stops with it, once, on record", async () => {
+    await yes();
+    const r = await go();
+    if (!r.ok) throw new Error(r.error);
+    // A team member claiming the ticket is routine and changes nothing.
+    w.discord.allow(w.tickets.sam, PERSON.helper);
+    expect((await runComparison(db, liveReader, { trigger: "nightly" })).counts.confirmations_ended).toBe(0);
+    expect((await sendRow(db, r.id)).state).toBe("notified");
+    w.discord.allow(w.tickets.sam, PERSON.kim);
+    for (let i = 0; i < 2; i++) await runComparison(db, liveReader, { trigger: "nightly" });
+    expect(await sendRow(db, r.id)).toMatchObject({ state: "revoked", endedReason: "evidence_changed", endedByUserId: null, endedByMemberId: null });
+    const stops = (await db.select().from(s.portalAuditEvents)).filter((e) => e.action === "unit.send_revoked");
+    expect(stops).toMatchObject([{ actorKind: "system", entityId: unit, partnerId: w.orgA, metadata: { distributionId: r.id, reason: "evidence_changed" } }]);
+    // Free to be sent again once the owner says who it is.
+    await yes();
+    expect(await go()).toMatchObject({ ok: true, state: "notified" });
+  });
+
+  test("the evidence changed after it was opened: the student keeps it", async () => {
+    await yes();
+    const r = await go();
+    if (!r.ok) throw new Error(r.error);
+    await db.update(s.unitDistributions).set({ state: "claimed", claimedAt: at.now, claimedDiscordId: PERSON.sam, claimedName: "Sam Sample", accessEndsAt: new Date(at.now.getTime() + 86_400_000) }).where(eq(s.unitDistributions.id, r.id));
+    w.discord.allow(w.tickets.sam, PERSON.kim);
+    await runComparison(db, liveReader, { trigger: "nightly" });
+    expect((await sendRow(db, r.id)).state).toBe("claimed");
+  });
+
+  test("confirmed as someone else: the unopened link to the first person stops", async () => {
+    await yes(PERSON.lee);
+    const r = await go({ idEnd: idEnd(PERSON.lee) });
+    await yes(PERSON.sam);
+    expect(r.ok && (await sendRow(db, r.id))).toMatchObject({ state: "revoked", endedReason: "confirmed_again" });
+  });
+
   test("taken back while the member is confirming", async () => {
     const id = await yes();
     const racing = new Proxy(db, {

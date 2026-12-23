@@ -340,8 +340,9 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
   }
 
   // In a ticket a unit was sent to, a screenshot may show its sign-in details:
-  // it never goes to the AI, and a person looks at it instead.
-  const heldBack = images.length > 0 && (await unitSentInTicket(db, ticket.channelId).catch(() => false));
+  // it never goes to the AI, and a person looks at it instead. Not knowing
+  // counts as yes. While claims are closed on the server this asks nothing.
+  const heldBack = env.UNIT_CLAIMS === "on" && images.length > 0 && (await unitSentInTicket(db, ticket.channelId).catch(() => true));
   if (heldBack) images = [];
 
   const d = await decide(knowledge, lines, images);
@@ -362,7 +363,7 @@ async function answer(ticket: Ticket, server: Server, knowledge: Awaited<ReturnT
   // answer (escalation, unsure, or a reply that touches a login), it says a
   // person is taking over and the ticket waits for the team.
   const handOff = server.mode === "auto" && !canAuto;
-  const why = heldBack ? "Needs you: screenshot in a ticket with a delivered unit" : mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null;
+  const why = heldBack ? "Needs you: a screenshot that may show a unit's details" : mustEscalate ? `Needs you: ${CATEGORY_LABELS[d.category] ?? d.category}` : unsafe ? "Reply mentions a login or code" : d.confidence === "low" ? "Not sure of the answer" : null;
   const body = handOff ? HANDOFF_MESSAGE : d.reply;
   const [draft] = await db
     .insert(supportDrafts)

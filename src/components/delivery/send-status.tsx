@@ -34,6 +34,7 @@ function explain(s: SendView, replaced: boolean): string {
     case "expired":
       return "The student did not open it within 72 hours. Choose a ticket to send it again.";
     case "revoked":
+      if (!s.claimedAt && (s.endedReason === "evidence_changed" || s.endedReason?.startsWith("confirm"))) return "Who this ticket belongs to is no longer confirmed, so the link was stopped. ACCSHOPP can confirm the student again.";
       return s.claimedAt ? "The student opened it before it was stopped, so it stays with them in your records." : "The link does not open any more. Choose a ticket to send it again.";
   }
 }

@@ -136,6 +136,50 @@ describe("with a delivery notice", () => {
     expect((await stored()).map((x) => x.content)).toEqual(["Welcome", "copied", "made up link"]);
   });
 
+  /** The database, except that asking about sends fails. Counts how often that was tried. */
+  const sendsUnreadable = () => {
+    const tried = { n: 0 };
+    h.db = new Proxy(db, {
+      get(t, k) {
+        if (k !== "select") return Reflect.get(t, k, t);
+        return (...a: never[]) => {
+          const q = (t.select as (...x: never[]) => ReturnType<typeof t.select>)(...a);
+          return new Proxy(q, {
+            get: (o, key) =>
+              key !== "from"
+                ? Reflect.get(o, key, o)
+                : (table: never) => {
+                    if ((table as unknown) !== s.unitDistributions) return o.from(table);
+                    tried.n++;
+                    const fails = { where: () => fails, limit: () => Promise.reject(new Error("made-up database failure")) };
+                    return fails;
+                  },
+          });
+        };
+      },
+    }) as Database;
+    return tried;
+  };
+
+  test("whether a unit was sent can't be read: the screenshot is held back and a person takes over", async () => {
+    w.discord.say(w.tickets.sam, PERSON.sam, "It shows this", { at: Date.now() - 60_000, attachments: [image] });
+    const tried = sendsUnreadable();
+    await runSupportPoll();
+    expect(tried.n).toBe(1);
+    expect(h.seen.map((x) => x.images)).toEqual([[]]);
+    expect(await ticket()).toMatchObject({ status: "escalated", aiPaused: true });
+  });
+
+  test("claims closed on the server: sends are never asked about, and the bot answers as it does today", async () => {
+    env.UNIT_CLAIMS = "";
+    w.discord.say(w.tickets.sam, PERSON.sam, "It shows this", { at: Date.now() - 60_000, attachments: [image] });
+    const tried = sendsUnreadable();
+    expect(await runSupportPoll()).toMatchObject({ sent: 1, errors: [] });
+    expect(tried.n).toBe(0);
+    expect(h.seen.map((x) => x.images)).toEqual([[image.url]]);
+    expect(await ticket()).toMatchObject({ status: "active", aiPaused: false });
+  });
+
   test("a screenshot after a unit was sent goes to a person, never to the AI", async () => {
     await sendUnit();
     w.discord.say(w.tickets.sam, PERSON.sam, "It shows this", { at: Date.now() - 60_000, attachments: [image] });

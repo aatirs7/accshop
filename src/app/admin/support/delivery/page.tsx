@@ -141,7 +141,7 @@ export default async function DeliveryPage() {
               </li>
             ))}
           </ul>
-          <p className="text-center text-xs text-muted-foreground">One ends by itself when the people in its ticket change. Taking it back also stops a link that was not opened yet.</p>
+          <p className="text-center text-xs text-muted-foreground">One ends by itself when the people in its ticket change. When one ends, a link that was not opened yet stops with it.</p>
         </section>
       )}
 
