@@ -58,7 +58,8 @@ export const MAX_QUANTITY = 500;
 export const MIN_UNIT_PRICE_CENTS = 100;
 export const MAX_UNIT_PRICE_CENTS = 10_000_000;
 export const MAX_TOTAL_CENTS = 100_000_000;
-export const DEFAULT_EXPIRY_DAYS = 7;
+/** 48 hours, like a link a partner makes in the portal. The owner can pick another length. */
+export const DEFAULT_EXPIRY_DAYS = 2;
 export const MAX_EXPIRY_DAYS = 30;
 /** How long a closed order's open checkouts are still watched for a late payment. */
 const WATCH_DAYS = 60;

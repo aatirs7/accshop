@@ -574,6 +574,15 @@ describe("4. webhook: signature, replay and retries", () => {
 
 describe("5. expired links", () => {
   const S = "5 expired";
+  test("a link stays open 48 hours unless the owner picks another length", async () => {
+    at(0);
+    const hours = async (id: string) => {
+      const [l] = await db.select({ at: s.bulkPaymentLinks.expiresAt }).from(s.bulkPaymentLinks).where(eq(s.bulkPaymentLinks.bulkSaleId, id));
+      return (l.at.getTime() - Date.now()) / 3600_000;
+    };
+    expect(await hours((await make({ expiresInDays: undefined })).id)).toBe(48);
+    expect(await hours((await make({ expiresInDays: 14 })).id)).toBe(14 * 24);
+  });
   test("an expired link cannot be paid into the books", async () => {
     at(0);
     const o = await make({ expiresInDays: 1 });

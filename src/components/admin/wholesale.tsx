@@ -79,7 +79,7 @@ export function WholesaleLinkForm(props: {
   const [quantity, setQuantity] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
-  const [days, setDays] = useState("7");
+  const [days, setDays] = useState("2");
   const [made, setMade] = useState<{ url: string; orderCode: string; bulkSaleId: string } | null>(null);
   const key = useRef(newKey());
 
@@ -188,9 +188,9 @@ export function WholesaleLinkForm(props: {
         <div>
           <Label className="text-xs">Link stays open for</Label>
           <select className={selectClass} value={days} onChange={(e) => setDays(e.target.value)}>
-            {["1", "3", "7", "14", "30"].map((d) => (
+            {["1", "2", "3", "7", "14", "30"].map((d) => (
               <option key={d} value={d} className="bg-card">
-                {d} {d === "1" ? "day" : "days"}
+                {d === "2" ? "48 hours" : d === "1" ? "1 day" : `${d} days`}
               </option>
             ))}
           </select>
