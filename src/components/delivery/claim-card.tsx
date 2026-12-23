@@ -19,7 +19,7 @@ type Shown = Extract<OpenResult, { ok: true }>;
  * on hide, after 5 minutes or on leaving. `demo` is the owner's preview, which
  * shows invented details and asks the server for nothing.
  */
-export function ClaimCard({ state: initial, partnerName, until, token, note, demo }: { state: ClaimState; partnerName: string | null; until: string | null; token: string; note?: string | null; demo?: Shown }) {
+export function ClaimCard({ state: initial, partnerName, until, token, note, demo }: { state: ClaimState; partnerName: string | null; until: string | null; token: string; note?: string | null; demo?: { result: Shown; signIn: () => void } }) {
   const [state, setState] = useState(initial);
   const [shown, setShown] = useState<Shown | null>(null);
   const [end, setEnd] = useState(until);
@@ -53,7 +53,7 @@ export function ClaimCard({ state: initial, partnerName, until, token, note, dem
     const mine = ++turn.current;
     setBusy(true);
     let r: OpenResult;
-    if (demo) r = demo;
+    if (demo) r = demo.result;
     else {
       try {
         const res = await fetch("/api/claim/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }), cache: "no-store" });
@@ -101,7 +101,14 @@ export function ClaimCard({ state: initial, partnerName, until, token, note, dem
       )}
 
       {CLAIM_SIGN_IN.includes(state) && (
-        <form action="/api/claim/start" method="post" className="mt-7" onSubmit={demo ? (e) => e.preventDefault() : undefined}>
+        <form action="/api/claim/start" method="post" className="mt-7" onSubmit={
+            demo
+              ? (e) => {
+                  e.preventDefault();
+                  demo.signIn();
+                }
+              : undefined
+          }>
           <input type="hidden" name="token" value={token} />
           <Button type="submit" className="h-12 w-full text-base">
             {state === "wrong" ? "Use another Discord account" : "Sign in with Discord"}
