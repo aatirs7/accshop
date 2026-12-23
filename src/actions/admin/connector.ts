@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
-import { checkRequest, createCode, isOwner, removeGrant, setSwitch, type Params } from "@/lib/connector/store";
+import { checkRequest, createCode, isOwner, removeGrant, setGroup, setSwitch, type Params } from "@/lib/connector/store";
+import { isGroup } from "@/lib/connector/rules";
 import { backTo, urls } from "@/lib/connector/urls";
 import type { ActionResult } from "./orders";
 
@@ -27,6 +28,15 @@ export async function disconnectConnectorApp(id: string): Promise<ActionResult> 
   const me = await owner();
   if (!me) return OWNER_ONLY;
   await removeGrant(db, me.id, String(id));
+  revalidatePath("/admin/connector");
+  return { ok: true };
+}
+
+/** One group for one connected app. This is the only place a group can be switched on. */
+export async function setConnectorGroup(id: string, group: string, on: boolean): Promise<ActionResult> {
+  const me = await owner();
+  if (!me) return OWNER_ONLY;
+  if (!isGroup(group) || !(await setGroup(db, me.id, String(id), group, on === true))) return { ok: false, error: "That app is no longer connected. Refresh the page." };
   revalidatePath("/admin/connector");
   return { ok: true };
 }

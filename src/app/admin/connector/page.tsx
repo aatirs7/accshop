@@ -1,8 +1,9 @@
 import { requireAdminPage } from "@/lib/auth-helpers";
+import { GROUPS, GROUP_KEYS } from "@/lib/connector/rules";
 import { isOwner, listGrants, recentChanges, switchedOn } from "@/lib/connector/store";
 import { urls } from "@/lib/connector/urls";
 import { db } from "@/lib/db";
-import { ConnectorSwitch, CopyAddress, DisconnectApp } from "@/components/admin/connector";
+import { ConnectorSwitch, CopyAddress, DisconnectApp, GroupSwitch } from "@/components/admin/connector";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +37,7 @@ export default async function ConnectorPage() {
       <PageHeader
         marker="chatgpt"
         title="ChatGPT connection"
-        description="Lets your own ChatGPT read your purchasing records, and prepare entries that you confirm. It cannot move money, contact a supplier, see account logins, or change sales, commissions or partners."
+        description="Lets your own ChatGPT read your purchasing records, and prepare entries that you confirm. It cannot move money, message anyone, see account logins, or change commissions or prices. Anything beyond purchasing is off until you switch it on for one app below."
         meta={on ? "On" : "Off"}
       />
 
@@ -76,20 +77,31 @@ export default async function ConnectorPage() {
         ) : (
           <ul className="space-y-2">
             {grants.map((g) => (
-              <li key={g.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-4 py-3">
-                <div className="min-w-0 space-y-1">
-                  <p className="truncate text-sm">{g.appName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Connected {when(g.createdAt)}. {g.lastUsedAt ? `Last used ${when(g.lastUsedAt)}.` : "Not used yet."}
-                  </p>
-                  <Badge variant="outline">{g.write ? "Reads and confirmed entries" : "Reads only"}</Badge>
+              <li key={g.id} className="rounded-lg border border-border/60">
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="truncate text-sm">{g.appName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Connected {when(g.createdAt)}. {g.lastUsedAt ? `Last used ${when(g.lastUsedAt)}.` : "Not used yet."}
+                    </p>
+                    <Badge variant="outline">{g.write ? "Reads and confirmed entries" : "Reads only"}</Badge>
+                  </div>
+                  <div className="shrink-0">
+                    <DisconnectApp id={g.id} name={g.appName} />
+                  </div>
                 </div>
-                <div className="shrink-0">
-                  <DisconnectApp id={g.id} name={g.appName} />
-                </div>
+                {GROUP_KEYS.map((k) => (
+                  <GroupSwitch key={k} grantId={g.id} group={k} label={GROUPS[k].label} hint={GROUPS[k].hint} on={g.groups.includes(k)} />
+                ))}
               </li>
             ))}
           </ul>
+        )}
+
+        {grants.length > 0 && (
+          <p className="text-center text-sm text-muted-foreground">
+            After you switch something on or off, start a new chat in ChatGPT. If it does not see the change, open the connector in ChatGPT&apos;s settings and refresh it.
+          </p>
         )}
 
         <SectionLabel>recent changes</SectionLabel>

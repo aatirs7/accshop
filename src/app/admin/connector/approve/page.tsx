@@ -39,7 +39,7 @@ export default async function ApprovePage({ searchParams }: { searchParams: Prom
               </div>
               <div className="space-y-1 text-sm">
                 <p className="font-medium">It can never</p>
-                <p className="text-muted-foreground">Move money, see account logins, contact a supplier, or change sales, commissions or partners.</p>
+                <p className="text-muted-foreground">Move money, see account logins, message anyone, or change commissions or prices. Sales and stock reports, and any other extra, start switched off. You switch each one on yourself in the shop admin.</p>
               </div>
               <ApproveForm params={params} />
               <p className="text-center text-xs text-muted-foreground">Only connect if you started this from ChatGPT yourself. Turn it off any time under More, ChatGPT connection.</p>

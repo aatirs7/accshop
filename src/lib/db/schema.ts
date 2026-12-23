@@ -2136,6 +2136,8 @@ export const connectorGrants = pgTable(
     appName: text("app_name").notNull(),
     resource: text("resource").notNull(),
     write: boolean("write").notNull(),
+    /** What the owner switched on for this app beyond purchasing (GROUPS in src/lib/connector/rules.ts). Starts empty. */
+    groups: text("groups").array().notNull().default(sql`'{}'::text[]`),
     accessHash: text("access_hash").notNull(),
     accessExpiresAt: timestamp("access_expires_at", { withTimezone: true, mode: "date" }).notNull(),
     refreshHash: text("refresh_hash").notNull(),

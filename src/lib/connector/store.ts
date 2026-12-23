@@ -8,16 +8,19 @@ import {
   CODE_MS,
   PER_MINUTE,
   REFRESH_MS,
+  GROUPS,
   documentOk,
   hash,
   isChallenge,
   isDocumentId,
+  isGroup,
   isSecret,
   newSecret,
   pkceOk,
   redirectOk,
   resourceOk,
   scopesOf,
+  type Group,
 } from "./rules";
 
 /** Who may use the owner's assistant connection. Tokens and codes are kept as hashes only. */
@@ -280,7 +283,7 @@ export async function revokeToken(db: Database, token: unknown) {
   });
 }
 
-export type Grant = { id: string; userId: string; app: string; write: boolean };
+export type Grant = { id: string; userId: string; app: string; write: boolean; groups: Group[] };
 /** Finds who is calling, counts the call and checks everything again: the switch, the server, the owner. */
 export async function useGrant(db: Database, token: string, resource: string, now: Date): Promise<Grant | "too_many" | null> {
   const minute = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
@@ -294,12 +297,12 @@ export async function useGrant(db: Database, token: string, resource: string, no
     await db.transaction((tx) => endFor(tx, g.userId));
     return null;
   }
-  return g.calls > PER_MINUTE ? "too_many" : { id: g.id, userId: g.userId, app: g.appName, write: g.write };
+  return g.calls > PER_MINUTE ? "too_many" : { id: g.id, userId: g.userId, app: g.appName, write: g.write, groups: g.groups.filter(isGroup) };
 }
 
 export const listGrants = (db: Database, now: Date) =>
   db
-    .select({ id: connectorGrants.id, appName: connectorGrants.appName, write: connectorGrants.write, createdAt: connectorGrants.createdAt, lastUsedAt: connectorGrants.lastUsedAt })
+    .select({ id: connectorGrants.id, appName: connectorGrants.appName, write: connectorGrants.write, groups: connectorGrants.groups, createdAt: connectorGrants.createdAt, lastUsedAt: connectorGrants.lastUsedAt })
     .from(connectorGrants)
     .where(gt(connectorGrants.refreshExpiresAt, now))
     .orderBy(desc(connectorGrants.createdAt));
@@ -308,6 +311,31 @@ export async function removeGrant(db: Database, userId: string, id: string): Pro
   await db.transaction(async (tx) => {
     const [g] = await tx.delete(connectorGrants).where(eq(connectorGrants.id, id)).returning({ app: connectorGrants.appName });
     if (g) await connectorAudit(tx, { userId, action: "connector.disconnected", entityType: "connector", entityId: id, metadata: { app: g.app, what: `Disconnected ${g.app}` } });
+  });
+}
+
+/**
+ * Switches one group on or off for one connected app. The lock waits for a
+ * save in progress, and switching off drops every preview not confirmed yet,
+ * so nothing prepared before can be saved after, even once it is on again.
+ */
+export async function setGroup(db: Database, userId: string, grantId: string, group: Group, on: boolean): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [u] = await tx.select({ role: users.role, email: users.email }).from(users).where(eq(users.id, userId));
+    if (!isOwner(u)) return false;
+    const [g] = await tx.select({ id: connectorGrants.id, app: connectorGrants.appName, groups: connectorGrants.groups }).from(connectorGrants).where(eq(connectorGrants.id, grantId)).for("update");
+    if (!g) return false;
+    if (g.groups.includes(group) === on) return true;
+    await tx.update(connectorGrants).set({ groups: on ? [...g.groups, group] : g.groups.filter((x) => x !== group) }).where(eq(connectorGrants.id, grantId));
+    if (!on) await tx.delete(connectorPreviews).where(and(eq(connectorPreviews.grantId, grantId), sql`${connectorPreviews.confirmedAt} is null`));
+    await connectorAudit(tx, {
+      userId,
+      action: on ? "connector.group_enabled" : "connector.group_disabled",
+      entityType: "connector",
+      entityId: grantId,
+      metadata: { app: g.app, group, what: `${on ? "Switched on" : "Switched off"} for ${g.app}: ${GROUPS[group].label}` },
+    });
+    return true;
   });
 }
 

@@ -475,7 +475,7 @@ describe("what it can see", () => {
     await cancelPurchaseOrder(db, b.id, SECRET.cancel, ownerId);
 
     const go = caller((await connect()).grant);
-    const out: unknown[] = [toolList(true), INSTRUCTIONS];
+    const out: unknown[] = [toolList({ write: true, groups: [] }), INSTRUCTIONS];
     const names = Object.entries(TOOLS).filter(([, t]) => t.read).map(([k]) => k);
     for (const name of names) for (const args of [{ supplier_id: sup }, {}]) out.push(await go(name, args).catch((e: Error & { data?: unknown }) => [e.message, e.data]));
     const made = [
@@ -502,12 +502,12 @@ describe("what it can see", () => {
     const names = Object.keys(TOOLS);
     expect(names.filter((x) => x.startsWith("prepare_")).sort()).toEqual(["prepare_delivery", "prepare_payment", "prepare_purchase_order", "prepare_reversal"]);
     expect(names.join(" ")).not.toMatch(/delete|send|transfer|message|cancel|edit|update|export|setting/);
-    for (const t of toolList(true)) {
+    for (const t of toolList({ write: true, groups: [] })) {
       const reads = /^(list|get)_/.test(t.name);
       expect(t.annotations, t.name).toEqual({ readOnlyHint: reads, destructiveHint: t.name === "confirm_entry", idempotentHint: reads || t.name === "confirm_entry", openWorldHint: false });
       expect(t.inputSchema, t.name).toMatchObject({ type: "object", additionalProperties: false });
     }
-    expect(toolList(false).every((t) => t.annotations.readOnlyHint)).toBe(true);
+    expect(toolList({ write: false, groups: [] }).every((t) => t.annotations.readOnlyHint)).toBe(true);
     expect(TOOLS.confirm_entry.description).toContain("only after the owner said yes to that exact preview");
   });
 

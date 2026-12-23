@@ -13,6 +13,18 @@ export const PER_MINUTE = 60;
 export const READ = "purchasing.read";
 export const WRITE = "purchasing.write";
 
+/**
+ * Everything beyond purchasing. Each one is off on every connection until the
+ * owner switches it on for that app at /admin/connector, and only there: no
+ * app can ask for one, and connecting again starts with all of them off.
+ */
+export const GROUPS = {
+  records: { label: "Sales and stock reports", hint: "Reads only: sales and profit, orders, stock counts, waiting orders, claims, and partner totals. It sees customer names, order codes and partner business names." },
+} as const;
+export type Group = keyof typeof GROUPS;
+export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
+export const isGroup = (s: unknown): s is Group => typeof s === "string" && Object.hasOwn(GROUPS, s);
+
 type Prefix = "accshopp_at" | "accshopp_rt" | "accshopp_code" | "accshopp_app" | "accshopp_preview";
 export const newSecret = (p: Prefix) => `${p}_${randomBytes(32).toString("base64url")}`;
 export const isSecret = (p: Prefix, s: unknown): s is string => typeof s === "string" && new RegExp(`^${p}_[A-Za-z0-9_-]{43}$`).test(s);

@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { answerConnector, disconnectConnectorApp, setConnectorSwitch } from "@/actions/admin/connector";
+import { answerConnector, disconnectConnectorApp, setConnectorGroup, setConnectorSwitch } from "@/actions/admin/connector";
 import type { ActionResult } from "@/actions/admin/orders";
 import { Button } from "@/components/ui/button";
 import type { Params } from "@/lib/connector/store";
@@ -42,6 +42,43 @@ export function DisconnectApp({ id, name }: { id: string; name: string }) {
     <Button variant="outline" className="h-11" disabled={pending} aria-label={`Disconnect ${name}`} onClick={() => run(() => disconnectConnectorApp(id), "Disconnected")}>
       {pending ? "Working..." : "Disconnect"}
     </Button>
+  );
+}
+
+/** One switch per group for one app. On asks first, because what the app then reads goes to OpenAI. Off never asks. */
+export function GroupSwitch({ grantId, group, label, hint, on }: { grantId: string; group: string; label: string; hint: string; on: boolean }) {
+  const { pending, run } = useRun();
+  const [asking, setAsking] = useState(false);
+  const set = (next: boolean) => {
+    setAsking(false);
+    run(() => setConnectorGroup(grantId, group, next), next ? "Switched on" : "Switched off");
+  };
+  return (
+    <div className="space-y-3 border-t border-border/60 px-4 py-3">
+      <div className="space-y-1 text-center">
+        <p className="text-sm font-medium">
+          {label} <span className="font-normal text-muted-foreground">{on ? "On" : "Off"}</span>
+        </p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+      {asking ? (
+        <div className="space-y-2">
+          <p className="text-center text-sm">What ChatGPT reads here is sent to OpenAI. Switch it on?</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button className="h-11" disabled={pending} onClick={() => set(true)}>
+              Yes, switch on
+            </Button>
+            <Button variant="outline" className="h-11" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button variant="outline" className="h-11 w-full" disabled={pending} aria-label={`${on ? "Switch off" : "Switch on"} ${label}`} onClick={() => (on ? set(false) : setAsking(true))}>
+          {pending ? "Saving..." : on ? "Switch off" : "Switch on"}
+        </Button>
+      )}
+    </div>
   );
 }
 
