@@ -61,6 +61,7 @@ export const INVENTORY_TABS: NavItem[] = [
 export const ORDERS_TABS: NavItem[] = [
   { href: "/admin/orders", label: "All orders" },
   { href: "/admin/orders?view=queue", label: "Site order queue" },
+  { href: "/admin/fulfillment", label: "Waiting for" },
   { href: "/admin/claims", label: "Claims" },
   { href: "/admin/orders/failed", label: "Failed checkouts" },
 ];

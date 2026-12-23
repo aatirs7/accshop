@@ -48,6 +48,8 @@ const envSchema = z.object({
   // Support address shown to buyers post-purchase and in emails.
   SUPPORT_EMAIL: z.string().default("aashirsiddiqui13@gmail.com"),
   CRON_SECRET: z.string().optional(),
+  // "on" shows the owner's real orders on What orders are waiting for. Otherwise the page shows invented ones.
+  FULFILLMENT_VIEW: z.string().default(""),
   // Read-only business summary for the owner's ASID workspace
   // (GET /api/feeds/asid). Not set: the feed is closed.
   ASID_FEED_SECRET: z.string().optional(),
