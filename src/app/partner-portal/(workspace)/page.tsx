@@ -6,9 +6,9 @@ import { ownDevices } from "@/lib/portal/sessions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RevokeDeviceButton } from "@/components/portal/revoke-device-button";
+import { WorkspaceSummary } from "@/components/portal/workspace-summary";
 import { OrdersTable, UnitsTable } from "@/components/portal/workspace-tables";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatMoney } from "@/lib/format";
 import { portalWorkspace } from "@/lib/portal/workspace";
 import { brandStyle } from "@/lib/portal/brand";
 import { portalCatalog, portalCheckoutOn } from "@/lib/portal/checkout";
@@ -32,13 +32,6 @@ export default async function PortalHomePage() {
     warrantyEndsAt: iso(u.warrantyEndsAt),
   }));
   const orders = ws.orders.map((o) => ({ ...o, createdAt: o.createdAt.toISOString(), paidAt: iso(o.paidAt) }));
-  const stats = [
-    { label: "Paid units", value: String(ws.summary.paidUnits) },
-    { label: "Paid", value: formatMoney(ws.summary.paidCents) },
-    { label: "Received", value: String(ws.summary.received) },
-    { label: "Waiting for handover", value: String(ws.summary.waiting) },
-    { label: "Distributed", value: String(ws.summary.distributed) },
-  ];
   const when = (d: Date) =>
     d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -50,14 +43,7 @@ export default async function PortalHomePage() {
         <p className="mt-2 text-sm text-muted-foreground">Signed in as {viewer.displayName}. Every member of your team sees the same things here.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-lg border border-border/60 bg-brand-raised/40 p-3 text-center">
-            <p className="font-display text-2xl tabular-nums">{s.value}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{s.label}</p>
-          </div>
-        ))}
-      </div>
+      <WorkspaceSummary summary={ws.summary} />
       {ws.summary.awaitingPayment > 0 && (
         <p className="text-center text-sm text-brand-warning">
           {ws.summary.awaitingPayment} {ws.summary.awaitingPayment === 1 ? "order is" : "orders are"} awaiting payment. Open Orders to pay.
