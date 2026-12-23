@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { historicalDryRun } from "@/actions/admin/historical";
+import { historicalDryRun, type ImportCheck } from "@/actions/admin/historical";
+import { ArchiveImport } from "@/components/crm/archive-import";
 import { SectionLabel } from "@/components/crm/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,12 +36,14 @@ function Finding({ title, count, children }: { title: string; count: number; chi
   );
 }
 
-export function HistoricalDryRun({ buyers }: { buyers: Buyer[] }) {
+/** `partners` is only given while importing is switched on. */
+export function HistoricalDryRun({ buyers, partners }: { buyers: Buyer[]; partners?: { id: string; name: string }[] }) {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<DryRun | null>(null);
+  const [check, setCheck] = useState<ImportCheck | null>(null);
   const [pending, start] = useTransition();
   const file = useRef<HTMLInputElement>(null);
 
@@ -67,7 +70,10 @@ export function HistoricalDryRun({ buyers }: { buyers: Buyer[] }) {
       setError(null);
       try {
         const r = await historicalDryRun({ tabs: tabs.map(({ tab, text }) => ({ tab, text })), buyers: chosen, years: tabs.map((t) => ({ tab: t.tab.trim(), ...t.years })) });
-        if (r.ok) return setReport(r.report);
+        if (r.ok) {
+          setCheck(r.importCheck ?? null);
+          return setReport(r.report);
+        }
         setError(r.error);
         setProblems(r.problems);
       } catch {
@@ -96,7 +102,11 @@ export function HistoricalDryRun({ buyers }: { buyers: Buyer[] }) {
               {tabs.map((t, i) => (
                 <label key={i} className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="text-muted-foreground">Tab name</span>
-                  <Input className="h-9 max-w-56" value={t.tab} maxLength={60} onChange={(e) => setTabs(tabs.map((x, k) => (k === i ? { ...x, tab: e.target.value } : x)))} />
+                  <Input className="h-9 max-w-56" value={t.tab} maxLength={60} onChange={(e) => {
+                      setReport(null);
+                      setTabs(tabs.map((x, k) => (k === i ? { ...x, tab: e.target.value } : x)));
+                    }}
+                  />
                   <span>{many(t.rows, "row")}, nothing refused</span>
                 </label>
               ))}
@@ -138,9 +148,9 @@ export function HistoricalDryRun({ buyers }: { buyers: Buyer[] }) {
       </section>
 
       <section className="space-y-2">
-        <SectionLabel>2. which orders may fit</SectionLabel>
+        <SectionLabel>2. orders near the same date, optional</SectionLabel>
         <div className={`${box} space-y-3`}>
-          <p className="text-sm text-muted-foreground">Pick every buyer name that means Shop Secrets. Orders are only suggested, never linked.</p>
+          <p className="text-sm text-muted-foreground">You can skip this. It only shows orders from around the same date, for information. Every row stands on its own, and no order is ever linked or saved with it.</p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {buyers.map((b) => (
               <li key={b.name}>
@@ -162,10 +172,11 @@ export function HistoricalDryRun({ buyers }: { buyers: Buyer[] }) {
         <Button onClick={run} disabled={!tabs.length || tabs.some((t) => !t.tab.trim()) || pending}>
           {pending ? "Reading" : "Show the dry run report"}
         </Button>
-        <p className="text-sm text-muted-foreground">This only reads. It imports nothing and changes no order, unit, stock, warranty or total.</p>
+        <p className="text-sm text-muted-foreground">The report only reads. It imports nothing and changes no order, unit, stock, warranty or total.</p>
       </div>
 
       {report && <Report r={report} picked={chosen.length > 0} />}
+      {report && check && partners && <ArchiveImport key={check.ready ? check.ticket : "not ready"} check={check} tabs={tabs.map(({ tab, text }) => ({ tab, text }))} partners={partners} />}
     </div>
   );
 }
@@ -247,7 +258,7 @@ function Report({ r, picked }: { r: DryRun; picked: boolean }) {
             {rowList(r.warrantyBeforeAdded)}
           </Finding>
           <Finding title="Client is unknown" count={r.noClient.length}>
-            {rowList(r.noClient)}
+            Nothing to fix. An empty name stays unknown. {rowList(r.noClient)}
           </Finding>
           <Finding title="Status as written, and how it is read" count={r.statuses.filter((s) => s.known).reduce((n, s) => n + s.rows, 0)}>
             {r.statuses.filter((s) => s.known).map((s) => `${s.text}: ${s.rows}, read as ${s.readAs}`).join(" · ")}
@@ -258,19 +269,6 @@ function Report({ r, picked }: { r: DryRun; picked: boolean }) {
           <Finding title="Possible repeats: same date, client and status" count={r.repeats.length}>
             {r.repeats.map(rowList).join(" | ")}
           </Finding>
-          {picked && (
-            <>
-              <Finding title="Possibly already in ACCSHOPP" count={r.maybeInAccshopp.length}>
-                A unit was handed over within a day of these. {rowList(r.maybeInAccshopp)}
-              </Finding>
-              <Finding title="More than one order fits, none chosen" count={r.severalOrders.length}>
-                {rowList(r.severalOrders)}
-              </Finding>
-              <Finding title={`No order in the ${ORDER_WINDOW_DAYS} days before`} count={r.noOrder.length}>
-                {rowList(r.noOrder)}
-              </Finding>
-            </>
-          )}
         </ul>
         <details className="rounded-lg border border-border/60 p-3 text-sm">
           <summary className="flex min-h-11 cursor-pointer items-center font-medium">Every row, as written and as read</summary>
@@ -287,9 +285,21 @@ function Report({ r, picked }: { r: DryRun; picked: boolean }) {
           {r.read > r.lines.length && <p className="pt-2">The first {r.lines.length} rows are shown.</p>}
         </details>
         {picked ? (
-          <div className="space-y-2">
-            <SectionLabel>suggested orders</SectionLabel>
-            <ul className="space-y-2">
+          <details className="rounded-lg border border-border/60 p-3 text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Orders near the same date, for information only</summary>
+            <p className="pb-3 text-muted-foreground">There is nothing to solve here. Rows are never linked to an order, and none of this is saved.</p>
+            <ul>
+              <Finding title="Possibly already in ACCSHOPP" count={r.maybeInAccshopp.length}>
+                A unit was handed over within a day of these. {rowList(r.maybeInAccshopp)}
+              </Finding>
+              <Finding title="More than one order fits, none chosen" count={r.severalOrders.length}>
+                {rowList(r.severalOrders)}
+              </Finding>
+              <Finding title={`No order in the ${ORDER_WINDOW_DAYS} days before`} count={r.noOrder.length}>
+                {rowList(r.noOrder)}
+              </Finding>
+            </ul>
+            <ul className="space-y-2 pt-3">
               {r.suggested.map((s) => (
                 <li key={s.order.id} className="rounded-lg border border-border/60 p-3 text-sm">
                   <p className="flex flex-wrap justify-between gap-x-4">
@@ -305,10 +315,8 @@ function Report({ r, picked }: { r: DryRun; picked: boolean }) {
                 </li>
               ))}
             </ul>
-          </div>
-        ) : (
-          <p className="text-center text-sm text-muted-foreground">Pick buyer names above to compare with orders.</p>
-        )}
+          </details>
+        ) : null}
         <p className="text-center text-sm text-muted-foreground">Date Added to Sheet is when the line was written. It is not proof that a student received the account. The recorded warranty end stays as written.</p>
       </div>
     </section>

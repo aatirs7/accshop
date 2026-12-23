@@ -72,6 +72,12 @@ const envSchema = z.object({
   // Self-service wholesale ordering inside the portal. OFF unless exactly
   // "on", so a pilot can start with the workspace only.
   PARTNER_PORTAL_CHECKOUT: z.string().default(""),
+  // Bringing the owner's old delivery sheet into the archive. OFF unless
+  // exactly "on". Off: no import button, and every import action refuses.
+  HISTORICAL_IMPORT: z.string().default(""),
+  // The archive inside the partner portal, each organization seeing its own.
+  // OFF unless exactly "on", and it needs PARTNER_PORTAL too.
+  HISTORICAL_ARCHIVE_PORTAL: z.string().default(""),
   // A sender used ONLY for portal sign-in codes, so switching portal codes on
   // does not switch on every other email the shop can send. Falls back to
   // nothing: RESEND_API_KEY is deliberately not reused.

@@ -1051,6 +1051,81 @@ export const saleSources = pgTable(
 );
 
 /**
+ * One import of the owner's old delivery sheet into the archive below. It
+ * stays after an undo, so what happened is always on record. Holds counts and
+ * hashes only, never a cell of the sheet.
+ */
+export const historicalImports = pgTable(
+  "historical_imports",
+  {
+    id: id(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    contentHash: text("content_hash").notNull(),
+    tabHashes: jsonb("tab_hashes").$type<string[]>().notNull(),
+    rowCount: integer("row_count").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    undoneBy: text("undone_by").references(() => users.id),
+    undoneAt: timestamp("undone_at", { withTimezone: true, mode: "date" }),
+  },
+  // The same content can only be in the archive once at a time.
+  (t) => [uniqueIndex("historical_imports_content_uq").on(t.contentHash).where(sql`${t.undoneAt} is null`)],
+);
+
+/**
+ * The historical delivery archive: one row per line of the owner's old sheet,
+ * for reference only. It points to a partner and to nothing else, on purpose:
+ * no order, unit, stock account, student, price or warranty rule, and no
+ * figure anywhere reads it. The *_text columns are the sheet, word for word;
+ * empty means unknown. `added_day` is the day the line was written, not proof
+ * that anyone received an account. Only src/lib/historical/archive.ts uses it.
+ */
+export const historicalDeliveries = pgTable(
+  "historical_deliveries",
+  {
+    id: id(),
+    importId: text("import_id")
+      .notNull()
+      .references(() => historicalImports.id),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partners.id),
+    sourceTab: text("source_tab").notNull(),
+    sourceRow: integer("source_row").notNull(),
+    addedText: text("added_text").notNull(),
+    addedDay: date("added_day", { mode: "string" }).notNull(),
+    statusText: text("status_text").notNull(),
+    status: text("status").notNull(),
+    warrantyText: text("warranty_text").notNull(),
+    // Empty until the date is clear, or the owner confirmed its year.
+    warrantyDay: date("warranty_day", { mode: "string" }),
+    warrantyState: text("warranty_state").notNull(),
+    // The date that would follow from the owner's yes.
+    warrantyReading: date("warranty_reading", { mode: "string" }),
+    confirmedBy: text("confirmed_by").references(() => users.id),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true, mode: "date" }),
+    clientText: text("client_text").notNull(),
+    byText: text("by_text").notNull(),
+  },
+  (t) => [
+    uniqueIndex("historical_deliveries_source_uq").on(t.partnerId, t.sourceTab, t.sourceRow),
+    index("historical_deliveries_import_idx").on(t.importId),
+    check("historical_deliveries_status_ck", sql`${t.status} in ('delivered', 'replaced', 'returned', 'refunded', 'pending', 'unknown')`),
+    check("historical_deliveries_warranty_ck", sql`case ${t.warrantyState}
+      when 'empty' then ${t.warrantyDay} is null and ${t.warrantyReading} is null
+      when 'unclear' then ${t.warrantyDay} is null and ${t.warrantyReading} is null
+      when 'read' then ${t.warrantyDay} is not null and ${t.warrantyReading} is null
+      when 'needs_confirmation' then ${t.warrantyDay} is null and ${t.warrantyReading} is not null
+      when 'confirmed' then ${t.warrantyDay} is not null and ${t.warrantyDay} = ${t.warrantyReading} and ${t.confirmedBy} is not null and ${t.confirmedAt} is not null
+      else false end`),
+  ],
+);
+
+/**
  * Banned accounts the owner had to replace, logged as a cost so profit stays
  * accurate. Older entries were a flat $180 per account; since release 2 each
  * entry is one replacement account at its actual stock cost (`slotId` set).

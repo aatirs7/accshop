@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
+import { archiveInPortalOn } from "@/lib/historical/switches";
 import { formatDate } from "@/lib/format";
 import { requirePortalMember } from "@/lib/portal/gate";
 import { portalActivity, portalTeam } from "@/lib/portal/queries";
@@ -146,6 +148,13 @@ export default async function PortalHomePage() {
 
         </TabsContent>
       </Tabs>
+      {archiveInPortalOn() && (
+        <p className="text-center text-sm">
+          <Link href="/partner-portal/archive" className="inline-flex min-h-11 items-center text-brand-gold underline-offset-4 hover:underline">
+            Past deliveries
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
