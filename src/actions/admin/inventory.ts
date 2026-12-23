@@ -8,7 +8,7 @@ import { auditLogs, stockAccounts } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
 import { decryptCredential } from "@/lib/crypto/credentials";
-import { SECRET_FIELDS, readStockField, stockFieldsFor, type SecretField } from "@/lib/inventory/intake";
+import { SECRET_FIELDS, copyAllText, readStockField, stockFieldsFor, type SecretField } from "@/lib/inventory/intake";
 import {
   REVIEW_CHECKS,
   approveStock,
@@ -101,7 +101,7 @@ export async function copyAllStockSecrets(id: string): Promise<RevealResult> {
   const fields = stockFieldsFor(row);
   if (await overRevealLimit(admin.id, fields.length)) return { ok: false, error: "Too many reveals in the last hour." };
 
-  const lines: string[] = [];
+  const rows: { label: string; value: string }[] = [];
   const found: SecretField[] = [];
   try {
     const payload = decryptCredential(row, row.id);
@@ -109,7 +109,7 @@ export async function copyAllStockSecrets(id: string): Promise<RevealResult> {
       const value = readStockField(payload, f.field);
       if (value == null) continue;
       found.push(f.field);
-      lines.push(`${f.copyLabel}: ${value}`);
+      rows.push({ label: f.copyLabel, value });
     }
   } catch {
     return { ok: false, error: "This account can't be decrypted." };
@@ -121,8 +121,8 @@ export async function copyAllStockSecrets(id: string): Promise<RevealResult> {
     entityId: id,
     metadata: { field: "all", fields: found.join(","), count: found.length, mode: "copy_all", found: found.length > 0 },
   });
-  if (!lines.length) return { ok: false, error: "Nothing on file for this account." };
-  return { ok: true, value: lines.join("\n") };
+  if (!rows.length) return { ok: false, error: "Nothing on file for this account." };
+  return { ok: true, value: copyAllText(rows) };
 }
 
 /**

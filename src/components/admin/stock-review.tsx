@@ -35,8 +35,8 @@ function SecretField({ id, field, label }: { id: string; field: string; label: s
   return (
     <div>
       <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-      <div className="mt-1 flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 bg-background px-3 py-2 font-mono text-sm">
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <code className={`min-w-0 flex-1 break-all rounded-md border border-border/60 bg-background px-3 py-2 font-mono text-sm ${value && value.length > 24 ? "basis-full sm:basis-0" : ""}`}>
           {value ?? MASK}
         </code>
         <Button

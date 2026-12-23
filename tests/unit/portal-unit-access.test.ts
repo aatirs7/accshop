@@ -325,7 +325,7 @@ describe("A: Copy all on one stock account", () => {
     const v = madeUp("held");
     expect(await copyAllStockSecrets(stockId.held)).toEqual({
       ok: true,
-      value: `Username: ${v.username}\nEmail: ${v.contact}\nAccount password: ${v.accountPassword}\nEmail inbox password: ${v.codeAccess}`,
+      value: `Account details\nUsername: ${v.username}\nEmail: ${v.contact}\nAccount password: ${v.accountPassword}\nEmail inbox password: ${v.codeAccess}`,
     });
     const logs = await db.select().from(s.auditLogs);
     expect(logs).toHaveLength(1);

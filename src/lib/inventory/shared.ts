@@ -34,6 +34,16 @@ export function stockFieldsFor(row: { reviewStatus: string; contactKind: string 
   ];
 }
 
+/**
+ * The text Copy all puts on the clipboard: one label per line. It opens with a
+ * plain heading because text that starts with "Username:" has the shape of a
+ * link (word, colon), and phones then store and paste the whole block as one
+ * long link without line breaks.
+ */
+export function copyAllText(rows: { label: string; value: string }[]): string {
+  return ["Account details", ...rows.map((r) => `${r.label}: ${r.value}`)].join("\n");
+}
+
 /** What the admin sees before revealing: never derived from the value. */
 export const MASK = "••••••••";
 
