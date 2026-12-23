@@ -123,7 +123,7 @@ export function readTab(tab: string, text: string): { rows: SheetRow[]; empty: n
     const r = { tab, row } as SheetRow;
     for (const c of COLUMNS) {
       r[c.key] = l[at.get(c.key)!] ?? "";
-      const why = refuse(r[c.key]);
+      const why = c.key === "status" && knownStatus(r[c.key]) ? null : refuse(r[c.key]);
       if (why) problems.push({ tab, row, column: c.heading, reason: `This cell ${why}.` });
     }
     if (COLUMNS.every((c) => !r[c.key].trim())) empty++;
@@ -184,7 +184,11 @@ export function readDate(value: string, order: Order): DateRead {
 }
 
 export const STATUSES = ["Delivered", "Replaced", "Returned", "Refunded", "Pending"] as const;
-export const knownStatus = (s: string) => STATUSES.find((k) => k.toLowerCase() === s.trim().toLowerCase()) ?? null;
+/** The sheet writes "🟢 Delivered". A picture before or after the word is ignored for reading only: the original text is what is kept and shown. */
+export const knownStatus = (s: string) => {
+  const word = s.replace(/^[\p{So}\uFE0F\u200D\s]+|[\p{So}\uFE0F\u200D\s]+$/gu, "").toLowerCase();
+  return STATUSES.find((k) => k.toLowerCase() === word) ?? null;
+};
 
 /** A bulk order as the match needs it. No money. */
 export type OrderRef = { id: string; buyer: string; soldDay: string; units: number };
@@ -196,7 +200,7 @@ export type DryRun = {
   tabs: { tab: string; rows: number; empty: number; order: Order }[];
   read: number;
   ready: number;
-  statuses: { text: string; rows: number; known: boolean }[];
+  statuses: { text: string; rows: number; known: boolean; readAs: string | null }[];
   noClient: RowRef[];
   unclearAdded: (RowRef & { why: string })[];
   unclearWarranty: (RowRef & { why: string })[];
@@ -245,7 +249,7 @@ export function dryRun(tabs: { tab: string; rows: SheetRow[]; empty: number }[],
       else out.noOrder.push(ref);
     }
   }
-  out.statuses = [...statuses].map(([text, rows]) => ({ text, rows, known: !!knownStatus(text) })).sort((a, b) => b.rows - a.rows);
+  out.statuses = [...statuses].map(([text, rows]) => ({ text, rows, known: !!knownStatus(text), readAs: knownStatus(text) })).sort((a, b) => b.rows - a.rows);
   out.repeats = [...same.values()].filter((g) => g.length > 1);
   // Nothing is attached past an order's own number of units.
   out.suggested = orders.map((order) => {
