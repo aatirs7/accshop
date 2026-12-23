@@ -31,6 +31,7 @@ export const MORE_NAV: NavItem[] = [
   { href: "/admin/records", label: "Manual records", hint: "Sales and replacements entered by hand" },
   { href: "/admin/daily-operations", label: "Daily Ops archive", hint: "Past tasks, notes and fulfilment lists" },
   { href: "/admin/payments", label: "Payment settings", hint: "Blitz card checkout and key" },
+  { href: "/admin/connector", label: "ChatGPT connection", hint: "Your own assistant for purchasing, on or off" },
   { href: "/admin/support/settings", label: "Support bot settings", hint: "Servers, channels and team roles" },
 ];
 

@@ -1808,3 +1808,90 @@ export const stockThresholds = pgTable("stock_thresholds", {
   updatedBy: text("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// Purchasing connector: the owner's own assistant (src/lib/connector)
+// ---------------------------------------------------------------------------
+
+/** One row, id "main". No row means off, which is how it starts. */
+export const connectorSettings = pgTable("connector_settings", {
+  id: text("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+/** Apps that introduced themselves. Being listed gives them nothing. */
+export const connectorApps = pgTable("connector_apps", {
+  clientId: text("client_id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  createdAt: createdAt(),
+});
+
+/** One-time codes between "Connect" and the first token. Gone after use or five minutes. */
+export const connectorCodes = pgTable("connector_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  appId: text("app_id").notNull(),
+  appName: text("app_name").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  challenge: text("challenge").notNull(),
+  /** The one server address this may be used at. */
+  resource: text("resource").notNull(),
+  write: boolean("write").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+});
+
+/** A connected app. Tokens are kept as hashes only. Disconnecting deletes the row. */
+export const connectorGrants = pgTable(
+  "connector_grants",
+  {
+    id: id(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    appName: text("app_name").notNull(),
+    resource: text("resource").notNull(),
+    write: boolean("write").notNull(),
+    accessHash: text("access_hash").notNull(),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    refreshHash: text("refresh_hash").notNull(),
+    refreshExpiresAt: timestamp("refresh_expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true, mode: "date" }),
+    /** Calls in the current minute. */
+    minute: timestamp("minute", { withTimezone: true, mode: "date" }),
+    calls: integer("calls").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("connector_grants_access_uq").on(t.accessHash),
+    uniqueIndex("connector_grants_refresh_uq").on(t.refreshHash),
+    index("connector_grants_user_idx").on(t.userId),
+  ],
+);
+
+/**
+ * An entry shown to the owner and not saved yet. Confirming reads the input
+ * from here, never from the caller, and stores the receipt on the same row,
+ * so a second confirm answers with the first receipt. The grant is kept as
+ * plain text because a confirmed row outlives a disconnected app.
+ */
+export const connectorPreviews = pgTable(
+  "connector_previews",
+  {
+    id: text("id").primaryKey(),
+    grantId: text("grant_id").notNull(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    /** Hash of the input and of the records it was worked out from. */
+    fingerprint: text("fingerprint").notNull(),
+    /** Hash of the totals the owner was shown. Saving must end on the same ones. */
+    outcome: text("outcome").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true, mode: "date" }),
+    receipt: jsonb("receipt").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("connector_previews_expires_idx").on(t.expiresAt)],
+);

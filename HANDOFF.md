@@ -21,6 +21,18 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## ChatGPT purchasing connection (2026-12-23, needs migration 0032)
+
+The owner approved a private connection for their own ChatGPT: reads, and four entries they confirm. On branch `claude/purchasing-connector`, not released yet. It starts off.
+
+- **Setup:** set `CONNECTOR_OWNER_EMAILS` to the email the owner signs in to `/admin` with (commas for several), and make sure `APP_URL` is the exact address people use, with no redirect. Then the owner opens More, ChatGPT connection (`/admin/connector`), turns it on and follows the steps there. With the variable empty nobody can turn it on or approve.
+- **Who:** the shop has one shared admin role, so the role alone is not enough: the account must be an admin, be listed, and be signed in on at least one device. Checked on every call, refresh and save. Losing any of these disconnects every app. Off deletes all tokens.
+- **Reads** (`src/lib/connector/tools.ts`): suppliers (name, price), orders, deliveries, payments, balances, stock not on a delivery (id and date). Columns are named one by one. Never logins, contacts, notes, references, private links, customers or sales.
+- **Entries** (`src/lib/connector/entries.ts`): purchase order (saved as a draft), delivery, payment already made (up to 5 lines for one transfer), reversal of a payment. A preview is a real save that is rolled back. `confirm_entry` takes only the preview id, works once, within 10 minutes, and refuses when the records or the totals differ. Refunds, credits, marking ordered, cancelling and rejected units stay in Purchasing. A delivery has no undo anywhere in the shop.
+- **Audit:** the usual `audit_logs` rows and order history, by the owner, with `via: connector`.
+- **Migration 0032** only creates five `connector_*` tables. Nothing old reads them.
+- **Tests:** `tests/unit/connector.test.ts`.
+
 ## Sale sources (2026-12-23, needs migration 0031)
 
 Aashir approved recording where each NEW sale came from. Reporting only: no price, credit, commission, stock or total reads it. On branch `claude/sale-source`, not released yet.
