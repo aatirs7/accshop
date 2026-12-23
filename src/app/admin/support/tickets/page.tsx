@@ -21,7 +21,7 @@ export default async function TicketPreviewPage({ searchParams }: { searchParams
   const p = server ? await ticketPreview(server.id, page).catch(() => null) : null;
   return (
     <div className="space-y-8">
-      <PageHeader back={{ href: "/admin/support", label: "Support bot" }} marker="preview" title="Ticket preview" description="Which student each ticket belongs to, checked with Discord each time you open this. Only you can see it. It sends nothing and links nothing." />
+      <PageHeader back={{ href: "/admin/support", label: "Support bot" }} marker="preview" title="Ticket preview" description="Which student each ticket belongs to, checked with Discord each time you open this. Partners and students cannot see it. It sends nothing and links nothing." />
       {!p ? (
         <p role="status" className="mx-auto max-w-xl rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">
           {server ? "Discord could not be read. Try again in a minute." : "No Discord server is set up yet."}

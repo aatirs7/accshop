@@ -45,9 +45,18 @@ describe("what may come in", () => {
     "JBSWY3DPEHPK3PXPA2",
     "x".repeat(81),
     "two\nlines",
+    "pin 4821-07",
+    "code 12/34",
+    "otp 48 2913",
+    "pass code 12",
+    "123-45-6789",
+    "login 12/21/2026",
+    "Sam 4821-07",
+    "99/99/2026",
+    "4821-07-33",
   ])("a cell like %j is refused", (v) => expect(refuse(v)).not.toBeNull());
 
-  test.each(["", "Sam", "jay_2004", "Lee, Jo", "O'Neil (Tampa)", "Delivered", "Replaced 12/21/2026", "12/21/2026", "2026-12-21", "Dec 21, 2026", "12/21/2026 14:30:00", "Evan & Millie", "2026"])("a cell like %j is fine", (v) => expect(refuse(v)).toBeNull());
+  test.each(["", "Sam", "jay_2004", "Lee, Jo", "O'Neil (Tampa)", "Delivered", "Replaced 12/21/2026", "Mon 12/21/2026", "12/21", "Dec 14", "21st December 2026", "December 21st, 2026", "2/30/2026", "12/21/2026", "2026-12-21", "Dec 21, 2026", "12/21/2026 14:30:00", "Evan & Millie", "2026"])("a cell like %j is fine", (v) => expect(refuse(v)).toBeNull());
 
   test("the refused text is never repeated, only where it is", () => {
     const secret = "Blue" + "Fox!29x";

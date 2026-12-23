@@ -61,7 +61,12 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-const IS_DATE = /^\s*(?:[a-z]{3,9}\.?,?\s+)?(?:\d{1,4}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|[a-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}\.?(?:,?\s+\d{4})?)(?:[ T,]+\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?)?\s*$/i;
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const D = "(?:0?[1-9]|[12]\\d|3[01])";
+const Y = "(?:20\\d\\d|\\d\\d)";
+const TIME = "(?:[ T,]+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:am|pm)?)?";
+/** Shaped like a calendar date, with days, months and years that exist. A date is the only text that may carry this many digits. */
+const IS_DATE = new RegExp(`^(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\\.?,?\\s+)?(?:20\\d\\d-${D}-${D}|${D}([/.-])${D}(?:\\1${Y})?|${MONTH}\\s+${D}(?:st|nd|rd|th)?(?:,?\\s+20\\d\\d)?|${D}(?:st|nd|rd|th)?\\s+${MONTH}(?:,?\\s+20\\d\\d)?)${TIME}$`, "i");
 
 /** Why a cell may not come in, or null when it is fine. Strict on purpose: a refused name can be typed again, a password cannot be taken back. */
 export function refuse(value: string): string | null {
@@ -70,11 +75,14 @@ export function refuse(value: string): string | null {
   if (/[\r\n]/.test(v)) return "has more than one line";
   if (/@/.test(v)) return "looks like an email address or a handle";
   if (/https?:|www\.|:\/\/|\b[a-z0-9-]+\.(?:com|net|org|io|co|me|gg|app|link|ly|shop|us|uk)\b/i.test(v)) return "looks like a link";
-  if (IS_DATE.test(v)) return null;
-  if ((v.match(/\d/g) ?? []).length >= 7) return "looks like a phone number or a code";
   if (/\b(?:pass(?:word)?|pwd?|passcode|pin|login|2fa|otp|code|backup|recovery|secret)\b/i.test(v)) return "mentions a login";
+  // "Replaced 12/21/2026" is a word and a date. Every other run of digits is looked at.
+  const rest = v.split(/\s+/).filter((w) => !IS_DATE.test(w)).join(" ");
+  if (IS_DATE.test(v) || !rest) return null;
+  if ((v.match(/\d/g) ?? []).length >= 7 && /\d/.test(rest)) return "looks like a phone number or a code";
+  if (/\d{3,}[-./ ]\d{2,}/.test(rest)) return "looks like a phone number or a code";
   if (v.length > MAX_CELL) return "is longer than this column should be";
-  for (const w of v.split(/\s+/)) {
+  for (const w of rest.split(" ")) {
     const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^\w.,'()/&+-]/].filter((k) => k.test(w)).length;
     if (w.length >= 8 && kinds >= 3) return "looks like a password or a code";
     if (/\S[:|;]\S/.test(w)) return "looks like a login and password together";
