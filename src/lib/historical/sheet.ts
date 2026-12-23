@@ -137,6 +137,9 @@ type Order = "month first" | "day first" | null;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const NUMERIC = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:[ T,].*)?$/;
 
+/** The same with or without a year, because 12/21 already proves which part is the month. */
+const NUMERIC_ANY = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](?:\d{4}|\d{2}))?(?:[ T,].*)?$/;
+
 const dayOf = (y: number, m: number, d: number): string | null => {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null;
@@ -147,7 +150,7 @@ export function dateOrder(values: string[]): Order {
   let month = false;
   let day = false;
   for (const v of values) {
-    const m = NUMERIC.exec(v.trim());
+    const m = NUMERIC_ANY.exec(v.trim());
     if (!m) continue;
     if (+m[2] > 12 && +m[1] <= 12) month = true;
     if (+m[1] > 12 && +m[2] <= 12) day = true;
@@ -183,6 +186,49 @@ export function readDate(value: string, order: Order): DateRead {
   return day ? { day, why: null } : bad;
 }
 
+/** Years the owner picked for one tab. Nothing here is worked out by ACCSHOPP. */
+export type YearChoice = {
+  tab: string;
+  added: number | null;
+  /** From this row of the sheet on, another year. For a list that crosses New Year. */
+  fromRow: number | null;
+  fromYear: number | null;
+  /** A year, or "after": the first such day on or after the date added. */
+  warranty: number | "after" | null;
+};
+
+/** Reads a date, and uses the picked year only where the sheet has none. A written year always wins. */
+export function readWithYear(value: string, order: Order, year: number | null): DateRead & { picked: boolean } {
+  const r = readDate(value, order);
+  if (r.why !== "no year" || year === null) return { ...r, picked: false };
+  const v = value.trim();
+  const y = readDate(/^\d{1,2}[/.-]\d{1,2}$/.test(v) ? `${v}/${year}`.replace(/[.-]/g, "/") : `${v}, ${year}`, order);
+  if (y.day) return { ...y, picked: true };
+  return { day: null, why: y.why === "not a date we can read" ? "not a day in the year you picked" : y.why, picked: false };
+}
+
+/** Further than this from the date added, a warranty end stays unclear. */
+export const WARRANTY_FAR_DAYS = 183;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** The first such day on or after the date added. Only when the owner picked that rule. */
+function onOrAfter(value: string, order: Order, from: string | null) {
+  const plainRead = readWithYear(value, order, null);
+  if (plainRead.why !== "no year" || !from) return plainRead;
+  const y = Number(from.slice(0, 4));
+  const first = readWithYear(value, order, y);
+  const next = first.day && first.day >= from ? first : readWithYear(value, order, y + 1);
+  // 12/19 beside an added date of 12/20 is more likely a slip than a warranty of a year.
+  if (next.day && daysBetween(from, next.day) > WARRANTY_FAR_DAYS) return { day: null, why: "the next such day is over six months later, so check it", picked: false };
+  return next;
+}
+
+/** 12/30 beside 1/2 with no years: the list may cross New Year here. Said, never acted on. */
+const monthOf = (value: string, order: Order) => {
+  const r = readWithYear(value, order, 2024);
+  return r.picked && r.day ? Number(r.day.slice(5, 7)) : null;
+};
+
 export const STATUSES = ["Delivered", "Replaced", "Returned", "Refunded", "Pending"] as const;
 /** The sheet writes "🟢 Delivered". A picture before or after the word is ignored for reading only: the original text is what is kept and shown. */
 export const knownStatus = (s: string) => {
@@ -199,6 +245,13 @@ export type RowRef = { tab: string; row: number };
 export type DryRun = {
   tabs: { tab: string; rows: number; empty: number; order: Order }[];
   read: number;
+  /** Dates that got their year from the owner's choice. */
+  picked: { added: number; warranty: number };
+  span: { from: string; to: string } | null;
+  mayCrossYear: RowRef[];
+  afterToday: RowRef[];
+  /** Each line as written and as read, up to LINES_SHOWN. */
+  lines: { tab: string; row: number; added: string; addedDay: string | null; warranty: string; warrantyDay: string | null; status: string; by: string }[];
   ready: number;
   statuses: { text: string; rows: number; known: boolean; readAs: string | null }[];
   noClient: RowRef[];
@@ -214,21 +267,32 @@ export type DryRun = {
 
 /** An order is offered for a line added on its day or in the 30 days after it. */
 export const ORDER_WINDOW_DAYS = 30;
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+export const LINES_SHOWN = 500;
 
-export function dryRun(tabs: { tab: string; rows: SheetRow[]; empty: number }[], orders: OrderRef[], units: UnitRef[]): DryRun {
-  const out: DryRun = { tabs: [], read: 0, ready: 0, statuses: [], noClient: [], unclearAdded: [], unclearWarranty: [], warrantyBeforeAdded: [], repeats: [], maybeInAccshopp: [], suggested: [], severalOrders: [], noOrder: [] };
+export function dryRun(tabs: { tab: string; rows: SheetRow[]; empty: number }[], orders: OrderRef[], units: UnitRef[], years: YearChoice[] = [], today: string | null = null): DryRun {
+  const out: DryRun = { tabs: [], read: 0, picked: { added: 0, warranty: 0 }, span: null, mayCrossYear: [], afterToday: [], lines: [], ready: 0, statuses: [], noClient: [], unclearAdded: [], unclearWarranty: [], warrantyBeforeAdded: [], repeats: [], maybeInAccshopp: [], suggested: [], severalOrders: [], noOrder: [] };
   const statuses = new Map<string, number>();
   const same = new Map<string, RowRef[]>();
   const taken = new Map<string, RowRef[]>();
   for (const t of tabs) {
     const order = dateOrder(t.rows.flatMap((r) => [r.added, r.warranty]));
     out.tabs.push({ tab: t.tab, rows: t.rows.length, empty: t.empty, order });
+    const pick = years.find((y) => y.tab === t.tab);
+    let before: number | null = null;
     for (const r of t.rows) {
       const ref = { tab: r.tab, row: r.row };
       out.read++;
-      const added = readDate(r.added, order);
-      const warranty = readDate(r.warranty, order);
+      const later = pick?.fromRow != null && r.row >= pick.fromRow;
+      const added = readWithYear(r.added, order, (later ? pick?.fromYear : pick?.added) ?? null);
+      const warranty = pick?.warranty === "after" ? onOrAfter(r.warranty, order, added.day) : readWithYear(r.warranty, order, pick?.warranty ?? null);
+      if (added.picked) out.picked.added++;
+      if (warranty.picked) out.picked.warranty++;
+      const month = monthOf(r.added, order);
+      if (month && before && Math.abs(month - before) >= 9) out.mayCrossYear.push(ref);
+      before = month ?? before;
+      if (added.day) out.span = { from: !out.span || added.day < out.span.from ? added.day : out.span.from, to: !out.span || added.day > out.span.to ? added.day : out.span.to };
+      if (added.day && today && added.day > today) out.afterToday.push(ref);
+      if (out.lines.length < LINES_SHOWN) out.lines.push({ ...ref, added: r.added, addedDay: added.day, warranty: r.warranty, warrantyDay: warranty.day, status: r.status, by: r.by });
       const status = r.status.trim() || "(empty)";
       statuses.set(status, (statuses.get(status) ?? 0) + 1);
       if (!r.client.trim()) out.noClient.push(ref);

@@ -58,7 +58,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     });
     if (res.status === 429) {
       const j = (await res.json().catch(() => ({}))) as { retry_after?: number };
-      await new Promise((r) => setTimeout(r, Math.min(5, j.retry_after ?? 1) * 1000));
+      await new Promise((r) => setTimeout(r, Math.min(5, j.retry_after ?? 1) * 1000 + 100));
       continue;
     }
     if (!res.ok) throw new DiscordError(res.status, `${method} ${path} -> ${res.status} ${(await res.text()).slice(0, 200)}`);

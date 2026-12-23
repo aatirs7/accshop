@@ -2,8 +2,8 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { supportServers } from "@/lib/db/schema";
-import { ticketPreview } from "@/lib/support/ticket-preview";
-import { CATEGORY_LIMIT, type TicketState } from "@/lib/support/eligibility";
+import { failure, ticketPreview, type RowState } from "@/lib/support/ticket-preview";
+import { CATEGORY_LIMIT } from "@/lib/support/eligibility";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
 import { CategoryNotice } from "@/components/crm/support/category-notice";
 import { CheckEveryTicket } from "@/components/crm/support/ticket-preview";
@@ -12,13 +12,16 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export const metadata = { title: "Ticket preview" };
 
-const LABEL: Record<TicketState, string> = { ready: "Can be picked", confirm: "Needs you to confirm", waiting: "Not ready yet", left: "Left the server", no: "Cannot be picked" };
+const LABEL: Record<RowState, string> = { ready: "Can be picked", confirm: "Needs you to confirm", waiting: "Not ready yet", left: "Left the server", no: "Cannot be picked", unread: "Not read" };
 
 export default async function TicketPreviewPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   await requireAdminPage();
   const page = Number.parseInt((await searchParams).page ?? "1", 10) || 1;
   const [server] = await db.select({ id: supportServers.id, name: supportServers.name }).from(supportServers).orderBy(supportServers.createdAt).limit(1);
-  const p = server ? await ticketPreview(server.id, page).catch(() => null) : null;
+  const p = server ? await ticketPreview(server.id, page).catch((e) => {
+    console.error("ticket preview:", failure(e));
+    return null;
+  }) : null;
   return (
     <div className="space-y-8">
       <PageHeader back={{ href: "/admin/support", label: "Support bot" }} marker="preview" title="Ticket preview" description="Which student each ticket belongs to, checked with Discord each time you open this. Partners and students cannot see it. It sends nothing and links nothing." />
