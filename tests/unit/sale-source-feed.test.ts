@@ -173,7 +173,7 @@ describe("sales by source in the ASID feed", () => {
   });
 
   test("the agreed example has not changed (for the receiver in ASID)", () => {
-    const text = `${JSON.stringify(feed.sources, null, 1)}\n`;
+    const text = `${JSON.stringify(feed, null, 1)}\n`;
     if (!existsSync(FIXTURE)) writeFileSync(FIXTURE, text);
     expect(readFileSync(FIXTURE, "utf8").replace(/\r\n/g, "\n")).toBe(text);
   });
