@@ -15,7 +15,7 @@ import { partnerAttribution } from "@/lib/partners/attribution";
 import { CHANNEL_LABEL, KNOWN_BY_LABEL, PLATFORM_LABEL } from "@/lib/sources/constants";
 import { getSource, toDraft, type SaleRef } from "@/lib/sources/store";
 import { ConnectorError } from "./kit";
-import { day, id, limit, read, type Tool } from "./tool";
+import { day, limit, read, type Tool } from "./tool";
 
 /**
  * The reports group: reads only. Every figure comes from the same functions

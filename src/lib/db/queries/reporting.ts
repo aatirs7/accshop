@@ -14,7 +14,7 @@ import {
 } from "@/lib/db/schema";
 import { notChargedAsReplacement } from "@/lib/inventory/slots";
 import { countedBulkSale } from "@/lib/wholesale/counted";
-import { demoUserIds, testBuyerUserIds } from "@/lib/db/queries/demo-exclusion";
+import { demoUserIds, testBuyerUserIds, type Reader } from "@/lib/db/queries/demo-exclusion";
 import type { LegacyTotals } from "@/lib/finance/profit";
 
 const paid = eq(orders.paymentStatus, "paid");
@@ -24,8 +24,8 @@ const paid = eq(orders.paymentStatus, "paid");
 // admin panel; callers merge this in via `and(...)` alongside `paid`. Test
 // purchases still show up in the Orders list itself (see admin/orders/page),
 // they're only excluded from these aggregate stats.
-async function excludeDemo() {
-  const [demoIds, testIds] = await Promise.all([demoUserIds(), testBuyerUserIds()]);
+async function excludeDemo(on: Reader = db) {
+  const [demoIds, testIds] = await Promise.all([demoUserIds(on), testBuyerUserIds(on)]);
   const ids = [...demoIds, ...testIds];
   return ids.length ? notInArray(orders.userId, ids) : undefined;
 }
@@ -67,7 +67,7 @@ function chargedToOrderFrom(cutoff: Date) {
  * `{ from, to }` range (either bound optional, `to` is exclusive) for the
  * overview's Today / Last 7 / Last 30 / Custom pickers.
  */
-export async function revenueSummary(range?: number | DateRange) {
+export async function revenueSummary(range?: number | DateRange, on: Reader = db) {
   const window: DateRange =
     typeof range === "number"
       ? { from: new Date(Date.now() - range * 86_400_000) }
@@ -75,9 +75,9 @@ export async function revenueSummary(range?: number | DateRange) {
   const since = window.from ? gte(orders.paidAt, window.from) : undefined;
   const until = window.to ? lt(orders.paidAt, window.to) : undefined;
   const older = window.createdBefore ? lt(orders.createdAt, window.createdBefore) : undefined;
-  const notDemo = await excludeDemo();
+  const notDemo = await excludeDemo(on);
   const filters = [paid, since, until, older, notDemo].filter(Boolean);
-  const [row] = await db
+  const [row] = await on
     .select({
       revenueCents: sql<number>`coalesce(sum(${orders.totalCents}), 0)`,
       orderCount: count(),
@@ -90,7 +90,7 @@ export async function revenueSummary(range?: number | DateRange) {
   // product's cost-per-account basis. A replacement account whose actual cost
   // is already charged in the replacements ledger (release 2) is left out
   // here, so its cost counts exactly once.
-  const [costRow] = await db
+  const [costRow] = await on
     .select({
       costCents: sql<number>`coalesce(sum(coalesce(${deliverables.costCents}, ${products.costCents})), 0)`,
     })
@@ -115,12 +115,12 @@ export async function revenueSummary(range?: number | DateRange) {
  * owner's typed-in revenue and profit are taken as-is. A bulk order made
  * from a payment link only counts once it is paid.
  */
-export async function bulkSalesSummary(range?: DateRange) {
+export async function bulkSalesSummary(range?: DateRange, on: Reader = db) {
   const since = range?.from ? gte(bulkSales.soldAt, range.from) : undefined;
   const until = range?.to ? lt(bulkSales.soldAt, range.to) : undefined;
   const older = range?.createdBefore ? lt(bulkSales.createdAt, range.createdBefore) : undefined;
   const filters = [since, until, older, countedBulkSale].filter(Boolean);
-  const [row] = await db
+  const [row] = await on
     .select({
       revenueCents: sql<number>`coalesce(sum(${bulkSales.revenueCents}), 0)`,
       profitCents: sql<number>`coalesce(sum(${bulkSales.profitCents}), 0)`,
@@ -152,12 +152,12 @@ export async function recentBulkSales(limit = 20) {
  * semantics as `revenueSummary`. These never pass through checkout, so the
  * typed-in amount is taken as-is; profit is 0 unless the owner filled it in.
  */
-export async function manualOrdersSummary(range?: DateRange) {
+export async function manualOrdersSummary(range?: DateRange, on: Reader = db) {
   const since = range?.from ? gte(manualOrders.soldAt, range.from) : undefined;
   const until = range?.to ? lt(manualOrders.soldAt, range.to) : undefined;
   const older = range?.createdBefore ? lt(manualOrders.createdAt, range.createdBefore) : undefined;
   const filters = [since, until, older].filter(Boolean);
-  const [row] = await db
+  const [row] = await on
     .select({
       amountCents: sql<number>`coalesce(sum(${manualOrders.amountCents}), 0)`,
       profitCents: sql<number>`coalesce(sum(${manualOrders.profitCents}), 0)`,
@@ -186,12 +186,12 @@ export async function recentManualOrders(limit = 20) {
  * optionally limited to a window on `replacedAt`. The Overview subtracts
  * `costCents` from profit so the profit figure reflects real cost.
  */
-export async function replacementsSummary(range?: DateRange) {
+export async function replacementsSummary(range?: DateRange, on: Reader = db) {
   const since = range?.from ? gte(replacements.replacedAt, range.from) : undefined;
   const until = range?.to ? lt(replacements.replacedAt, range.to) : undefined;
   const older = range?.createdBefore ? sql`not ${chargedToOrderFrom(range.createdBefore)}` : undefined;
   const filters = [since, until, older].filter(Boolean);
-  const [row] = await db
+  const [row] = await on
     .select({
       costCents: sql<number>`coalesce(sum(${replacements.costCents}), 0)`,
       entryCount: count(),
@@ -220,12 +220,12 @@ export async function recentReplacements(limit = 20) {
  * plus typed manual and bulk profit, minus replacement costs not tied to a
  * newer order). Nothing here is recalculated or rewritten.
  */
-export async function legacyTotals(range: DateRange & { createdBefore: Date }): Promise<LegacyTotals> {
+export async function legacyTotals(range: DateRange & { createdBefore: Date }, on: Reader = db): Promise<LegacyTotals> {
   const [site, bulk, manual, repl] = await Promise.all([
-    revenueSummary(range),
-    bulkSalesSummary(range),
-    manualOrdersSummary(range),
-    replacementsSummary(range),
+    revenueSummary(range, on),
+    bulkSalesSummary(range, on),
+    manualOrdersSummary(range, on),
+    replacementsSummary(range, on),
   ]);
   return {
     siteRevenueCents: site.revenueCents,

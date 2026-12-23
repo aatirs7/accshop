@@ -179,7 +179,7 @@ export async function editPurchaseOrder(
   });
 }
 
-export async function markOrdered(db: Database, poId: string, actorUserId: string | null): Promise<Result> {
+export async function markOrdered(db: Db, poId: string, actorUserId: string | null, via?: Via): Promise<Result> {
   return refusable(() =>
     db.transaction(async (tx) => {
       const [po] = await tx
@@ -188,7 +188,7 @@ export async function markOrdered(db: Database, poId: string, actorUserId: strin
         .where(and(eq(purchaseOrders.id, poId), eq(purchaseOrders.status, "draft")))
         .returning({ id: purchaseOrders.id });
       if (!po) throw new Refusal("Only a draft can be marked ordered.");
-      await event(tx, poId, "status_changed", actorUserId, { from: "draft", to: "ordered" });
+      await event(tx, poId, "status_changed", actorUserId, { from: "draft", to: "ordered" }, via);
       return { ok: true as const };
     }),
   );
@@ -200,7 +200,7 @@ export async function markOrdered(db: Database, poId: string, actorUserId: strin
  * position at that moment go into the history, so the remaining amount is
  * reconciled explicitly (refund or keep as supplier credit).
  */
-export async function cancelPurchaseOrder(db: Database, poId: string, reason: string, actorUserId: string | null): Promise<Result<{ unitsCancelled: number }>> {
+export async function cancelPurchaseOrder(db: Db, poId: string, reason: string, actorUserId: string | null, via?: Via): Promise<Result<{ unitsCancelled: number }>> {
   return refusable(() =>
     db.transaction(async (tx) => {
       const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId)).for("update");
@@ -221,7 +221,7 @@ export async function cancelPurchaseOrder(db: Database, poId: string, reason: st
         settledCents: after.settledCents,
         advanceOutstandingCents: after.advanceOutstandingCents,
         payableCents: after.payableCents,
-      });
+      }, via);
       return { ok: true as const, unitsCancelled };
     }),
   );
@@ -283,8 +283,8 @@ export async function recordReceipt(
 
 /** One outcome per rejected unit on this order. */
 export async function recordUnitOutcome(
-  db: Database,
-  input: { poId: string; stockAccountId: string; outcome: UnitOutcome; note: string | null; actorUserId: string | null },
+  db: Db,
+  input: { poId: string; stockAccountId: string; outcome: UnitOutcome; note: string | null; actorUserId: string | null; via?: Via },
 ): Promise<Result> {
   return refusable(async () => {
     if (!UNIT_OUTCOMES.includes(input.outcome)) throw new Refusal("Pick what happens to this unit.");
@@ -299,8 +299,8 @@ export async function recordUnitOutcome(
       const [existing] = await tx.select({ id: purchaseUnitOutcomes.id }).from(purchaseUnitOutcomes).where(eq(purchaseUnitOutcomes.stockAccountId, input.stockAccountId));
       if (existing) return { ok: true as const, already: true };
       await tx.insert(purchaseUnitOutcomes).values({ purchaseOrderId: input.poId, stockAccountId: input.stockAccountId, outcome: input.outcome, note: input.note, createdBy: input.actorUserId });
-      await event(tx, input.poId, "unit_outcome", input.actorUserId, { stockAccountId: input.stockAccountId, outcome: input.outcome });
-      await syncStatus(tx, input.poId, input.actorUserId);
+      await event(tx, input.poId, "unit_outcome", input.actorUserId, { stockAccountId: input.stockAccountId, outcome: input.outcome }, input.via);
+      await syncStatus(tx, input.poId, input.actorUserId, input.via);
       return { ok: true as const };
     });
   });
@@ -322,13 +322,13 @@ export async function syncStatus(tx: Db, poId: string, actorUserId: string | nul
 }
 
 /** After an Inventory approve or reject: update the order the account arrived on, if any. */
-export async function syncStatusForStock(db: Database, stockAccountId: string, actorUserId: string | null) {
+export async function syncStatusForStock(db: Db, stockAccountId: string, actorUserId: string | null, via?: Via) {
   const [row] = await db
     .select({ poId: purchaseReceipts.purchaseOrderId })
     .from(stockAccounts)
     .innerJoin(purchaseReceipts, eq(purchaseReceipts.id, stockAccounts.purchaseReceiptId))
     .where(eq(stockAccounts.id, stockAccountId));
-  if (row) await db.transaction((tx) => syncStatus(tx, row.poId, actorUserId));
+  if (row) await db.transaction((tx) => syncStatus(tx, row.poId, actorUserId, via));
 }
 
 // ---------------------------------------------------------------- payments

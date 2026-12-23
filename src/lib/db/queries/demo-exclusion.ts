@@ -7,8 +7,11 @@ import { users } from "@/lib/db/schema";
 // numbers shown in the admin panel.
 export const DEMO_EMAILS = ["demo.customer@example.com", "demo.partner@example.com"];
 
-export async function demoUserIds() {
-  const rows = await db
+/** Reads through a transaction when one is given. */
+export type Reader = Pick<typeof db, "select">;
+
+export async function demoUserIds(on: Reader = db) {
+  const rows = await on
     .select({ id: users.id })
     .from(users)
     .where(inArray(users.email, DEMO_EMAILS));
@@ -20,8 +23,8 @@ export async function demoUserIds() {
 // revenue/margin/accounts-sold so testing doesn't skew real numbers.
 export const TEST_BUYER_EMAILS = ["aashirsiddiqui13@gmail.com"];
 
-export async function testBuyerUserIds() {
-  const rows = await db
+export async function testBuyerUserIds(on: Reader = db) {
+  const rows = await on
     .select({ id: users.id })
     .from(users)
     .where(inArray(users.email, TEST_BUYER_EMAILS));

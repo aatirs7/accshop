@@ -249,7 +249,7 @@ async function priorRequest(db: Db, key: string | null | undefined) {
   return row ?? null;
 }
 
-async function runRefusable(db: Database, key: string | null | undefined, work: (tx: Tx) => Promise<SlotResult>): Promise<SlotResult> {
+async function runRefusable(db: Database | Tx, key: string | null | undefined, work: (tx: Tx) => Promise<SlotResult>): Promise<SlotResult> {
   const prior = await priorRequest(db, key);
   if (prior) return { ok: true, slotId: prior.slotId, already: true };
   try {
@@ -326,7 +326,7 @@ export async function unassignInTx(tx: Tx, slot: Slot, actorUserId: string | nul
  * delivered, the order is marked delivered too. Partial deliveries are fine.
  */
 export async function markAccountDelivered(
-  db: Database,
+  db: Database | Tx,
   input: { ref: SlotRef; at: Date },
 ): Promise<SlotResult> {
   return runRefusable(db, null, async (tx) => {

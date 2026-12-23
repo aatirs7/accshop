@@ -232,7 +232,7 @@ export async function approveStock(db: Database, id: string, reviewerId: string)
 }
 
 /** Rejects a row under review, or pulls an approved one that isn't assigned. */
-export async function rejectStock(db: Database, id: string, reviewerId: string, reason: string) {
+export async function rejectStock(db: Pick<Database, "update">, id: string, reviewerId: string, reason: string) {
   const updated = await db
     .update(stockAccounts)
     .set({ reviewStatus: "rejected", reviewedByUserId: reviewerId, reviewedAt: new Date(), rejectionReason: reason })

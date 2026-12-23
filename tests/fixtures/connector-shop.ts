@@ -34,9 +34,9 @@ export const PRIVATE = {
   poNotes: "sentinel-po-notes",
 };
 
-export async function makeShop(use: (db: Database) => void) {
+export async function makeShop(share: (db: Database) => void) {
   const db = drizzle(new PGlite(), { schema: s }) as unknown as Database;
-  use(db);
+  share(db);
   await migrate(db as never, { migrationsFolder: "drizzle" });
   const now = new Date();
   const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
