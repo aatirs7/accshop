@@ -21,6 +21,18 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## ChatGPT connection: five more stages, each its own switch (2026-12-23, needs migration 0036)
+
+- Per app switches on `/admin/connector` (column `connector_grants.groups`, migration 0036, additive). All off on every connection until the owner switches one on; a connected app keeps exactly its purchasing tools until then. No reconnect needed.
+- Groups in `src/lib/connector`: `records` (reads only), `steps` (purchase order steps), `desk` (sources, notes, stock alerts), `sales` (manual sales, corrections, account costs), `completed` (deliveries and outside payments that already happened), `care` (claim in review, stock rejection). Each change is a `Kind`; `entries.ts` runs them all the same way: preview rolled back, confirm repeats the work and refuses if anything moved.
+- Nothing inside a Kind may email, push, revalidate a page or read through another connection. The tests enforce it.
+- Shared save steps now used by admin and connection: `src/lib/sales/entries.ts`, `settleOrderPaid` in `mark-paid.ts` (records only; `markOrderPaid` still does the emails).
+- Differences from the admin, on purpose: a payment recorded here sends the buyer no confirmation email, and a claim put in review sends none.
+- Refused: a delivery that would show the buyer a login or open one in a partner's portal, card orders, payment link totals, stock in use.
+- No undo: order placed, order cancelled, unit outcome, delivery (the day can be corrected in the admin), outside payment, claim in review, stock rejection.
+- Historical archive dropped from the portal launch by the owner: `HISTORICAL_IMPORT` removed in Vercel, links gone from the Partners page, code and empty tables kept. Nothing was ever imported.
+- Checked: every tool on a temporary copy of the live database, five confirmations at once saved once each.
+
 ## Approved rollout (2026-12-23, no migration)
 
 - The owner approved: the waiting orders page with real orders (`FULFILLMENT_VIEW=on`, reads only) and the import controls for the old delivery sheet (`HISTORICAL_IMPORT=on`). `HISTORICAL_ARCHIVE_PORTAL` stays off. The owner does the import; after it, take `HISTORICAL_IMPORT` out again (undo keeps working).
