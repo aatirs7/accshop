@@ -43,6 +43,8 @@ vi.mock("next/navigation", () => ({
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { NextRequest } from "next/server";
+import { proxy } from "@/proxy";
 import { env } from "@/lib/env";
 import { startCheckout } from "@/actions/checkout";
 import { markOrderPaid } from "@/lib/payments/mark-paid";
@@ -72,9 +74,9 @@ const asAdmin = () => (h.session = { user: user.admin });
 const sourceOf = async (col: "orderId" | "bulkSaleId" | "manualOrderId", id: string) => await db.select().from(s.saleSources).where(eq(s.saleSources[col], id));
 const audits = (action: string, id: string) => db.select().from(s.auditLogs).where(and(eq(s.auditLogs.action, action), eq(s.auditLogs.entityId, id)));
 
-async function buy(who: string, quantity = 1, o: { src?: string; code?: string; aff?: string; ref?: string; pay?: boolean } = {}) {
+async function buy(who: string, quantity = 1, o: { src?: string; code?: string; aff?: string; ref?: string; partnerLink?: string; pay?: boolean } = {}) {
   h.session = { user: user[who] };
-  h.cookies = { ...(o.src ? { [SRC_COOKIE]: o.src } : {}), ...(o.aff ? { acc_aff: o.aff } : {}) };
+  h.cookies = { ...(o.src ? { [SRC_COOKIE]: o.src } : {}), ...(o.aff ? { acc_aff: o.aff } : {}), ...(o.partnerLink ? { acc_ref: o.partnerLink } : {}) };
   const fd = form({ productSlug: "ss-p", quantity, email: user[who].email, method: "blitz", agreeTerms: "on", ...(o.code ? { referralCode: o.code } : {}), ...(o.ref ? { ref: o.ref } : {}) });
   const err = await startCheckout(null, fd).then((r) => new Error(JSON.stringify(r)), (e: Error) => e);
   const id = /REDIRECT \/paid\/(.+)/.exec(err.message)?.[1];
@@ -132,6 +134,47 @@ beforeEach(() => {
   asAdmin();
 });
 
+describe("a partner's link is remembered until checkout", () => {
+  const rows = async (id: string) => ({
+    partner: (await db.select().from(s.commissions).where(eq(s.commissions.orderId, id))).map((c) => [c.partnerId, c.amountCents]),
+    affiliate: (await db.select().from(s.affiliateCommissions).where(eq(s.affiliateCommissions.orderId, id))).map((c) => c.amountCents),
+  });
+  const visit = (url: string, cookie = "") => proxy(new NextRequest(`http://localhost${url}`, { headers: { "sec-fetch-dest": "document", ...(cookie ? { cookie } : {}) } })).cookies.get("acc_ref")?.value;
+
+  test("the link sets it, plain pages leave it alone, a newer link replaces it, rubbish is ignored", () => {
+    expect(visit(`/accounts?ref=${coachId}`)).toBe(coachId);
+    expect(visit("/accounts/ss-p", `acc_ref=${coachId}`)).toBeUndefined();
+    expect(visit(`/?ref=${partnerId}`, `acc_ref=${coachId}`)).toBe(partnerId);
+    for (const bad of ["", "COACH", "%27%3B--", "x".repeat(300)]) expect(visit(`/accounts?ref=${bad}`)).toBeUndefined();
+  });
+
+  test("a buyer who browses first is credited to the partner, once", async () => {
+    const o = await buy("shopper", 1, { partnerLink: visit(`/accounts?ref=${coachId}`) });
+    expect(o).toMatchObject({ source: "referral", partnerId: coachId, affiliateId: null });
+    expect(await rows(o.id)).toEqual({ partner: [[coachId, 5000]], affiliate: [] });
+    await markOrderPaid(o.id, { method: "blitz" });
+    expect((await rows(o.id)).partner).toHaveLength(1);
+    expect((await sourceOf("orderId", o.id))[0]).toMatchObject({ lastChannel: "referral", knownBy: "tracked_link" });
+  });
+
+  test("an affiliate's link or code still comes first, and only one of them earns", async () => {
+    for (const o of [{ aff: "AFFY" }, { code: "AFFY" }]) {
+      const made = await buy("shopper", 1, { ...o, partnerLink: coachId });
+      expect(made).toMatchObject({ partnerId: null, referralCode: "AFFY" });
+      expect(await rows(made.id)).toEqual({ partner: [], affiliate: [expect.any(Number)] });
+    }
+  });
+
+  test("partner prices, a partner's own link and a partner who is not approved earn nothing", async () => {
+    expect(await rows((await buy("partner", 5, { partnerLink: coachId })).id)).toEqual({ partner: [], affiliate: [] });
+    expect(await rows((await buy("coach", 1, { partnerLink: coachId })).id)).toEqual({ partner: [], affiliate: [] });
+    expect(await rows((await buy("shopper", 1, { partnerLink: "01ARZ3NDEKTSV4RRFFQ69G5FAV" })).id)).toEqual({ partner: [], affiliate: [] });
+    await db.update(s.partners).set({ status: "suspended" }).where(eq(s.partners.id, coachId));
+    expect(await rows((await buy("shopper", 1, { partnerLink: coachId })).id)).toEqual({ partner: [], affiliate: [] });
+    await db.update(s.partners).set({ status: "approved" }).where(eq(s.partners.id, coachId));
+  });
+});
+
 describe("commission is separate", () => {
   /** Everything a commission is made of, without ids and times. */
   const credit = async (o: typeof s.orders.$inferSelect) => ({
@@ -146,9 +189,10 @@ describe("commission is separate", () => {
     ["an affiliate's link", "shopper", 1, { aff: "AFFY" }, 1],
     ["a partner's code", "shopper", 1, { code: "COACH" }, 1],
     ["a partner's ?ref=", "shopper", 1, { ref: "COACH-ID" }, 1],
+    ["a partner's remembered link", "shopper", 1, { partnerLink: "COACH-ID" }, 1],
     ["a partner buying at the partner price with an affiliate's code", "partner", 5, { code: "AFFY" }, 0],
   ])("%s: the same rows whatever the source says, now or after an edit", async (_n, who, qty, opts, rows) => {
-    const o = "ref" in opts ? { ref: coachId } : opts;
+    const o = "ref" in opts ? { ref: coachId } : "partnerLink" in opts ? { partnerLink: coachId } : opts;
     const plain = await buy(who, qty, o);
     const want = await credit(plain);
     expect(want.affiliate.length + want.partner.length).toBe(rows);

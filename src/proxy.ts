@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AFF_COOKIE, affCookieOptions, cleanAffCode } from "@/lib/affiliate-ref";
+import { PARTNER_COOKIE, cleanPartnerRef } from "@/lib/partner-ref";
 import { SRC_COOKIE, SRC_PARAM, readLanding, srcCookieOptions } from "@/lib/sources/touch";
 
 /**
@@ -23,7 +24,10 @@ export function proxy(request: NextRequest) {
       cookie: request.cookies.get(SRC_COOKIE)?.value,
       affiliateCode: code !== null,
     });
+    // A partner link lives as long as an affiliate one, in a cookie of its own.
+    const partnerRef = cleanPartnerRef(request.nextUrl.searchParams.get("ref"));
     const withLanding = (res: NextResponse) => {
+      if (partnerRef) res.cookies.set(PARTNER_COOKIE, partnerRef, affCookieOptions);
       if (landing.cookie) res.cookies.set(SRC_COOKIE, landing.cookie, srcCookieOptions);
       return res;
     };

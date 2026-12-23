@@ -4,6 +4,7 @@ import { resolveCredit } from "@/lib/orders/credit";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
+import { PARTNER_COOKIE, cleanPartnerRef } from "@/lib/partner-ref";
 import { SRC_COOKIE } from "@/lib/sources/touch";
 import { insertSourceSafely, sourceAtCheckout } from "@/lib/sources/store";
 import { and, eq } from "drizzle-orm";
@@ -111,12 +112,14 @@ export async function startCheckout(
   // A code typed at checkout wins; otherwise the affiliate link the buyer
   // arrived through, so a forgotten code no longer costs the affiliate.
   const typedCode = (referralCode ?? "").trim().toUpperCase();
-  const linkCode = typedCode ? null : cleanAffCode((await cookies()).get(AFF_COOKIE)?.value);
+  const jar = await cookies();
+  const linkCode = typedCode ? null : cleanAffCode(jar.get(AFF_COOKIE)?.value);
   const { source, partnerId, affiliateId, attributedCode } = await resolveCredit(db, {
     price,
     buyerUserId: userId,
     code: typedCode || linkCode || "",
-    refPartnerId: ref,
+    // The partner link the buyer came through, kept in a cookie because the shop pages drop ?ref=.
+    refPartnerId: cleanPartnerRef(ref) ?? cleanPartnerRef(jar.get(PARTNER_COOKIE)?.value),
   });
 
   // Variant price delta (e.g. "Enable TikTok Shop" +$50).
@@ -146,7 +149,6 @@ export async function startCheckout(
   // Where the sale came from, for reporting only: it reads the credit decided
   // above and changes nothing about it. The form fills in a code that came
   // from a link, so a code only counts as typed when it isn't that one.
-  const jar = await cookies();
   const saleSource = await sourceAtCheckout(db, {
     cookie: jar.get(SRC_COOKIE)?.value,
     referred: source === "referral",
