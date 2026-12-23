@@ -1,7 +1,7 @@
 import { updateSaleSource } from "@/actions/admin/sources";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { CHANNEL_LABEL, KNOWN_BY_LABEL, PLATFORM_LABEL, type Channel, type Platform } from "@/lib/sources/constants";
+import { CHANNEL_LABEL, KNOWN_BY_LABEL, PLATFORM_LABEL, heardFrom, type Channel, type Platform } from "@/lib/sources/constants";
 import { getSource, listTags, toDraft, type SaleRef } from "@/lib/sources/store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SaleSourceForm } from "./sale-source-form";
@@ -34,6 +34,12 @@ export async function SaleSourceCard({ sale }: { sale: SaleRef }) {
                 <div>
                   <dt className="inline text-muted-foreground">First seen: </dt>
                   <dd className="inline">{describe(row.firstChannel, row.firstPlatform, row.firstTag, row.firstAt)}</dd>
+                </div>
+              )}
+              {row.heardFrom && (
+                <div>
+                  <dt className="inline text-muted-foreground">What the buyer said at checkout: </dt>
+                  <dd className="inline">{heardFrom(row.heardFrom)?.label}</dd>
                 </div>
               )}
             </dl>

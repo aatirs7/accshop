@@ -1,4 +1,4 @@
-import type { Channel, KnownBy, Platform } from "./constants";
+import type { Channel, HeardFrom, KnownBy, Platform } from "./constants";
 
 /**
  * The first and last way a visitor reached the shop, kept in one first-party
@@ -123,7 +123,8 @@ export function affiliateLanding(cookie: string | undefined, valid: boolean, now
 }
 
 export type SourcePoint = { channel: Channel; platform: Platform | null; tag: string | null; at: Date | null; knownBy: KnownBy };
-export type ResolvedSource = { first: SourcePoint | null; last: SourcePoint };
+/** `heard` is the buyer's own answer at checkout, kept whether or not it became the source. */
+export type ResolvedSource = { first: SourcePoint | null; last: SourcePoint; heard?: HeardFrom["key"] };
 
 export const UNKNOWN_SOURCE: ResolvedSource = {
   first: null,
@@ -144,6 +145,8 @@ export function resolveSource(input: {
   codeTyped: boolean;
   /** The order was made at a partner's own price. */
   partnerPrice: boolean;
+  /** What the buyer picked under "How did you hear about us?", if anything. */
+  heard?: HeardFrom | null;
   now: Date;
 }): ResolvedSource {
   const { touches, tags, referred, now } = input;
@@ -170,8 +173,15 @@ export function resolveSource(input: {
   } else if (input.partnerPrice && weak) {
     last = { channel: "wholesale", platform: null, tag: null, at: null, knownBy: "shop_record" };
   }
+  // The buyer's answer comes last: only when no link, code or partner price
+  // says anything, and never as a first touch, because no moment was seen.
+  const heard = input.heard ? { heard: input.heard.key } : {};
+  const open = !last || last.channel === "unknown" || last.channel === "website";
+  if (input.heard && open && first?.knownBy !== "tracked_link") {
+    last = { channel: input.heard.channel, platform: input.heard.platform, tag: null, at: null, knownBy: "buyer_said" };
+  }
   if (!last) return UNKNOWN_SOURCE;
   // A first touch is only known when a moment was seen for it.
   if (last.at) first ??= last;
-  return { first, last };
+  return { first, last, ...heard };
 }

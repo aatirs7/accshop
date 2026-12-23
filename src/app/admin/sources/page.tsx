@@ -6,7 +6,7 @@ import { overviewParts } from "@/lib/admin/dashboard";
 import { parseMetricsRange, rangeLabel } from "@/lib/admin/metrics-range";
 import { paymentMethodLabel } from "@/lib/payments/app-rails";
 import { CHANNEL_LABEL, PLATFORM_LABEL } from "@/lib/sources/constants";
-import { saleFacts, splitSources, type BuyerType, type ChannelKey, type Figures, type PayKey, type RepeatStatus } from "@/lib/sources/report";
+import { heardAnswers, saleFacts, splitSources, type BuyerType, type ChannelKey, type Figures, type PayKey, type RepeatStatus } from "@/lib/sources/report";
 import { listTags } from "@/lib/sources/store";
 import { SRC_PARAM } from "@/lib/sources/touch";
 import { setSourceTagActive } from "@/actions/admin/sources";
@@ -71,6 +71,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const window = { from: range.from, to: range.to };
   const [parts, tags] = await Promise.all([overviewParts(db, [window, {}]), listTags(db)]);
   const facts = await saleFacts(db, parts.fresh);
+  const heard = await heardAnswers(db, parts.fresh, window);
   const s = splitSources(parts.fresh, parts.legacy[0], window, facts);
   const allTime = new Map(splitSources(parts.fresh, parts.legacy[1], {}, facts).tags.map((t) => [t.tag, t.sales]));
   const linkBase = `${env.APP_URL}/accounts?${SRC_PARAM}=`;
@@ -165,6 +166,36 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
               <FigureTable first="Method" rows={s.paymentMethods.map((r) => ({ ...r, label: payLabel(r.key) }))} />
             </CardContent>
           </Card>
+          {heard.length > 0 && (
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-base">What buyers said at checkout</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  Their own answer, not checked. A tracked link, a code or a partner price always wins. The answer is the source only when nothing better is known.
+                </p>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Answer</TableHead>
+                      <TableHead className="text-right">Sales</TableHead>
+                      <TableHead className="text-right">Used as source</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {heard.map((h) => (
+                      <TableRow key={h.key}>
+                        <TableCell>{h.label}</TableCell>
+                        <TableCell className="text-right">{h.sales}</TableCell>
+                        <TableCell className="text-right">{h.counted}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 

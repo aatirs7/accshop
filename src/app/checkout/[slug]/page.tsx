@@ -43,6 +43,7 @@ export default async function CheckoutPage({
   const linkCode = cleanAffCode((await cookies()).get(AFF_COOKIE)?.value);
   const session = await auth();
   let partnerTiers: PriceTier[] = [];
+  let isPartner = false;
   if (session?.user) {
     const partner = await db.query.partners.findFirst({
       where: and(
@@ -51,6 +52,7 @@ export default async function CheckoutPage({
       ),
     });
     if (partner) {
+      isPartner = true;
       const rules = await db.query.partnerPricingRules.findMany({
         where: and(
           eq(partnerPricingRules.partnerId, partner.id),
@@ -102,6 +104,7 @@ export default async function CheckoutPage({
             prefillEmail={session?.user?.email ?? null}
             isSignedIn={Boolean(session?.user)}
             refPartner={ref ?? null}
+            askHeardFrom={!isPartner}
             variants={variants.map((v) => ({
               id: v.id,
               label: v.label,

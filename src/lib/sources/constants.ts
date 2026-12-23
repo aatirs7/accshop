@@ -55,6 +55,24 @@ export const isChannel = oneOf(CHANNELS);
 export const isPlatform = oneOf(PLATFORMS);
 export const isTagChannel = oneOf(TAG_CHANNELS);
 
+/**
+ * The answers to "How did you hear about us?" at checkout. Each one is a
+ * source and platform the reports already have. The database checks the keys,
+ * so a new one needs a migration.
+ */
+export const HEARD_FROM = [
+  { key: "tiktok_live", label: "TikTok LIVE", channel: "live", platform: "tiktok" },
+  { key: "tiktok_video", label: "TikTok video", channel: "post", platform: "tiktok" },
+  { key: "instagram", label: "Instagram", channel: "post", platform: "instagram" },
+  { key: "message", label: "A message from ACCSHOPP", channel: "outreach", platform: null },
+  { key: "friend", label: "A friend or coach", channel: "referral", platform: null },
+  { key: "other", label: "Somewhere else", channel: "other", platform: null },
+] as const satisfies readonly { key: string; label: string; channel: Channel; platform: Platform | null }[];
+export type HeardFrom = (typeof HEARD_FROM)[number];
+
+/** Null for no answer and for anything that is not on the list. */
+export const heardFrom = (v: unknown): HeardFrom | null => HEARD_FROM.find((h) => h.key === v) ?? null;
+
 /** The source fields a form starts from. Null means the sale has no record and stays that way. */
 export type SourceDraft = { channel: Channel; platform: Platform | null; tag: string | null; knownBy: KnownBy };
 export type TagOption = { tag: string; label: string; channel: TagChannel; platform: Platform | null; active: boolean };

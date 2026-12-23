@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import { bulkPaymentLinks, bulkSales, orders, partners, saleSources, sourceTags } from "@/lib/db/schema";
 import { inWindow, overviewProfit, sumProfit, type DateWindow, type DatedOrder, type LegacyTotals } from "@/lib/finance/profit";
-import { CHANNELS, PLATFORMS, type Channel, type Platform, type TagChannel } from "./constants";
+import { CHANNELS, HEARD_FROM, PLATFORMS, type Channel, type Platform, type TagChannel } from "./constants";
 
 /**
  * Sales by source. Read only, and it works out no money of its own: every
@@ -111,6 +111,23 @@ export async function saleFacts(db: Database, sales: DatedOrder[]): Promise<Sale
     });
   }
   return out;
+}
+
+/**
+ * What buyers said at checkout, for the sales of one period. Only the owner's
+ * page uses this: it is a view of its own and is not part of the ASID feed.
+ * `counted` is how many of them had nothing better known, so the answer is
+ * the source in the lists above.
+ */
+export async function heardAnswers(db: Database, sales: Pick<DatedOrder, "kind" | "id" | "saleAt">[], w: DateWindow) {
+  const sold = new Set(sales.filter((s) => inWindow(s.saleAt, w)).map(keyOf));
+  const rows = (await db.select().from(saleSources).where(isNotNull(saleSources.heardFrom))).filter((r) => sold.has(r.orderId ? `retail:${r.orderId}` : `bulk:${r.bulkSaleId}`));
+  return HEARD_FROM.map((h) => {
+    const said = rows.filter((r) => r.heardFrom === h.key);
+    // A typed code is "buyer said" too, but it carries the moment it was typed.
+    const counted = said.filter((r) => r.knownBy === "buyer_said" && !r.lastAt && r.lastChannel === h.channel && r.lastPlatform === h.platform);
+    return { key: h.key, label: h.label, sales: said.length, counted: counted.length };
+  }).filter((h) => h.sales > 0);
 }
 
 const NO_LEGACY: LegacyTotals = {

@@ -7,6 +7,7 @@ import {
   isPlatform,
   isTagChannel,
   type Channel,
+  type HeardFrom,
   type KnownBy,
   type Platform,
   type SourceDraft,
@@ -40,6 +41,7 @@ export async function insertSource(tx: Tx, sale: SaleRef, src: ResolvedSource, s
     firstPlatform: src.first?.platform ?? null,
     firstTag: src.first?.tag ?? null,
     firstAt: src.first?.at ?? null,
+    heardFrom: src.heard ?? null,
     setBy,
   });
 }
@@ -60,7 +62,7 @@ export async function insertSourceSafely(tx: Tx, sale: SaleRef, src: ResolvedSou
 /** Works out a site order's source from the cookie. Never throws: a problem means unknown. */
 export async function sourceAtCheckout(
   db: Database,
-  input: { cookie: string | undefined; referred: boolean; codeTyped: boolean; partnerPrice: boolean; now?: Date },
+  input: { cookie: string | undefined; referred: boolean; codeTyped: boolean; partnerPrice: boolean; heard?: HeardFrom | null; now?: Date },
 ): Promise<ResolvedSource> {
   try {
     const now = input.now ?? new Date();
@@ -70,10 +72,11 @@ export async function sourceAtCheckout(
       ? await db.select().from(sourceTags).where(and(inArray(sourceTags.tag, asked), eq(sourceTags.active, true)))
       : [];
     const tags = new Map(rows.map((r) => [r.tag, { channel: r.channel as Channel, platform: r.platform as Platform | null }]));
-    return resolveSource({ touches, tags, referred: input.referred, codeTyped: input.codeTyped, partnerPrice: input.partnerPrice, now });
+    return resolveSource({ touches, tags, referred: input.referred, codeTyped: input.codeTyped, partnerPrice: input.partnerPrice, heard: input.heard, now });
   } catch (e) {
     console.error("[sources] not worked out, saved as unknown:", e instanceof Error ? e.name : "unknown error");
-    return UNKNOWN_SOURCE;
+    // A link may have been missed here, so the answer is kept but not counted.
+    return input.heard ? { ...UNKNOWN_SOURCE, heard: input.heard.key } : UNKNOWN_SOURCE;
   }
 }
 
@@ -101,7 +104,7 @@ export async function draftsFor(db: Database, kind: SaleRef["kind"], ids: string
 
 /** What a deleted sale's audit entry keeps about its source. */
 export function sourceForAudit(row: SaleSourceRow | null) {
-  return row ? toDraft(row) : null;
+  return row ? { ...toDraft(row), ...(row.heardFrom ? { heardFrom: row.heardFrom } : {}) } : null;
 }
 
 export type SourceChoice = { channel: Channel; platform: Platform | null; tag: string | null; knownBy: "buyer_said" | "owner_chose" | null };
