@@ -21,6 +21,14 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Old delivery sheet dry run and ticket preview (2026-12-23, no migration)
+
+- `/admin/partners/historical`: the owner drops a cleaned CSV per tab. `src/lib/historical/sheet.ts` accepts only the five approved headings, refuses anything that looks like a login, and never repeats the refused text. It runs in the browser first, then again on the server. The report is made in a read only database transaction and nothing is saved. There is no import.
+- "Date Delivered" is shown as "Date Added to Sheet". The warranty end is kept as written and never worked out.
+- `/admin/support/tickets`: Stage A of the ticket design. `src/lib/support/eligibility.ts` decides who a ticket belongs to from Discord ids and permissions. Only GET requests to Discord, nothing saved.
+- The Support page warns at 45 of 50 channels and when tickets open outside the approved categories.
+- The support bot now watches two categories (`support_servers.ticket_category_ids`). The minute cron only wakes for recent activity, so a newly added category is first read in the hourly sweep at minute 13.
+
 ## Partner portal release A to D (2026-12-22, no migration)
 
 Aashir approved items A to D of the portal readiness audit (hub message 05375d31). The portal, ordering and emailed sign-in codes stay OFF; nobody was invited.

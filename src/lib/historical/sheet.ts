@@ -1,0 +1,248 @@
+/**
+ * Historical deliveries, dry run (Aashir, December 22, 2026). Reads the five
+ * approved columns of a cleaned copy of the owner's sheet and nothing else.
+ * Pure code: it runs in the owner's browser first, so a file with a login in it
+ * never leaves the computer, and again on the server. Nothing here saves.
+ *
+ * "Date Delivered" is the day a line was added to the sheet, not proof that a
+ * student received anything. It is shown as "Date Added to Sheet". Dates and
+ * warranty ends are kept as written and never worked out from each other.
+ */
+export const COLUMNS = [
+  { key: "added", heading: "Date Delivered", label: "Date Added to Sheet" },
+  { key: "status", heading: "Status", label: "Status" },
+  { key: "warranty", heading: "Warranty ends", label: "Recorded warranty end" },
+  { key: "client", heading: "Client", label: "Client, as written" },
+  { key: "by", heading: "Delivered By", label: "Delivered by, as written" },
+] as const;
+export type ColumnKey = (typeof COLUMNS)[number]["key"];
+
+export const MAX_TABS = 5;
+export const MAX_ROWS = 5000;
+export const MAX_CHARS = 1_000_000;
+const MAX_CELL = 80;
+
+/** One line of the sheet, traced by tab and row number. Text is exactly what the sheet says. */
+export type SheetRow = { tab: string; row: number } & Record<ColumnKey, string>;
+/** Says where, never what: the refused text itself is not repeated anywhere. */
+export type Problem = { tab: string; row: number | null; column: string | null; reason: string };
+
+/** Comma separated text with quotes and line breaks inside quotes, the way Google Sheets saves it. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && cell === "") quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  if (cell !== "" || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+const IS_DATE = /^\s*(?:[a-z]{3,9}\.?,?\s+)?(?:\d{1,4}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|[a-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}\.?(?:,?\s+\d{4})?)(?:[ T,]+\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?)?\s*$/i;
+
+/** Why a cell may not come in, or null when it is fine. Strict on purpose: a refused name can be typed again, a password cannot be taken back. */
+export function refuse(value: string): string | null {
+  const v = value.trim();
+  if (!v) return null;
+  if (/[\r\n]/.test(v)) return "has more than one line";
+  if (/@/.test(v)) return "looks like an email address or a handle";
+  if (/https?:|www\.|:\/\/|\b[a-z0-9-]+\.(?:com|net|org|io|co|me|gg|app|link|ly|shop|us|uk)\b/i.test(v)) return "looks like a link";
+  if (IS_DATE.test(v)) return null;
+  if ((v.match(/\d/g) ?? []).length >= 7) return "looks like a phone number or a code";
+  if (/\b(?:pass(?:word)?|pwd?|passcode|pin|login|2fa|otp|code|backup|recovery|secret)\b/i.test(v)) return "mentions a login";
+  if (v.length > MAX_CELL) return "is longer than this column should be";
+  for (const w of v.split(/\s+/)) {
+    const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^\w.,'()/&+-]/].filter((k) => k.test(w)).length;
+    if (w.length >= 8 && kinds >= 3) return "looks like a password or a code";
+    if (/\S[:|;]\S/.test(w)) return "looks like a login and password together";
+    if (/^\d{4,}$/.test(w) && !/^20\d\d$/.test(w)) return "looks like a code";
+    if (w.length >= 16 && /\d/.test(w) && /[a-z]/i.test(w)) return "looks like a code";
+  }
+  return null;
+}
+
+const letter = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : `number ${i + 1}`);
+const plain = (h: string) => h.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Reads one tab. Any problem means no rows: a file is taken whole or not at all. */
+export function readTab(tab: string, text: string): { rows: SheetRow[]; empty: number; problems: Problem[] } {
+  const stop = (reason: string, column: string | null = null): { rows: SheetRow[]; empty: number; problems: Problem[] } => ({ rows: [], empty: 0, problems: [{ tab, row: null, column, reason }] });
+  if (text.length > MAX_CHARS) return stop("The file is too large for these five columns.");
+  const lines = parseCsv(text);
+  if (!lines.length) return stop("The file is empty.");
+  const problems: Problem[] = [];
+  const at = new Map<ColumnKey, number>();
+  lines[0].forEach((h, i) => {
+    const known = COLUMNS.find((c) => plain(c.heading) === plain(h));
+    if (!known) {
+      // An empty heading is fine only when nothing stands under it.
+      if (h.trim() || lines.some((l) => (l[i] ?? "").trim())) problems.push({ tab, row: 1, column: letter(i), reason: "This column is not one of the five allowed headings." });
+    } else if (at.has(known.key)) problems.push({ tab, row: 1, column: letter(i), reason: `${known.heading} is there twice.` });
+    else at.set(known.key, i);
+  });
+  for (const c of COLUMNS) if (!at.has(c.key)) problems.push({ tab, row: 1, column: null, reason: `The heading ${c.heading} is missing.` });
+  if (lines.length - 1 > MAX_ROWS) problems.push({ tab, row: null, column: null, reason: `More than ${MAX_ROWS} rows.` });
+  if (problems.length) return { rows: [], empty: 0, problems };
+
+  const rows: SheetRow[] = [];
+  let empty = 0;
+  lines.slice(1).forEach((l, i) => {
+    const row = i + 2;
+    if (l.slice(lines[0].length).some((x) => x.trim())) problems.push({ tab, row, column: null, reason: "Has more cells than there are headings." });
+    const r = { tab, row } as SheetRow;
+    for (const c of COLUMNS) {
+      r[c.key] = l[at.get(c.key)!] ?? "";
+      const why = refuse(r[c.key]);
+      if (why) problems.push({ tab, row, column: c.heading, reason: `This cell ${why}.` });
+    }
+    if (COLUMNS.every((c) => !r[c.key].trim())) empty++;
+    else rows.push(r);
+  });
+  return problems.length ? { rows: [], empty: 0, problems } : { rows, empty, problems: [] };
+}
+
+export type DateRead = { day: string | null; why: string | null };
+type Order = "month first" | "day first" | null;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const NUMERIC = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:[ T,].*)?$/;
+
+const dayOf = (y: number, m: number, d: number): string | null => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null;
+};
+
+/** 12/21/2026 proves month first for its whole tab. Without proof, or with proof both ways, 03/04 stays unclear. */
+export function dateOrder(values: string[]): Order {
+  let month = false;
+  let day = false;
+  for (const v of values) {
+    const m = NUMERIC.exec(v.trim());
+    if (!m) continue;
+    if (+m[2] > 12 && +m[1] <= 12) month = true;
+    if (+m[1] > 12 && +m[2] <= 12) day = true;
+  }
+  return month === day ? null : month ? "month first" : "day first";
+}
+
+export function readDate(value: string, order: Order): DateRead {
+  const v = value.trim();
+  if (!v) return { day: null, why: "empty" };
+  const bad = { day: null, why: "not a date we can read" };
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/.exec(v);
+  if (m) {
+    const day = dayOf(+m[1], +m[2], +m[3]);
+    return day ? { day, why: null } : bad;
+  }
+  m = NUMERIC.exec(v);
+  if (m) {
+    const [a, b] = [+m[1], +m[2]];
+    const y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+    if (a <= 12 && b <= 12 && a !== b && !order) return { day: null, why: "day and month could be either way round" };
+    const day = a > 12 ? dayOf(y, b, a) : b > 12 || a === b || order === "month first" ? dayOf(y, a, b) : dayOf(y, b, a);
+    return day ? { day, why: null } : bad;
+  }
+  if (/^\d{1,2}[/.-]\d{1,2}$/.test(v)) return { day: null, why: "no year" };
+  const word = /^(?:[a-z]{3,9}\.?,?\s+)??([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?$/i.exec(v) ?? null;
+  const back = word ? null : /^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?(?:,?\s+(\d{4}))?$/i.exec(v);
+  const [name, d, y] = word ? [word[1], word[2], word[3]] : back ? [back[2], back[1], back[3]] : ["", "", ""];
+  const mon = MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+  if (!mon) return bad;
+  if (!y) return { day: null, why: "no year" };
+  const day = dayOf(+y, mon, +d);
+  return day ? { day, why: null } : bad;
+}
+
+export const STATUSES = ["Delivered", "Replaced", "Returned", "Refunded", "Pending"] as const;
+export const knownStatus = (s: string) => STATUSES.find((k) => k.toLowerCase() === s.trim().toLowerCase()) ?? null;
+
+/** A bulk order as the match needs it. No money. */
+export type OrderRef = { id: string; buyer: string; soldDay: string; units: number };
+/** A unit ACCSHOPP already has a recorded handover for. */
+export type UnitRef = { id: string; orderId: string | null; handedOverDay: string };
+export type RowRef = { tab: string; row: number };
+
+export type DryRun = {
+  tabs: { tab: string; rows: number; empty: number; order: Order }[];
+  read: number;
+  ready: number;
+  statuses: { text: string; rows: number; known: boolean }[];
+  noClient: RowRef[];
+  unclearAdded: (RowRef & { why: string })[];
+  unclearWarranty: (RowRef & { why: string })[];
+  warrantyBeforeAdded: RowRef[];
+  repeats: RowRef[][];
+  maybeInAccshopp: (RowRef & { units: number })[];
+  suggested: { order: OrderRef; rows: RowRef[]; over: number; short: number }[];
+  severalOrders: (RowRef & { orders: number })[];
+  noOrder: RowRef[];
+};
+
+/** An order is offered for a line added on its day or in the 30 days after it. */
+export const ORDER_WINDOW_DAYS = 30;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+export function dryRun(tabs: { tab: string; rows: SheetRow[]; empty: number }[], orders: OrderRef[], units: UnitRef[]): DryRun {
+  const out: DryRun = { tabs: [], read: 0, ready: 0, statuses: [], noClient: [], unclearAdded: [], unclearWarranty: [], warrantyBeforeAdded: [], repeats: [], maybeInAccshopp: [], suggested: [], severalOrders: [], noOrder: [] };
+  const statuses = new Map<string, number>();
+  const same = new Map<string, RowRef[]>();
+  const taken = new Map<string, RowRef[]>();
+  for (const t of tabs) {
+    const order = dateOrder(t.rows.flatMap((r) => [r.added, r.warranty]));
+    out.tabs.push({ tab: t.tab, rows: t.rows.length, empty: t.empty, order });
+    for (const r of t.rows) {
+      const ref = { tab: r.tab, row: r.row };
+      out.read++;
+      const added = readDate(r.added, order);
+      const warranty = readDate(r.warranty, order);
+      const status = r.status.trim() || "(empty)";
+      statuses.set(status, (statuses.get(status) ?? 0) + 1);
+      if (!r.client.trim()) out.noClient.push(ref);
+      if (added.why) out.unclearAdded.push({ ...ref, why: added.why });
+      if (warranty.why) out.unclearWarranty.push({ ...ref, why: warranty.why });
+      if (added.day && warranty.day && warranty.day < added.day) out.warrantyBeforeAdded.push(ref);
+      if (r.client.trim() && r.added.trim()) {
+        const k = JSON.stringify([added.day ?? r.added.trim(), plain(r.client), plain(r.status)]);
+        same.set(k, [...(same.get(k) ?? []), ref]);
+      }
+      if (added.day && knownStatus(r.status)) out.ready++;
+      if (!added.day) continue;
+      const near = units.filter((u) => Math.abs(daysBetween(u.handedOverDay, added.day!)) <= 1).length;
+      if (near) out.maybeInAccshopp.push({ ...ref, units: near });
+      const fits = orders.filter((o) => o.soldDay <= added.day! && daysBetween(o.soldDay, added.day!) <= ORDER_WINDOW_DAYS);
+      if (fits.length === 1) taken.set(fits[0].id, [...(taken.get(fits[0].id) ?? []), ref]);
+      else if (fits.length) out.severalOrders.push({ ...ref, orders: fits.length });
+      else out.noOrder.push(ref);
+    }
+  }
+  out.statuses = [...statuses].map(([text, rows]) => ({ text, rows, known: !!knownStatus(text) })).sort((a, b) => b.rows - a.rows);
+  out.repeats = [...same.values()].filter((g) => g.length > 1);
+  // Nothing is attached past an order's own number of units.
+  out.suggested = orders.map((order) => {
+    const rows = taken.get(order.id) ?? [];
+    return { order, rows: rows.slice(0, order.units), over: Math.max(0, rows.length - order.units), short: Math.max(0, order.units - rows.length) };
+  });
+  return out;
+}
