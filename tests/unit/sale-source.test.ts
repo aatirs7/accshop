@@ -366,13 +366,14 @@ describe("the database itself", () => {
   }, 60_000);
 
   // Last: it takes the table away.
-  test("with the table missing altogether, checkout and commissions still work", async () => {
+  test("with the table missing altogether, checkout, commissions and payment links still work", async () => {
     await db.execute(sql`alter table sale_sources rename to gone_a`);
     await db.execute(sql`alter table source_tags rename to gone_b`);
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     const o = await buy("shopper", 1, { src: viaTag(liveTag), code: "AFFY" });
     expect(o.paymentStatus).toBe("paid");
     expect(await db.select().from(s.affiliateCommissions).where(eq(s.affiliateCommissions.orderId, o.id))).toHaveLength(1);
+    expect(await db.select().from(s.bulkSales).where(eq(s.bulkSales.id, await link()))).toHaveLength(1);
     expect(quiet).toHaveBeenCalled();
     quiet.mockRestore();
     await db.execute(sql`alter table gone_a rename to sale_sources`);
