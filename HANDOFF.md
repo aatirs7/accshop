@@ -21,6 +21,12 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## Approved rollout (2026-12-23, no migration)
+
+- The owner approved: the waiting orders page with real orders (`FULFILLMENT_VIEW=on`, reads only) and the import controls for the old delivery sheet (`HISTORICAL_IMPORT=on`). `HISTORICAL_ARCHIVE_PORTAL` stays off. The owner does the import; after it, take `HISTORICAL_IMPORT` out again (undo keeps working).
+- A payment link made by hand stays open 48 hours unless another length is picked (`DEFAULT_EXPIRY_DAYS`). 500 units per order stays the limit; there is none across orders.
+- **Migrations are applied by hand before a deploy** (`npm run db:migrate`). The migration at server start is gone: its files were never in the bundle, so it failed on every cold start and did nothing.
+
 ## "How did you hear about us?" at checkout (2026-12-23, migration 0033)
 
 No switch: it is on once deployed.
