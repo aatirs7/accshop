@@ -10,6 +10,7 @@ import { sessions, users } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { verifyPassword } from "@/lib/password";
 import { audit } from "@/lib/audit";
+import { nextOk } from "@/lib/connector/rules";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -71,5 +72,7 @@ export async function adminLogin(
     entityId: user.id,
   });
 
-  redirect("/admin");
+  // Someone sent here to approve an app goes back to that request, and to nowhere else.
+  const next = formData.get("next");
+  redirect(nextOk(next) ? next : "/admin");
 }

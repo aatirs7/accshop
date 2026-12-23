@@ -32,7 +32,13 @@ import {
  */
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
-type Db = Database | Tx;
+/**
+ * A database, or a transaction already open. Inside one, a function here runs
+ * as a savepoint and is saved or dropped with it.
+ */
+export type Db = Database | Tx;
+/** Set when an entry came through the owner's assistant connection. It is kept in the order's history. */
+export type Via = "connector";
 
 export type Result<T = object> = ({ ok: true; already?: boolean } & T) | { ok: false; error: string };
 
@@ -61,8 +67,8 @@ function validDay(day: string | null | undefined, allowFuture: boolean): boolean
   return allowFuture || day <= shopToday();
 }
 
-async function event(tx: Db, poId: string, action: string, actorUserId: string | null, detail: Record<string, unknown> = {}) {
-  await tx.insert(purchaseOrderEvents).values({ purchaseOrderId: poId, action, actorUserId, detail });
+async function event(tx: Db, poId: string, action: string, actorUserId: string | null, detail: Record<string, unknown> = {}, via?: Via) {
+  await tx.insert(purchaseOrderEvents).values({ purchaseOrderId: poId, action, actorUserId, detail: via ? { ...detail, via } : detail });
 }
 
 // ---------------------------------------------------------------- orders
@@ -77,6 +83,7 @@ export type NewPurchaseOrder = {
   isTest?: boolean;
   actorUserId: string | null;
   idempotencyKey?: string | null;
+  via?: Via;
 };
 
 function checkTerms(input: { units: number; unitPriceCents: number; paymentTerms: string; expectedOn: string | null }) {
@@ -86,7 +93,7 @@ function checkTerms(input: { units: number; unitPriceCents: number; paymentTerms
   if (input.expectedOn && !validDay(input.expectedOn, true)) throw new Refusal("Expected date isn't a valid date.");
 }
 
-export async function createPurchaseOrder(db: Database, input: NewPurchaseOrder): Promise<Result<{ id: string; reference: string }>> {
+export async function createPurchaseOrder(db: Db, input: NewPurchaseOrder): Promise<Result<{ id: string; reference: string }>> {
   if (input.idempotencyKey) {
     const [prior] = await db
       .select({ id: purchaseOrders.id, reference: purchaseOrders.reference })
@@ -123,7 +130,7 @@ export async function createPurchaseOrder(db: Database, input: NewPurchaseOrder)
             unitPriceCents: input.unitPriceCents,
             paymentTerms: input.paymentTerms,
             expectedOn: input.expectedOn,
-          });
+          }, input.via);
           return { ok: true as const, ...po };
         });
       } catch (err) {
@@ -230,8 +237,8 @@ export async function cancelPurchaseOrder(db: Database, poId: string, reason: st
  * on Inventory. An account with no cost yet takes the agreed unit price.
  */
 export async function recordReceipt(
-  db: Database,
-  input: { poId: string; stockAccountIds: string[]; receivedOn: string; note: string | null; actorUserId: string | null; idempotencyKey?: string | null },
+  db: Db,
+  input: { poId: string; stockAccountIds: string[]; receivedOn: string; note: string | null; actorUserId: string | null; idempotencyKey?: string | null; via?: Via },
 ): Promise<Result<{ receiptId: string; linked: number }>> {
   if (input.idempotencyKey) {
     const [prior] = await db.select({ id: purchaseReceipts.id }).from(purchaseReceipts).where(eq(purchaseReceipts.idempotencyKey, input.idempotencyKey));
@@ -267,8 +274,8 @@ export async function recordReceipt(
         .update(stockAccounts)
         .set({ unitCostCents: po.unitPriceCents })
         .where(and(inArray(stockAccounts.id, ids), isNull(stockAccounts.unitCostCents), eq(stockAccounts.used, false)));
-      await event(tx, po.id, "receipt_recorded", input.actorUserId, { receiptId: receipt.id, units: ids.length, receivedOn: input.receivedOn });
-      await syncStatus(tx, po.id, input.actorUserId);
+      await event(tx, po.id, "receipt_recorded", input.actorUserId, { receiptId: receipt.id, units: ids.length, receivedOn: input.receivedOn }, input.via);
+      await syncStatus(tx, po.id, input.actorUserId, input.via);
       return { ok: true as const, receiptId: receipt.id, linked: ids.length };
     });
   });
@@ -304,13 +311,13 @@ export async function recordUnitOutcome(
  * writing a history row when it changes. Called after deliveries, outcomes
  * and Inventory approvals or rejections.
  */
-export async function syncStatus(tx: Db, poId: string, actorUserId: string | null) {
+export async function syncStatus(tx: Db, poId: string, actorUserId: string | null, via?: Via) {
   const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
   if (!po || po.status === "draft" || po.status === "cancelled") return;
   const snap = await poSnapshot(tx, po);
   if (snap.status !== po.status) {
     await tx.update(purchaseOrders).set({ status: snap.status }).where(and(eq(purchaseOrders.id, poId), eq(purchaseOrders.status, po.status)));
-    await event(tx, poId, "status_changed", actorUserId, { from: po.status, to: snap.status });
+    await event(tx, poId, "status_changed", actorUserId, { from: po.status, to: snap.status }, via);
   }
 }
 
@@ -339,9 +346,29 @@ export type NewPayment = {
   confirmedNotDuplicate?: boolean;
   actorUserId: string | null;
   idempotencyKey?: string | null;
+  via?: Via;
 };
 
 export type PaymentResult = Result<{ id: string }> | { ok: false; error: string; duplicateOf: string };
+
+/** An entry already on file that this one matches, or null. Corrected entries and reversals don't count. */
+export async function findTwinPayment(db: Db, input: Pick<NewPayment, "supplierId" | "kind" | "amountCents" | "paidOn" | "reference">): Promise<{ id: string } | null> {
+  const reference = input.reference?.trim() || null;
+  const twins = await db
+    .select({ id: supplierPayments.id, reference: supplierPayments.reference })
+    .from(supplierPayments)
+    .where(
+      and(
+        eq(supplierPayments.supplierId, input.supplierId),
+        eq(supplierPayments.kind, input.kind),
+        eq(supplierPayments.amountCents, input.amountCents),
+        eq(supplierPayments.paidOn, input.paidOn),
+        isNull(supplierPayments.reversesId),
+        sql`not exists (select 1 from ${supplierPayments} r where r.reverses_id = ${supplierPayments.id})`,
+      ),
+    );
+  return twins.find((t) => !reference || !t.reference || t.reference.trim() === reference) ?? null;
+}
 
 /**
  * Records money that already moved, by hand. Refuses a retry of the same
@@ -349,7 +376,7 @@ export type PaymentResult = Result<{ id: string }> | { ok: false; error: string;
  * already on file (same supplier, kind, amount and day, and the same
  * reference when both have one). Never edits or deletes an entry.
  */
-export async function recordPayment(db: Database, input: NewPayment): Promise<PaymentResult> {
+export async function recordPayment(db: Db, input: NewPayment): Promise<PaymentResult> {
   if (input.idempotencyKey) {
     const [prior] = await db.select({ id: supplierPayments.id }).from(supplierPayments).where(eq(supplierPayments.idempotencyKey, input.idempotencyKey));
     if (prior) return { ok: true, already: true, id: prior.id };
@@ -370,21 +397,7 @@ export async function recordPayment(db: Database, input: NewPayment): Promise<Pa
       isTest = po.isTest;
     }
     if (!input.confirmedNotDuplicate) {
-      const reference = input.reference?.trim() || null;
-      const twins = await db
-        .select({ id: supplierPayments.id, reference: supplierPayments.reference })
-        .from(supplierPayments)
-        .where(
-          and(
-            eq(supplierPayments.supplierId, input.supplierId),
-            eq(supplierPayments.kind, input.kind),
-            eq(supplierPayments.amountCents, input.amountCents),
-            eq(supplierPayments.paidOn, input.paidOn),
-            isNull(supplierPayments.reversesId),
-            sql`not exists (select 1 from ${supplierPayments} r where r.reverses_id = ${supplierPayments.id})`,
-          ),
-        );
-      const twin = twins.find((t) => !reference || !t.reference || t.reference.trim() === reference);
+      const twin = await findTwinPayment(db, input);
       if (twin) {
         return {
           ok: false,
@@ -412,7 +425,7 @@ export async function recordPayment(db: Database, input: NewPayment): Promise<Pa
         })
         .returning({ id: supplierPayments.id });
       if (input.purchaseOrderId) {
-        await event(tx, input.purchaseOrderId, "payment_recorded", input.actorUserId, { paymentId: row.id, kind: input.kind, amountCents: input.amountCents, paidOn: input.paidOn });
+        await event(tx, input.purchaseOrderId, "payment_recorded", input.actorUserId, { paymentId: row.id, kind: input.kind, amountCents: input.amountCents, paidOn: input.paidOn }, input.via);
       }
       return { ok: true as const, id: row.id };
     });
@@ -431,7 +444,7 @@ export async function recordPayment(db: Database, input: NewPayment): Promise<Pa
  * the opposite amount, linked to the original. One reversal per entry; the
  * right figure, if any, is then entered as a new entry.
  */
-export async function reversePayment(db: Database, paymentId: string, reason: string, actorUserId: string | null): Promise<Result<{ id: string }>> {
+export async function reversePayment(db: Db, paymentId: string, reason: string, actorUserId: string | null, via?: Via): Promise<Result<{ id: string }>> {
   return refusable(() =>
     db.transaction(async (tx) => {
       const [orig] = await tx.select().from(supplierPayments).where(eq(supplierPayments.id, paymentId));
@@ -457,7 +470,7 @@ export async function reversePayment(db: Database, paymentId: string, reason: st
         })
         .returning({ id: supplierPayments.id });
       if (orig.purchaseOrderId) {
-        await event(tx, orig.purchaseOrderId, "payment_reversed", actorUserId, { paymentId: orig.id, reversalId: row.id, amountCents: orig.amountCents, reason });
+        await event(tx, orig.purchaseOrderId, "payment_reversed", actorUserId, { paymentId: orig.id, reversalId: row.id, amountCents: orig.amountCents, reason }, via);
       }
       return { ok: true as const, id: row.id };
     }),
@@ -467,6 +480,8 @@ export async function reversePayment(db: Database, paymentId: string, reason: st
 // ---------------------------------------------------------------- reading
 
 type PoRow = typeof purchaseOrders.$inferSelect;
+/** The columns the figures need, so a reader can leave notes and keys out of its query. */
+export type PoCore = Pick<PoRow, "id" | "units" | "unitPriceCents" | "unitsCancelled" | "status">;
 
 export async function unitCounts(tx: Db, poIds: string[]): Promise<Map<string, UnitCounts>> {
   const out = new Map<string, UnitCounts>();
@@ -523,13 +538,13 @@ async function ledgerByPo(tx: Db, poIds: string[]) {
   return out;
 }
 
-export type PoSnapshot = { po: PoRow; counts: UnitCounts; outcomes: OutcomeCounts; ledger: ReturnType<typeof ledgerTotals>; figures: PoFigures; status: PoStatus };
+export type PoSnapshot<P extends PoCore = PoRow> = { po: P; counts: UnitCounts; outcomes: OutcomeCounts; ledger: ReturnType<typeof ledgerTotals>; figures: PoFigures; status: PoStatus };
 
 async function poSnapshot(tx: Db, po: PoRow): Promise<PoSnapshot> {
   return (await snapshots(tx, [po]))[0];
 }
 
-export async function snapshots(tx: Db, pos: PoRow[]): Promise<PoSnapshot[]> {
+export async function snapshots<P extends PoCore>(tx: Db, pos: P[]): Promise<PoSnapshot<P>[]> {
   const ids = pos.map((p) => p.id);
   const [counts, outcomes, ledgers] = await Promise.all([unitCounts(tx, ids), outcomeCounts(tx, ids), ledgerByPo(tx, ids)]);
   return pos.map((po) => {
@@ -562,7 +577,7 @@ export async function listPurchaseOrders(db: Database, opts: { supplierId?: stri
  * Money position with each supplier: every purchase order plus ledger
  * entries not tied to one. Test entries are left out.
  */
-export async function supplierBalances(db: Database) {
+export async function supplierBalances(db: Db) {
   const pos = await db.select().from(purchaseOrders).where(eq(purchaseOrders.isTest, false));
   const snaps = await snapshots(db, pos);
   const loose = await db

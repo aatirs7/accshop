@@ -32,6 +32,10 @@ const envSchema = z.object({
   CREDENTIAL_KEY_V1: z.string().min(40),
   CREDENTIAL_KEY_VERSION: z.coerce.number().int().default(1),
   ADMIN_EMAILS: z.string().default(""),
+  // The owner's own sign-in email, or several with commas. Only an admin
+  // listed here can turn on or approve the purchasing connection. The admin
+  // role alone is not enough, because it is shared. Empty: nobody can.
+  CONNECTOR_OWNER_EMAILS: z.string().default(""),
   APP_URL: z.string().default("http://localhost:3000"),
   ZELLE_RECIPIENT_NAME: z.string().default("ACCSHOP"),
   ZELLE_RECIPIENT_HANDLE: z.string().default("payments@accshop.example"),
@@ -84,5 +88,9 @@ const envSchema = z.object({
 export const env = envSchema.parse(process.env);
 
 export const adminEmails = env.ADMIN_EMAILS.split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+export const connectorOwners = env.CONNECTOR_OWNER_EMAILS.split(",")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
