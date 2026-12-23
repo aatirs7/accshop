@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
 import { botGuilds, guildChannels, guildRoles } from "@/lib/support/discord";
 import { deliver, skipWaitingMessages } from "@/lib/support/poll";
+import { checkEveryTicket } from "@/lib/support/ticket-preview";
 import { looksSensitive, mentionsWarrantyTerms, redact } from "@/lib/support/redact";
 import type { ActionResult } from "./orders";
 
@@ -184,6 +185,12 @@ export async function saveServerSetup(serverId: string, ticketCategoryIds: strin
   await db.update(supportServers).set({ ticketCategoryIds: clean(ticketCategoryIds), staffRoleIds: clean(staffRoleIds), ticketPrefix: String(ticketPrefix ?? "").trim().slice(0, 40) }).where(eq(supportServers.id, serverId));
   await audit({ actorUserId: admin.id, action: "support.server_setup", entityType: "support_server", entityId: serverId });
   return done();
+}
+
+/** Counts for the ticket preview. Reads Discord, saves nothing. */
+export async function checkTickets(serverId: string) {
+  await requireAdmin();
+  return checkEveryTicket(String(serverId));
 }
 
 /** What the bot can see in a server right now: categories (with channel counts) and roles. */

@@ -1,13 +1,16 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { ArrowRight } from "lucide-react";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { aiUsage, supportDrafts, supportKnowledge, supportMessages, supportServers, supportTickets } from "@/lib/db/schema";
-import { botConfigured } from "@/lib/support/discord";
+import { botConfigured, guildChannels } from "@/lib/support/discord";
+import { categoryHealth } from "@/lib/support/eligibility";
 import { CATEGORY_LABELS } from "@/lib/support/ai";
 import { MetricCard } from "@/components/crm/metric-card";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
+import { CategoryNotice } from "@/components/crm/support/category-notice";
 import { DraftCard, ModeSwitch, OpenTickets, SyncServersButton } from "@/components/crm/support/support-controls";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +26,12 @@ const ago = (d: Date | null | undefined) => {
   return m < 60 ? `${Math.max(m, 0)}m ago` : m < 2880 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
 };
 const mins = (ms: number) => (ms < 60_000 ? "under 1 min" : ms < 3_600_000 ? `${Math.round(ms / 60_000)} min` : `${(ms / 3_600_000).toFixed(1)} h`);
+
+/** Asks Discord while the rest of the page is already there. Says nothing when Discord cannot be read. */
+async function Categories({ server }: { server: typeof supportServers.$inferSelect }) {
+  const channels = await guildChannels(server.guildId).catch(() => null);
+  return channels && <CategoryNotice {...categoryHealth(channels, server.ticketCategoryIds, server.ticketPrefix)} />;
+}
 
 export default async function SupportPage() {
   await requireAdminPage();
@@ -85,8 +94,15 @@ export default async function SupportPage() {
             {server.name} ·{" "}
             <Link href="/admin/support/settings" className="underline-offset-2 hover:underline">
               {server.ticketCategoryIds.length ? "settings" : "pick the ticket category in settings"}
+            </Link>{" "}
+            ·{" "}
+            <Link href="/admin/support/tickets" className="underline-offset-2 hover:underline">
+              ticket preview
             </Link>
           </p>
+          <Suspense fallback={null}>
+            <Categories server={server} />
+          </Suspense>
         </div>
       )}
 
