@@ -384,6 +384,12 @@ describe("nothing else moves", () => {
     }).catch((e) => { if (e !== undo) throw e; });
   });
 
+  test("nothing in the everyday admin leads to the archive or the dry run", () => {
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
+    const linking = files("src").filter((f) => /partners\/(historical|archive)/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/\\/g, "/")).sort();
+    expect(linking).toEqual(["src/actions/admin/archive.ts", "src/app/admin/partners/archive/page.tsx", "src/app/admin/partners/archive/preview/page.tsx", "src/components/crm/archive-import.tsx"]);
+  });
+
   test("only the archive's own file names its tables, so no export, search, report or assistant can read them", () => {
     const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
     const naming = files("src").filter((f) => /historicalDeliveries|historicalImports|historical_deliveries|historical_imports/.test(readFileSync(f, "utf8")));

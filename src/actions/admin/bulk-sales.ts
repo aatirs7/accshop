@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { bulkSales } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
-import { SourceRefusal, changeSource, getSource, insertChosenSource, parseSourceForm, sourceForAudit } from "@/lib/sources/store";
+import { insertBulkSale, saleDay, updateBulkSale as saveBulkSale } from "@/lib/sales/entries";
+import { SourceRefusal, getSource, parseSourceForm, sourceForAudit } from "@/lib/sources/store";
 import type { ActionResult } from "./orders";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,9 +63,8 @@ function parseBulkSale(
 
   // Store the chosen day as a UTC timestamp so it sorts and filters
   // consistently no matter which timezone the server runs in.
-  const [y, m, d] = soldOn.split("-").map(Number);
-  const soldAt = new Date(Date.UTC(y, m - 1, d, 12));
-  if (Number.isNaN(soldAt.getTime())) {
+  const soldAt = saleDay(soldOn);
+  if (!soldAt) {
     return { ok: false, error: "Pick the date of the sale." };
   }
 
@@ -99,24 +99,9 @@ export async function addBulkSale(formData: FormData): Promise<ActionResult> {
   const src = parseSourceForm(formData);
   if (!src.ok) return src;
 
-  let row: { id: string };
+  let id: string;
   try {
-    row = await db.transaction(async (tx) => {
-      const [made] = await tx
-        .insert(bulkSales)
-        .values({
-          coachName,
-          accounts,
-          revenueCents,
-          profitCents,
-          soldAt,
-          notes,
-          createdBy: admin.id,
-        })
-        .returning({ id: bulkSales.id });
-      await insertChosenSource(tx, { kind: "bulk", id: made.id }, src.choice, admin.id);
-      return made;
-    });
+    id = await db.transaction((tx) => insertBulkSale(tx, { coachName, accounts, revenueCents, profitCents, soldAt, notes }, src.choice, admin.id));
   } catch (e) {
     if (e instanceof SourceRefusal) return { ok: false, error: e.message };
     throw e;
@@ -126,7 +111,7 @@ export async function addBulkSale(formData: FormData): Promise<ActionResult> {
     actorUserId: admin.id,
     action: "bulk_sale.add",
     entityType: "bulk_sale",
-    entityId: row.id,
+    entityId: id,
     metadata: { coachName, accounts, revenue, profit, soldOn },
   });
 
@@ -156,17 +141,9 @@ export async function updateBulkSale(
   const src = parseSourceForm(formData);
   if (!src.ok) return src;
 
-  let updated: { id: string } | undefined;
+  let updated: boolean;
   try {
-    updated = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(bulkSales)
-        .set({ coachName, accounts, revenueCents, profitCents, soldAt, notes })
-        .where(and(eq(bulkSales.id, id), isNull(bulkSales.paymentStatus)))
-        .returning({ id: bulkSales.id });
-      if (row && src.choice) await changeSource(tx, { kind: "bulk", id }, src.choice, admin.id);
-      return row;
-    });
+    updated = await db.transaction((tx) => saveBulkSale(tx, id, { coachName, accounts, revenueCents, profitCents, soldAt, notes }, src.choice, admin.id));
   } catch (e) {
     if (e instanceof SourceRefusal) return { ok: false, error: e.message };
     throw e;

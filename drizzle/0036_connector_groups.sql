@@ -1,0 +1,1 @@
+ALTER TABLE "connector_grants" ADD COLUMN "groups" text[] DEFAULT '{}'::text[] NOT NULL;

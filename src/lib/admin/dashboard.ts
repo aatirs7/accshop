@@ -38,7 +38,7 @@ export async function overviewMoney(db: Database, windows: DateWindow[]): Promis
 /** The same totals with the two parts they were added up from, so a split can use the very same orders. */
 export async function overviewParts(db: Database, windows: DateWindow[]) {
   const fresh = await newOrders(db);
-  const legacy = await Promise.all(windows.map((w) => legacyTotals({ from: w.from, to: w.to, createdBefore: NEW_ORDERS_FROM })));
+  const legacy = await Promise.all(windows.map((w) => legacyTotals({ from: w.from, to: w.to, createdBefore: NEW_ORDERS_FROM }, db)));
   return { fresh, legacy, totals: windows.map((w, i) => overviewProfit(legacy[i], sumProfit(fresh, w))) };
 }
 

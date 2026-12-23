@@ -514,7 +514,7 @@ export async function lowStock(db: Database): Promise<{ thresholds: { productId:
   return { thresholds, alerts: thresholds.filter((t) => t.minReady > 0 && t.ready < t.minReady) };
 }
 
-export async function setLowStockThreshold(db: Database, productId: string, minReady: number, userId: string | null) {
+export async function setLowStockThreshold(db: Pick<Database, "select" | "insert">, productId: string, minReady: number, userId: string | null) {
   if (!Number.isInteger(minReady) || minReady < 0 || minReady > 10_000) return false;
   const [p] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
   if (!p) return false;

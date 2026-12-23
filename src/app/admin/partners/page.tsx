@@ -30,7 +30,7 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
 
   return (
     <div className="space-y-6">
-      <PageHeader marker="partners" title="Partners" description={<>Wholesale is what each partner paid for themselves: payment links and site orders from their own login. Referred is what their students bought. Only paid orders count. <Link href="/admin/partners/review" className="underline">Older records to check</Link>, <Link href="/admin/partners/historical" className="underline">old delivery sheet, dry run</Link>, <Link href="/admin/partners/archive" className="underline">delivery archive</Link></>} />
+      <PageHeader marker="partners" title="Partners" description={<>Wholesale is what each partner paid for themselves: payment links and site orders from their own login. Referred is what their students bought. Only paid orders count. <Link href="/admin/partners/review" className="underline">Older records to check</Link></>} />
       <div className="flex justify-center">
         <CreatePartnerForm defaultOpen={create === "partner"} />
       </div>

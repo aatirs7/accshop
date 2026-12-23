@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { manualOrders, suppliers } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
-import { SourceRefusal, changeSource, getSource, insertChosenSource, parseSourceForm, sourceForAudit } from "@/lib/sources/store";
+import { insertManualSale, saleDay, updateManualSale } from "@/lib/sales/entries";
+import { SourceRefusal, getSource, parseSourceForm, sourceForAudit } from "@/lib/sources/store";
 import type { ActionResult } from "./orders";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,9 +70,8 @@ function parseManualOrder(
 
   // Store the chosen day as a UTC timestamp so it sorts and filters
   // consistently no matter which timezone the server runs in.
-  const [y, m, d] = soldOn.split("-").map(Number);
-  const soldAt = new Date(Date.UTC(y, m - 1, d, 12));
-  if (Number.isNaN(soldAt.getTime())) {
+  const soldAt = saleDay(soldOn);
+  if (!soldAt) {
     return { ok: false, error: "Pick the date of the order." };
   }
 
@@ -119,16 +119,9 @@ export async function addManualOrder(formData: FormData): Promise<ActionResult> 
   const src = parseSourceForm(formData);
   if (!src.ok) return src;
 
-  let row: { id: string };
+  let id: string;
   try {
-    row = await db.transaction(async (tx) => {
-      const [made] = await tx
-        .insert(manualOrders)
-        .values({ ...values, createdBy: admin.id })
-        .returning({ id: manualOrders.id });
-      await insertChosenSource(tx, { kind: "manual", id: made.id }, src.choice, admin.id);
-      return made;
-    });
+    id = await db.transaction((tx) => insertManualSale(tx, values, src.choice, admin.id));
   } catch (e) {
     if (e instanceof SourceRefusal) return { ok: false, error: e.message };
     throw e;
@@ -138,11 +131,11 @@ export async function addManualOrder(formData: FormData): Promise<ActionResult> 
     actorUserId: admin.id,
     action: "manual_order.add",
     entityType: "manual_order",
-    entityId: row.id,
+    entityId: id,
     metadata: { customerName: values.customerName, amount, profit, soldOn, accounts: values.accounts, supplierId: values.supplierId },
   });
 
-  revalidateManual(row.id);
+  revalidateManual(id);
   return { ok: true };
 }
 
@@ -160,17 +153,9 @@ export async function updateManualOrder(
   const src = parseSourceForm(formData);
   if (!src.ok) return src;
 
-  let updated: { id: string } | undefined;
+  let updated: boolean;
   try {
-    updated = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(manualOrders)
-        .set(values)
-        .where(eq(manualOrders.id, id))
-        .returning({ id: manualOrders.id });
-      if (row && src.choice) await changeSource(tx, { kind: "manual", id }, src.choice, admin.id);
-      return row;
-    });
+    updated = await db.transaction((tx) => updateManualSale(tx, id, values, src.choice, admin.id));
   } catch (e) {
     if (e instanceof SourceRefusal) return { ok: false, error: e.message };
     throw e;

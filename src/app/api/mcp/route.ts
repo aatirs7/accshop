@@ -2,7 +2,7 @@ import { ConnectorError } from "@/lib/connector/entries";
 import { logKind } from "@/lib/connector/quiet";
 import { READ, WRITE, bearer } from "@/lib/connector/rules";
 import { switchedOn, useGrant as takeGrant } from "@/lib/connector/store";
-import { INSTRUCTIONS, runTool, toolList } from "@/lib/connector/tools";
+import { instructionsFor, runTool, toolList } from "@/lib/connector/tools";
 import { urls } from "@/lib/connector/urls";
 import { db } from "@/lib/db";
 
@@ -67,12 +67,12 @@ export async function POST(request: Request) {
         protocolVersion: typeof m.params?.protocolVersion === "string" ? m.params.protocolVersion : "2025-06-18",
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "ACCSHOPP purchasing", version: "1.0.0" },
-        instructions: INSTRUCTIONS,
+        instructions: instructionsFor(grant),
       });
     case "ping":
       return answer(m.id, {});
     case "tools/list":
-      return answer(m.id, { tools: toolList(grant.write) });
+      return answer(m.id, { tools: toolList(grant) });
     case "tools/call":
       try {
         return answer(m.id, said(JSON.stringify(await runTool(db, grant, m.params?.name, m.params?.arguments, now))));
