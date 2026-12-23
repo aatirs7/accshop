@@ -33,6 +33,7 @@ import { POST as openRoute } from "@/app/api/claim/open/route";
 import { POST as startRoute } from "@/app/api/claim/start/route";
 import { GET as cronRoute } from "@/app/api/cron/tickets/route";
 import ClaimPage from "@/app/claim/[token]/page";
+import PortalHome from "@/app/partner-portal/(workspace)/page";
 import DistributePage from "@/app/partner-portal/(workspace)/units/[slotId]/distribute/page";
 import { portalDistribute, portalFindTickets, portalStopSend } from "@/actions/portal-delivery";
 import { portalOpenUnit } from "@/actions/portal";
@@ -406,6 +407,17 @@ describe("switches", () => {
     h.jar.delete("acc_portal");
     expect(await portalFindTickets({ slotId: unit })).toMatchObject({ ok: false, error: "Please sign in again." });
     expect((await sendRow(db, sendId)).state).toBe("notified");
+  });
+
+  test("the portal's own page shows nothing new while distribution is off", async () => {
+    h.jar.set("acc_portal", w.tokens.Ana);
+    await w.unit("waiting", sale);
+    const home = async () => renderToStaticMarkup(await PortalHome());
+    expect(await home()).toContain("/distribute");
+    env.PARTNER_DISTRIBUTION = "";
+    const off = await home();
+    expect(off).toContain("Sample Academy");
+    expect(off).not.toMatch(/\/distribute|Ready to distribute|>Distribute</);
   });
 
   test("the cron: the secret first, then its switch, then the run", async () => {

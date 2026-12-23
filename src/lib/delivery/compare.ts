@@ -9,10 +9,11 @@ import { inspectTicket, openServer, resolveStudent, type ServerContext } from ".
 import { cleanLabel } from "./text";
 
 /**
- * Compares what was stored for every ticket with Discord now. It reads Discord
- * and writes only its own tables: it sends nothing, and it never touches a
- * unit, a send or the support bot's records. One ticket that cannot be read is
- * recorded on its own row and the run goes on.
+ * Compares what was stored for every ticket with Discord now. It only reads
+ * Discord and sends nothing. It writes its own tables, with one exception: a
+ * confirmation whose ticket changed ends here, and an unopened send that
+ * relied on it stops with it. One ticket that cannot be read is recorded on
+ * its own row and the run goes on.
  */
 
 /** Discord kept saying "slow down" this many tickets in a row: stop and leave the rest for the next run. */
