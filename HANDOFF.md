@@ -57,6 +57,17 @@ Aashir approved recording where each NEW sale came from. Reporting only: no pric
 - **Waiting on the owner:** a checkout question, reminders for unknown sources. The `/accounts?ref=` issue is separate and was left alone.
 - **Tests:** `tests/unit/sale-source*.test.ts`.
 
+## Historical delivery archive (2026-12-23, needs its migration)
+
+Built on branch `claude/historical-archive`, not released. Nothing was imported.
+
+- **Tables:** `historical_imports` (who, when, counts, hashes, undone) and `historical_deliveries` (one row per sheet line). Only `src/lib/historical/archive.ts` reads or writes them, and a test fails if another file names them. No link to orders, stock, units, students or money. Orders near the same date in the dry run are information only and are never saved.
+- **Switches, both off unless exactly `on`:** `HISTORICAL_IMPORT` (the import step under the dry run; every import action refuses without it) and `HISTORICAL_ARCHIVE_PORTAL` (`/partner-portal/archive`, also needs `PARTNER_PORTAL` and that partner's portal open). Undo and warranty confirmation work with the import switch off.
+- **Import:** a clean dry run signs the exact cells it read (HMAC with `AUTH_SECRET`, 60 minutes, that admin). The preview checks it and signs what it showed. The import accepts only that, for that partner and row count, in one transaction. The same content again adds nothing. Undo removes the rows and keeps the import record. Nothing is written to `audit_logs`.
+- **Dates:** the date added is 2026 (confirmed by the owner), a different written year blocks the file. A warranty end without a year that comes earlier in the year than the date added stays empty as "needs your confirmation", per row or all at once. A reading over 183 days later is left out of "all".
+- **Pages:** `/admin/partners/archive` (filters, imports, undo, `?as=<partner id>` for the partner's look) and `/admin/partners/archive/preview` (invented rows, saves nothing).
+- **Tests:** `tests/unit/historical-archive.test.ts`.
+
 ## Old delivery sheet dry run and ticket preview (2026-12-23, no migration)
 
 - `/admin/partners/historical`: the owner drops a cleaned CSV per tab. `src/lib/historical/sheet.ts` accepts only the five approved headings, refuses anything that looks like a login, and never repeats the refused text. It runs in the browser first, then again on the server. The report is made in a read only database transaction and nothing is saved. There is no import.
