@@ -33,6 +33,8 @@ export interface DiscordMessage {
   embeds: { title?: string; description?: string }[];
   mentions: { id: string; username: string; global_name?: string | null; bot?: boolean }[];
   type: number;
+  /** Buttons. Only our own ticket notices carry any (src/lib/delivery/notice.ts). */
+  components?: { type: number; components?: { type: number; style?: number; url?: string }[] }[];
 }
 
 export class DiscordError extends Error {
@@ -72,7 +74,10 @@ export const botGuilds = () => call<{ id: string; name: string }[]>("GET", "/use
 export const guildChannels = (guildId: string) => call<DiscordChannel[]>("GET", `/guilds/${guildId}/channels`);
 export const guildRoles = (guildId: string) => call<{ id: string; name: string; managed: boolean }[]>("GET", `/guilds/${guildId}/roles`);
 export const guildMember = (guildId: string, userId: string) =>
-  call<{ roles: string[]; nick?: string | null; user: { id: string; username: string; global_name?: string | null } }>("GET", `/guilds/${guildId}/members/${userId}`);
+  call<{ roles: string[]; nick?: string | null; user: { id: string; username: string; global_name?: string | null; bot?: boolean } }>("GET", `/guilds/${guildId}/members/${userId}`);
+
+/** One channel by id. 404: it is gone. 403: it exists and the bot may not see it. */
+export const getChannel = (channelId: string) => call<DiscordChannel>("GET", `/channels/${channelId}`);
 
 /** Messages after `after` (oldest first), or the latest 100 when `after` is empty. */
 export async function channelMessages(channelId: string, after?: string | null): Promise<DiscordMessage[]> {
@@ -84,6 +89,9 @@ export async function channelMessages(channelId: string, after?: string | null):
 /** Post as the bot. Mentions are disabled so a reply can never ping @everyone or a role. */
 export const sendMessage = (channelId: string, content: string) =>
   call<DiscordMessage>("POST", `/channels/${channelId}/messages`, { content: content.slice(0, 2000), allowed_mentions: { parse: [] } });
+
+/** Post one ready-made message body as the bot. Used only by the ticket notice sender, which sets its own mention rules. */
+export const postMessage = (channelId: string, body: Record<string, unknown>) => call<DiscordMessage>("POST", `/channels/${channelId}/messages`, body);
 
 /** Direct message a person as the bot (opens or reuses the DM channel). Mentions disabled. */
 export async function dmUser(userId: string, content: string): Promise<void> {
