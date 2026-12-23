@@ -75,6 +75,8 @@ describe("the dry run changes nothing", () => {
 
   test("the server checks for itself, and only for the owner", async () => {
     for (const raw of [null, {}, { tabs: [], buyers: [] }, { tabs: [{ tab: "A", text: HEAD }, { tab: "A", text: HEAD }], buyers: [] }, { tabs: [{ tab: "A", text: `${HEAD},Password` }], buyers: [] }]) expect((await historicalDryRun(raw)).ok).toBe(false);
+    const y = { tab: "A", added: 2026, fromRow: 4, fromYear: null, warranty: null };
+    for (const years of [[y], [{ ...y, fromRow: null, added: 1999 }], [{ ...y, fromRow: null, warranty: "guess" }]]) expect((await historicalDryRun({ tabs: [{ tab: "A", text: HEAD }], buyers: [], years })).ok).toBe(false);
     h.admin = false;
     await expect(historicalDryRun({ tabs: [{ tab: "A", text: HEAD }], buyers: [] })).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(checkTickets(serverId)).rejects.toThrow("NEXT_NOT_FOUND");
@@ -106,9 +108,43 @@ describe("the ticket preview only reads", () => {
     expect(p.rows.every((r) => r.state === "ready")).toBe(true);
     expect(JSON.stringify(p)).not.toContain('"500"');
     expect(h.calls.filter((c) => c.includes("/messages"))).toHaveLength(10);
-    expect(await checkEveryTicket(serverId)).toEqual({ ready: 10, confirm: 0, waiting: 0, left: 1, no: 0 });
+    expect(await checkEveryTicket(serverId)).toEqual({ ready: 10, confirm: 0, waiting: 0, left: 1, no: 0, unread: 0 });
     expect(h.calls.every((c) => c.startsWith("GET "))).toBe(true);
     expect(await everything()).toEqual(before);
+    vi.unstubAllGlobals();
+  });
+
+  test("looks people up one at a time, waits when asked, and one bad ticket hides nothing else", async () => {
+    let open = 0;
+    let most = 0;
+    let slow = 2;
+    const noise = vi.spyOn(console, "error").mockImplementation(() => {});
+    const people = Array.from({ length: 8 }, (_, i) => ticket(i + 1, "10", String(500 + i)));
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = url.replace("https://discord.com/api/v10", "");
+      const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
+      if (path === "/users/@me") return json({ id: "900", username: "bot" });
+      if (path === "/guilds/100/channels") return json([channels[0], channels[1], ...people]);
+      const m = /^\/guilds\/100\/members\/(\d+)$/.exec(path);
+      if (m) {
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 5));
+        open--;
+        if (m[1] === "503") return json({ message: "secret detail" }, 500);
+        if (m[1] === "505" && slow-- > 0) return json({ retry_after: 0.01 }, 429);
+        return json({ roles: m[1] === "900" ? ["700", "701"] : [] });
+      }
+      const c = people.find((x) => path.startsWith(`/channels/${x.id}/messages`))!;
+      return json([{ id: "1", author: { id: "901", username: "Ticket King", bot: true }, mentions: [{ id: c.permission_overwrites[3].id, username: "student" }] }]);
+    });
+    const p = (await ticketPreview(serverId, 1))!;
+    expect(most).toBe(1);
+    expect(p.rows.map((r) => r.state).sort()).toEqual([...Array(7).fill("ready"), "unread"]);
+    expect(p.rows.find((r) => r.state === "unread")).toMatchObject({ name: "ticket-4", student: null });
+    expect(noise.mock.calls.flat().join(" ")).toBe("ticket preview, one ticket not read: Discord answered 500");
+    slow = 0;
+    expect(await checkEveryTicket(serverId)).toMatchObject({ ready: 7, unread: 1 });
+    noise.mockRestore();
     vi.unstubAllGlobals();
   });
 });

@@ -16,7 +16,7 @@ export function CheckEveryTicket({ serverId }: { serverId: string }) {
         onClick={() =>
           start(async () => {
             const n = await checkTickets(serverId).catch(() => null);
-            setText(n ? `Can be picked: ${n.ready}. Needs you to confirm: ${n.confirm}. Not ready yet: ${n.waiting}. Student left the server: ${n.left}. Not a private ticket: ${n.no}.` : "Discord could not be read. Try again in a minute.");
+            setText(n ? `Can be picked: ${n.ready}. Needs you to confirm: ${n.confirm}. Not ready yet: ${n.waiting}. Student left the server: ${n.left}. Not a private ticket: ${n.no}.${n.unread ? ` Not read this time: ${n.unread}. Try again in a minute.` : ""}` : "Discord could not be read. Try again in a minute.");
           })
         }
       >
