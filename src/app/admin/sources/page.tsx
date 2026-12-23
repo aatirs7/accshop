@@ -25,7 +25,7 @@ export const metadata = { title: "Sale sources" };
 const channelLabel = (c: ChannelKey) => (c === "not_recorded" ? "Not recorded" : CHANNEL_LABEL[c]);
 const BUYER: Record<BuyerType, string> = { retail: "Retail", wholesale: "Wholesale", older: "Older sales, not split" };
 const REPEAT: Record<RepeatStatus, string> = { new: "First paid order", repeat: "Bought before", unknown: "Unknown, no account", older: "Older sales, not split" };
-const payLabel = (k: PayKey) => (k === "unknown" ? "Unknown" : k === "older" ? "Older sales, not split" : paymentMethodLabel(k));
+const payLabel = (k: PayKey) => (k === "unknown" ? "Unknown" : k === "older" ? "Older sales, not split" : k === "blitz" ? "Card" : paymentMethodLabel(k));
 
 function FigureTable({ first, rows, total }: { first: string; rows: ({ key: string; label: string } & Figures)[]; total?: Figures }) {
   const cells = (f: Figures) => (
@@ -42,7 +42,7 @@ function FigureTable({ first, rows, total }: { first: string; rows: ({ key: stri
           <TableHead>{first}</TableHead>
           <TableHead className="text-right">Sales</TableHead>
           <TableHead className="text-right">Revenue</TableHead>
-          <TableHead className="text-right">Profit before fees</TableHead>
+          <TableHead className="text-right">Profit</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -107,7 +107,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
             />
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Each sale is counted once, by the last source seen before it. Sales from before sources were kept stay as not recorded. A row with no sales is a replacement paid for on an earlier sale.
+            Each sale is counted once, by the last source seen before it. Sales from before sources were kept stay as not recorded. Profit is before card fees and overhead, as on the Overview. A row with no sales is a replacement paid for on an earlier sale.
           </p>
         </CardContent>
       </Card>

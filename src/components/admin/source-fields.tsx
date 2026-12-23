@@ -60,7 +60,8 @@ export function SourceFields({ source = START, tags }: { source?: SourceDraft | 
           value={channel}
           onChange={(e) => {
             const c = e.target.value as Channel;
-            apply(c, c === "unknown" ? "" : c === "website" ? "website" : platform === "website" ? "" : platform, "");
+            // The platform was about the old source, so it starts over too.
+            apply(c, c === start.channel ? (start.platform ?? "") : c === "website" ? "website" : "", c === start.channel ? (start.tag ?? "") : "");
           }}
           className={selectClass}
         >
