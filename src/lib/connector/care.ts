@@ -80,7 +80,7 @@ export const care: Kind<CareEntry, S, T> = {
   describe: async (_, e, r) => {
     if (e.action === "claim_review") {
       const c = r.subject as Claim;
-      return [`Put the claim on ${c.code} (${c.name}) in review. It is ${word(c.row.status)} now.`, ...(e.note ? [`Private note: ${e.note}`] : []), "The buyer is not told. Replacing, refunding or denying a claim stays in the shop admin, because that emails them.", "It cannot be set back to open."];
+      return [`Put the claim on ${c.code} (${c.name}) in review. It is ${word(c.row.status)} now.`, ...(e.note ? [`Private note: ${e.note}. It stays until you decide the claim, when the text you write to the buyer replaces it.`] : []), "The buyer is not told. The In review button in the shop admin does email them, and so does deciding a claim, which stays there.", "It cannot be set back to open."];
     }
     const k = r.subject as Stock;
     const [b, a] = [r.before, r.after] as Extract<T, { stock: unknown }>[];
@@ -88,7 +88,7 @@ export const care: Kind<CareEntry, S, T> = {
       `Reject one ${k.product} account from ${k.supplier.supplierName}, added on ${k.addedOn}${k.order ? `, from ${k.order}` : ", not on a purchase order"}. Reason: ${e.reason}`,
       `Ready stock: ${b.stock.ready}, then ${a.stock.ready}. Waiting for a check: ${b.stock.waiting_for_check}, then ${a.stock.waiting_for_check}.`,
       ...(k.order ? ["You no longer owe for it, and the supplier owes another one until you record what happens to it."] : []),
-      "Nothing is sent to the supplier. A rejected account cannot be approved again.",
+      "Nothing is sent to the supplier, but their own page will show it as Not approved, without your reason. A rejected account cannot be approved again.",
       ...position({ ...r, subject: k.supplier, before: b, after: a } as Run<Subject, Totals>),
     ];
   },

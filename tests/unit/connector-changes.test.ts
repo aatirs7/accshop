@@ -26,6 +26,8 @@ import type { Group } from "@/lib/connector/rules";
 import { GROUP_KEYS } from "@/lib/connector/rules";
 import { setGroup } from "@/lib/connector/store";
 import { GROUP_TOOLS } from "@/lib/connector/tools";
+import { supplierFinance } from "@/lib/finance/reports";
+import { supplierBalances } from "@/lib/purchasing/store";
 import { shopToday } from "@/lib/orders/status";
 import { PRIVATE, makeShop, type Shop } from "../fixtures/connector-shop";
 
@@ -200,11 +202,17 @@ const CASES: Case[] = [
     tables: ["account_slots"],
     make: async () => {
       const b = await costed();
+      const owed = [...(await supplierBalances(w.db)).entries()];
+      const [fin] = await supplierFinance(w.db);
       return {
         args: { sale_id: `bulk:${b.id}`, account_ids: b.slots.map((x) => `s:${x}`), cost_each: "180", reason: "The supplier charged less" },
         spoil: () => w.db.update(s.accountSlots).set({ unitCostCents: 20000 }).where(eq(s.accountSlots.id, b.slots[0])),
         shows: ["cost of 2 accounts", "Before: $210, $210", "what you owe suppliers stay as they are"],
-        check: (r) => expect([r.before.all_sales, r.after.all_sales]).toEqual([{ revenue: "$700", contribution: "$280" }, { revenue: "$700", contribution: "$340" }]),
+        check: async (r) => {
+          expect([r.before.all_sales, r.after.all_sales]).toEqual([{ revenue: "$700", contribution: "$280" }, { revenue: "$700", contribution: "$340" }]);
+          expect([...(await supplierBalances(w.db)).entries()]).toEqual(owed);
+          expect((await supplierFinance(w.db))[0]).toEqual({ ...fin, assignedCostCents: 36000, replacementAdjustedCostCents: 18000 });
+        },
       };
     },
   },

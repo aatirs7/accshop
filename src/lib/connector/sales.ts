@@ -162,7 +162,7 @@ async function describe(_: unknown, e: SalesEntry, r: Run<S, SaleTotals>): Promi
       `Set the cost of ${plural(s.units.length, "account")} on ${s.sale!.label} to ${formatMoney(e.costCents)} each. Before: ${s.units.map((u) => (u.cost === null ? "not set" : formatMoney(u.cost))).join(", ")}. Reason: ${e.reason}`,
       ...(s.units.some((u) => u.charge !== null) ? ["This includes a replacement account, so its replacement charge changes too."] : []),
       `Contribution of this sale: ${profit(r.before)}, then ${profit(r.after)}.`,
-      "Only this sale's cost changes. The price, commission, stock, purchase orders and what you owe suppliers stay as they are.",
+      "The sale's profit changes, and so does the cost of used accounts on the supplier finance page. The price, commission, stock, purchase orders and what you owe suppliers stay as they are.",
       "To undo it, set the old cost again.",
       ...moneyLines(r),
     ];

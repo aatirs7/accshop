@@ -84,7 +84,7 @@ export default async function ConnectorPage() {
                     <p className="text-xs text-muted-foreground">
                       Connected {when(g.createdAt)}. {g.lastUsedAt ? `Last used ${when(g.lastUsedAt)}.` : "Not used yet."}
                     </p>
-                    <Badge variant="outline">{g.write ? "Reads and confirmed entries" : "Reads only"}</Badge>
+                    <Badge variant="outline">{g.write ? "Purchasing: reads and confirmed entries" : "Purchasing: reads only"}</Badge>
                   </div>
                   <div className="shrink-0">
                     <DisconnectApp id={g.id} name={g.appName} />
