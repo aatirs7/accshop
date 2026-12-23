@@ -241,6 +241,8 @@ export async function distributeUnit(db: Database, deps: DeliveryDeps, viewer: P
         .where(and(eq(unitDistributions.slotId, slotId), inArray(unitDistributions.state, [...LIVE])));
       if (live) return { ok: false, error: `${live.by} already sent this unit to ${live.student}.` };
 
+      // One send at a time per student, so two units sent together still ask about the other one.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`unit-student:${viewer.partnerId}:${student.id}`}, 0))`);
       const original = await originalSend(tx, viewer.partnerId, slotId);
       if (original && original.recipient !== student.id && input.differentOk !== true) return { ok: false, ask: "different", error: "This unit replaces one that another student had." };
       const more = await otherUnits(tx, viewer.partnerId, student.id, slotId, now);
@@ -284,7 +286,8 @@ export async function distributeUnit(db: Database, deps: DeliveryDeps, viewer: P
       throw e;
     });
   if (!made) return (await byRequestKey(db, viewer.partnerId, requestKey, slotId, channelId, clock())) ?? { ok: false, error: "Someone on your team just sent this unit. Refresh to see it." };
-  if (!made.ok) return made;
+  // A double click waits for its twin and then finds it already sent: that is the same send, not a refusal.
+  if (!made.ok) return (await byRequestKey(db, viewer.partnerId, requestKey, slotId, channelId, clock())) ?? made;
 
   // From here on the send is on record, so whatever Discord does it can be found again.
   const [started] = await db
