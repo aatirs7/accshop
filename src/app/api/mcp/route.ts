@@ -1,4 +1,5 @@
 import { ConnectorError } from "@/lib/connector/entries";
+import { logKind } from "@/lib/connector/quiet";
 import { READ, WRITE, bearer } from "@/lib/connector/rules";
 import { switchedOn, useGrant as takeGrant } from "@/lib/connector/store";
 import { INSTRUCTIONS, runTool, toolList } from "@/lib/connector/tools";
@@ -22,18 +23,13 @@ const answer = (id: unknown, result: unknown) => Response.json({ jsonrpc: "2.0",
 const problem = (id: unknown, code: number, message: string) => Response.json({ jsonrpc: "2.0", id, error: { code, message } }, { headers });
 const said = (text: string, isError = false) => ({ content: [{ type: "text", text }], isError });
 
-/** A database error's message repeats the query and its values, so only its kind is logged. */
-function log(e: unknown) {
-  const x = e as { name?: unknown; code?: unknown; cause?: { code?: unknown } } | null;
-  console.error("[connector]", String(x?.name ?? "Error"), String(x?.cause?.code ?? x?.code ?? ""));
-}
 const broken = () => Response.json({ error: "Something went wrong. Nothing was saved." }, { status: 500, headers });
 
 export async function GET(request: Request) {
   try {
     if (!(await switchedOn(db))) return off();
   } catch (e) {
-    log(e);
+    logKind(e);
     return broken();
   }
   return bearer(request) ? new Response(null, { status: 405, headers: { ...headers, allow: "POST" } }) : refuse(false);
@@ -48,7 +44,7 @@ export async function POST(request: Request) {
     if (!token) return refuse(request.headers.has("authorization"));
     grant = await takeGrant(db, token, urls().resource, now);
   } catch (e) {
-    log(e);
+    logKind(e);
     return broken();
   }
   if (!grant) return refuse(true);
@@ -83,7 +79,7 @@ export async function POST(request: Request) {
       } catch (e) {
         // Only messages written for the owner leave the server.
         if (e instanceof ConnectorError) return answer(m.id, said(JSON.stringify({ problem: e.message, ...e.data }), true));
-        log(e);
+        logKind(e);
         return answer(m.id, said("That did not work. Try again. A preview is never saved twice.", true));
       }
     default:

@@ -1,11 +1,12 @@
 import { registerApp } from "@/lib/connector/store";
+import { quiet } from "@/lib/connector/quiet";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "no-store", "access-control-allow-origin": "*" };
 
 /** Open by design while the switch is on: it grants nothing until the owner approves while signed in. */
-export async function POST(request: Request) {
+export const POST = quiet(async (request: Request) => {
   const raw = await request.text();
   let body: unknown = null;
   try {
@@ -20,4 +21,4 @@ export async function POST(request: Request) {
     { client_id: app.clientId, client_name: app.name, redirect_uris: app.redirectUris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
     { status: 201, headers },
   );
-}
+});

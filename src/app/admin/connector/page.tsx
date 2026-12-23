@@ -14,8 +14,8 @@ const when = (d: Date) => new Intl.DateTimeFormat("en-US", { month: "short", day
 
 const STEPS = [
   "Turn the connection on here.",
-  "In ChatGPT on a computer, open Settings, then Apps, and turn on developer mode if it asks for it.",
-  "Create a new app, paste the address above, and choose OAuth for sign-in.",
+  "In ChatGPT's settings, add a custom connector with the address above. ChatGPT may call it an app, and may ask you to turn on developer mode first.",
+  "If it asks how to sign in, choose OAuth.",
   "ChatGPT opens this shop. Sign in with the owner account, choose what it may do, and tap Connect.",
   "Ask it something, like: what do I owe each supplier?",
 ];

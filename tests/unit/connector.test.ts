@@ -446,6 +446,12 @@ describe("over the wire", () => {
     expect(r.body.result.isError).toBe(true);
     expect(JSON.stringify(r.body)).not.toMatch(new RegExp(`${loud}|XX000|at .*\\.ts`));
     expect(JSON.stringify(log.mock.calls)).not.toContain(loud);
+    // The sign-in addresses keep quiet too.
+    const spied = vi.spyOn(db, "transaction").mockRejectedValue(new Error(`Failed query: ${loud}`));
+    const forms = [tokenRoute(post(urls().token, new URLSearchParams({ grant_type: "refresh_token", refresh_token: newSecret("accshopp_rt") }))), revokeRoute(post(urls().revoke, new URLSearchParams({ token: newSecret("accshopp_at") })))];
+    for (const f of await Promise.all(forms)) expect([f.status, await f.json()]).toEqual([500, { error: "server_error" }]);
+    spied.mockRestore();
+    expect(JSON.stringify(log.mock.calls)).not.toContain(loud);
     log.mockRestore();
     const bad = await mcpRoute(post(RESOURCE, "{not json", { authorization: `Bearer ${t.access_token}` }));
     expect((await bad.json()).error.message).toBe("Parse error");
@@ -719,6 +725,12 @@ describe("attacks on confirming", () => {
     const [row] = await db.select().from(s.connectorPreviews).where(eq(s.connectorPreviews.id, v.preview_id));
     await db.update(s.connectorPreviews).set({ input: { ...row.input, totalCents: 100, lines: [{ purchaseOrderId: null, amountCents: 100 }] } }).where(eq(s.connectorPreviews.id, v.preview_id));
     await expect(go("confirm_entry", { preview_id: v.preview_id })).rejects.toThrow("records changed");
+    // A change the totals would not show is caught too.
+    for (const change of [{ paidOn: yesterday }, { note: "Not what was shown" }, { reference: "X" }, { kind: "advance" }]) {
+      const w = await go("prepare_payment", payment(sup));
+      await db.update(s.connectorPreviews).set({ input: { ...row.input, ...change } }).where(eq(s.connectorPreviews.id, w.preview_id));
+      await expect(go("confirm_entry", { preview_id: w.preview_id }), JSON.stringify(change)).rejects.toThrow("records changed");
+    }
     expect(await saved(sup)).toBe(0);
   });
 
