@@ -1,9 +1,10 @@
 import type { Database } from "@/lib/db";
 import { addDays, parseMetricsRange, shopDays } from "@/lib/admin/metrics-range";
-import { basisNote, dashboardData, overviewMoney } from "@/lib/admin/dashboard";
+import { basisNote, dashboardData, overviewParts } from "@/lib/admin/dashboard";
 import type { OverviewProfit } from "@/lib/finance/profit";
 import { supplierFinance } from "@/lib/finance/reports";
 import { shopToday } from "@/lib/orders/status";
+import { saleFacts, splitSources, type SourceSplit } from "@/lib/sources/report";
 
 /**
  * Business summary for the owner's ASID workspace. Read only, totals only.
@@ -47,9 +48,52 @@ function period(p: OverviewProfit) {
   return { ...money(p), unknownCostOrders: p.fresh.unknownOrders, exact: b.exact, basis: b.long };
 }
 
-export type AsidFeed = Awaited<ReturnType<typeof asidFeed>>;
+export type AsidFeed = Awaited<ReturnType<typeof build>>["feed"];
 
-export async function asidFeed(db: Database, now: Date = new Date()) {
+export async function asidFeed(db: Database, now: Date = new Date()): Promise<AsidFeed> {
+  return (await build(db, now)).feed;
+}
+
+/** The request header, and its value, that asks for the sales by source. */
+export const SOURCES_HEADER = "x-asid-accept";
+export const SOURCES_V1 = "sources-1";
+
+/** Totals only, like the rest: tags are sent for LIVEs and posts alone, without their names. */
+const sourceOut = (s: SourceSplit) => ({
+  sales: s.sales,
+  revenueCents: s.revenueCents,
+  contributionCents: s.contributionCents,
+  accounts: s.accounts,
+  unknownSales: s.unknownSales,
+  notRecordedSales: s.notRecordedSales,
+  channels: s.channels,
+  buyerTypes: s.buyerTypes,
+  repeat: s.repeat,
+  paymentMethods: s.paymentMethods,
+  firstTouch: s.firstTouch,
+  tags: s.tags.filter((t) => t.channel === "live" || t.channel === "post").map((t) => ({ tag: t.tag, channel: t.channel, sales: t.sales, accounts: t.accounts })),
+});
+
+/**
+ * The feed plus sales by source, only for a receiver that asked for it. The
+ * splits are made from the very orders the totals were added up from, so
+ * they always add up to them.
+ */
+export async function asidFeedWithSources(db: Database, now: Date = new Date()) {
+  const { feed, parts, month, days } = await build(db, now);
+  const facts = await saleFacts(db, parts.fresh);
+  const total = sourceOut(splitSources(parts.fresh, parts.legacy[0], month, facts));
+  return {
+    ...feed,
+    sources: {
+      v: 1 as const,
+      countedBy: "last_touch" as const,
+      month: { month: feed.month.month, total, days: days.map((day, i) => ({ day, ...sourceOut(splitSources(parts.fresh, parts.legacy[i + 2], shopDays(day, day), facts)) })) },
+    },
+  };
+}
+
+async function build(db: Database, now: Date) {
   const today = shopToday(now);
   const first = `${today.slice(0, 7)}-01`;
   const month = parseMetricsRange({ range: "month" }, now);
@@ -58,13 +102,14 @@ export async function asidFeed(db: Database, now: Date = new Date()) {
   const days: string[] = [];
   for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDays(d, 1)) days.push(d);
 
-  const [[total, before, ...each], dash, suppliers] = await Promise.all([
-    overviewMoney(db, [{ from: month.from, to: month.to }, shopDays(beforeFirst, beforeLast), ...days.map((d) => shopDays(d, d))]),
+  const [parts, dash, suppliers] = await Promise.all([
+    overviewParts(db, [{ from: month.from, to: month.to }, shopDays(beforeFirst, beforeLast), ...days.map((d) => shopDays(d, d))]),
     dashboardData(db, now),
     supplierFinance(db, now),
   ]);
+  const [total, before, ...each] = parts.totals;
   const p = dash.position;
-  return {
+  const feed = {
     v: 1 as const,
     generatedAt: now.toISOString(),
     timezone: "America/New_York",
@@ -95,4 +140,5 @@ export async function asidFeed(db: Database, now: Date = new Date()) {
       accountsReplaced: s.accountsReplaced,
     })),
   };
+  return { feed, parts, month: { from: month.from, to: month.to }, days };
 }

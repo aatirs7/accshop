@@ -24,6 +24,7 @@ export const MORE_NAV: NavItem[] = [
   { href: "/admin/affiliates", label: "Affiliates", hint: "Referral links, commissions and payouts" },
   { href: "/admin/applications", label: "Applications", hint: "People asking to become partners" },
   { href: "/admin/inquiries", label: "Inquiries", hint: "Bulk order requests from the site" },
+  { href: "/admin/sources", label: "Sale sources", hint: "Tracked links, and where sales come from" },
   { href: "/admin/promo-codes", label: "Promo codes", hint: "Make codes and turn them on or off" },
   { href: "/admin/testimonials", label: "Testimonials", hint: "Reviews shown on the site" },
   { href: "/admin/products", label: "Products", hint: "What you sell and the prices" },

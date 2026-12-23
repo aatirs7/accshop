@@ -32,10 +32,14 @@ import { allOrderRows, countRows, type OrderRow } from "@/lib/admin/orders-view"
 
 /** Revenue and profit for each window, exactly as the Overview adds them up. */
 export async function overviewMoney(db: Database, windows: DateWindow[]): Promise<OverviewProfit[]> {
+  return (await overviewParts(db, windows)).totals;
+}
+
+/** The same totals with the two parts they were added up from, so a split can use the very same orders. */
+export async function overviewParts(db: Database, windows: DateWindow[]) {
   const fresh = await newOrders(db);
-  return Promise.all(
-    windows.map(async (w) => overviewProfit(await legacyTotals({ from: w.from, to: w.to, createdBefore: NEW_ORDERS_FROM }), sumProfit(fresh, w))),
-  );
+  const legacy = await Promise.all(windows.map((w) => legacyTotals({ from: w.from, to: w.to, createdBefore: NEW_ORDERS_FROM })));
+  return { fresh, legacy, totals: windows.map((w, i) => overviewProfit(legacy[i], sumProfit(fresh, w))) };
 }
 
 /** What a total is made of, in plain words, so an estimate is never read as exact. */

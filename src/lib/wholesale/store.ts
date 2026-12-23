@@ -12,6 +12,7 @@ import {
   products,
 } from "@/lib/db/schema";
 import { unassignInTx } from "@/lib/inventory/slots";
+import { PARTNER_ORDER_SOURCE, insertSourceSafely } from "@/lib/sources/store";
 
 /**
  * Wholesale payment links (phase 1).
@@ -260,6 +261,7 @@ export async function createWholesaleOrder(db: Database, input: CreateInput, dep
         .insert(accountSlots)
         .values(Array.from({ length: quantity }, (_, i) => ({ kind: "bulk", bulkSaleId: sale.id, position: i + 1 })));
       const detail = { orderCode, partnerId: partner.id, productId: product.id, quantity, unitPriceCents, totalCents, currency: CURRENCY, expiresInDays: days };
+      await insertSourceSafely(tx, { kind: "bulk", id: sale.id }, PARTNER_ORDER_SOURCE, input.actorUserId);
       await event(tx, sale.id, "link_created", { amountCents: totalCents, providerReference: checkout.orderId, detail, actorUserId: input.actorUserId, at: now });
       await auditTx(tx, input.actorUserId, "bulk_order.payment_link_created", sale.id, detail);
       return sale.id;

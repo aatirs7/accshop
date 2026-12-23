@@ -12,6 +12,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { NEW_ORDERS_FROM, manualTypedProfit, newOrders } from "@/lib/finance/reports";
 import { availableStockOptions, replaceableAccounts, suspectedDuplicateReplacements } from "@/lib/inventory/slots";
 import { stockOptionLabels } from "@/lib/inventory/slot-view";
+import { draftsFor, listTags } from "@/lib/sources/store";
 import { ActionButton } from "@/components/admin/action-button";
 import { BulkSaleForm } from "@/components/admin/bulk-sale-form";
 import { ManualOrderForm } from "@/components/admin/manual-order-form";
@@ -53,6 +54,11 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
     suspectedDuplicateReplacements(db),
     db.select({ id: suppliers.id, name: suppliers.name, defaultCostCents: suppliers.defaultCostCents, active: suppliers.active }).from(suppliers).orderBy(asc(suppliers.name)),
   ]);
+  const [tags, manualSources, bulkSources] = await Promise.all([
+    listTags(db),
+    draftsFor(db, "manual", manualEntries.map((o) => o.id)),
+    draftsFor(db, "bulk", bulkEntries.map((b) => b.id)),
+  ]);
   const activeSuppliers = supplierRows.filter((s) => s.active);
   const freshById = new Map(fresh.map((o) => [o.id, o]));
   const replaceOptions = [
@@ -87,7 +93,7 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
           <details open={open === "manual"} className="rounded-lg border border-border/60 p-4">
             <summary className="cursor-pointer text-sm font-medium">Record a manual sale</summary>
             <div className="mt-4">
-              <ManualOrderForm suppliers={activeSuppliers} />
+              <ManualOrderForm suppliers={activeSuppliers} tags={tags} />
             </div>
           </details>
           {manualEntries.length === 0 ? (
@@ -120,7 +126,8 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
                         Accounts
                       </Link>
                       <EditManualOrderButton
-                        entry={{ id: o.id, customerName: o.customerName, soldOn: o.soldAt.toISOString().slice(0, 10), amountCents: o.amountCents, profitCents: manualTypedProfit(o), notes: o.notes, accounts: o.accounts, supplierId: o.supplierId, older: o.createdAt < NEW_ORDERS_FROM }}
+                        entry={{ id: o.id, customerName: o.customerName, soldOn: o.soldAt.toISOString().slice(0, 10), amountCents: o.amountCents, profitCents: manualTypedProfit(o), notes: o.notes, accounts: o.accounts, supplierId: o.supplierId, older: o.createdAt < NEW_ORDERS_FROM, source: manualSources.get(o.id) ?? null }}
+                        tags={tags}
                         // Keeps a supplier that was picked and later switched off in the list.
                         suppliers={supplierRows.filter((s) => s.active || s.id === o.supplierId)}
                       />
@@ -155,7 +162,7 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
             <summary className="cursor-pointer text-sm font-medium">Record a bulk order by hand</summary>
             <p className="mt-2 text-xs text-muted-foreground">Only for a sale paid outside a payment link. A payment link already makes its own bulk order.</p>
             <div className="mt-4">
-              <BulkSaleForm />
+              <BulkSaleForm tags={tags} />
             </div>
           </details>
           {bulkEntries.length === 0 ? (
@@ -190,7 +197,8 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
                         Accounts
                       </Link>
                       <EditBulkSaleButton
-                        entry={{ id: b.id, coachName: b.coachName, accounts: b.accounts, soldOn: b.soldAt.toISOString().slice(0, 10), revenueCents: b.revenueCents, profitCents: b.profitCents, notes: b.notes }}
+                        entry={{ id: b.id, coachName: b.coachName, accounts: b.accounts, soldOn: b.soldAt.toISOString().slice(0, 10), revenueCents: b.revenueCents, profitCents: b.profitCents, notes: b.notes, source: bulkSources.get(b.id) ?? null }}
+                        tags={tags}
                       />
                       <ActionButton
                         action={deleteBulkSale.bind(null, b.id)}

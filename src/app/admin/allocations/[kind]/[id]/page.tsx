@@ -16,6 +16,7 @@ import { assignedLabel, stockOptionLabels, warrantyText } from "@/lib/inventory/
 import { RecipientForm, SetUpSlotsForm, SlotControls } from "@/components/admin/account-slot";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProfitCard } from "@/components/admin/profit-card";
+import { SaleSourceCard } from "@/components/admin/sale-source-card";
 import { NEW_ORDERS_FROM, manualParent, manualTypedProfit, slotOrderFinance } from "@/lib/finance/reports";
 import { PageHeader } from "@/components/crm/page-header";
 import { env } from "@/lib/env";
@@ -222,6 +223,8 @@ export default async function AllocationPage({ params }: { params: Promise<{ kin
       ) : (
         <ProfitCard profit={profit} typedProfitCents={typedProfitCents} />
       )}
+
+      <SaleSourceCard sale={{ kind, id }} />
 
       {slots.map((s) => {
         const original = s.replacesSlotId ? byId.get(s.replacesSlotId) : undefined;

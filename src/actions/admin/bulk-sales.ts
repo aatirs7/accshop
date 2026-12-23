@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { bulkSales } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
+import { SourceRefusal, changeSource, getSource, insertChosenSource, parseSourceForm, sourceForAudit } from "@/lib/sources/store";
 import type { ActionResult } from "./orders";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,18 +96,31 @@ export async function addBulkSale(formData: FormData): Promise<ActionResult> {
   const { coachName, accounts, revenueCents, profitCents, soldAt, notes, revenue, profit, soldOn } =
     parsed.data;
 
-  const [row] = await db
-    .insert(bulkSales)
-    .values({
-      coachName,
-      accounts,
-      revenueCents,
-      profitCents,
-      soldAt,
-      notes,
-      createdBy: admin.id,
-    })
-    .returning({ id: bulkSales.id });
+  const src = parseSourceForm(formData);
+  if (!src.ok) return src;
+
+  let row: { id: string };
+  try {
+    row = await db.transaction(async (tx) => {
+      const [made] = await tx
+        .insert(bulkSales)
+        .values({
+          coachName,
+          accounts,
+          revenueCents,
+          profitCents,
+          soldAt,
+          notes,
+          createdBy: admin.id,
+        })
+        .returning({ id: bulkSales.id });
+      await insertChosenSource(tx, { kind: "bulk", id: made.id }, src.choice, admin.id);
+      return made;
+    });
+  } catch (e) {
+    if (e instanceof SourceRefusal) return { ok: false, error: e.message };
+    throw e;
+  }
 
   await audit({
     actorUserId: admin.id,
@@ -139,11 +153,24 @@ export async function updateBulkSale(
     return { ok: false, error: "This bulk order was made from a payment link, so its accounts, revenue and date are locked." };
   }
 
-  const [updated] = await db
-    .update(bulkSales)
-    .set({ coachName, accounts, revenueCents, profitCents, soldAt, notes })
-    .where(and(eq(bulkSales.id, id), isNull(bulkSales.paymentStatus)))
-    .returning({ id: bulkSales.id });
+  const src = parseSourceForm(formData);
+  if (!src.ok) return src;
+
+  let updated: { id: string } | undefined;
+  try {
+    updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(bulkSales)
+        .set({ coachName, accounts, revenueCents, profitCents, soldAt, notes })
+        .where(and(eq(bulkSales.id, id), isNull(bulkSales.paymentStatus)))
+        .returning({ id: bulkSales.id });
+      if (row && src.choice) await changeSource(tx, { kind: "bulk", id }, src.choice, admin.id);
+      return row;
+    });
+  } catch (e) {
+    if (e instanceof SourceRefusal) return { ok: false, error: e.message };
+    throw e;
+  }
   if (!updated) return { ok: false, error: "That entry no longer exists." };
 
   await audit({
@@ -167,6 +194,7 @@ export async function deleteBulkSale(id: string): Promise<ActionResult> {
   if (current?.status) {
     return { ok: false, error: "This bulk order was made from a payment link, so it can't be removed. Cancel the link on its Accounts page instead." };
   }
+  const saleSource = sourceForAudit(await getSource(db, { kind: "bulk", id }));
   const [removed] = await db
     .delete(bulkSales)
     .where(and(eq(bulkSales.id, id), isNull(bulkSales.paymentStatus)))
@@ -178,7 +206,7 @@ export async function deleteBulkSale(id: string): Promise<ActionResult> {
     action: "bulk_sale.delete",
     entityType: "bulk_sale",
     entityId: id,
-    metadata: { coachName: removed.coachName },
+    metadata: { coachName: removed.coachName, saleSource },
   });
 
   revalidatePath("/admin");

@@ -1,13 +1,15 @@
 "use client";
 
-import { useId, useRef, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { addBulkSale, updateBulkSale } from "@/actions/admin/bulk-sales";
 import type { ActionResult } from "@/actions/admin/orders";
+import type { SourceDraft, TagOption } from "@/lib/sources/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SourceFields } from "./source-fields";
 
 function todayInputValue(): string {
   const d = new Date();
@@ -24,6 +26,8 @@ export type BulkSaleEntry = {
   revenueCents: number;
   profitCents: number;
   notes: string | null;
+  /** Null: from before sources were recorded. Left out when moving a site order. */
+  source?: SourceDraft | null;
 };
 
 const centsToInput = (cents: number) => (cents / 100).toFixed(2);
@@ -41,8 +45,12 @@ export function BulkSaleForm(props: {
   submit?: (fd: FormData) => Promise<ActionResult>;
   submitLabel?: string;
   successText?: string;
+  /** The owner's tracked links. */
+  tags?: TagOption[];
 } = {}) {
-  const { entry, onSaved, submit, submitLabel, successText } = props;
+  const { entry, onSaved, submit, submitLabel, successText, tags = [] } = props;
+  // A saved form starts over at Unknown.
+  const [round, setRound] = useState(0);
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
@@ -61,7 +69,10 @@ export function BulkSaleForm(props: {
               : await addBulkSale(fd);
           if (r.ok) {
             toast.success(successText ?? (entry ? "Bulk order updated" : "Bulk order added"));
-            if (!entry) formRef.current?.reset();
+            if (!entry) {
+              formRef.current?.reset();
+              setRound((n) => n + 1);
+            }
             router.refresh();
             onSaved?.();
           } else {
@@ -153,6 +164,13 @@ export function BulkSaleForm(props: {
           defaultValue={entry?.notes ?? undefined}
           className="mt-1"
         />
+      </div>
+      <div className={entry ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
+        {submit ? (
+          <p className="text-xs text-muted-foreground">Where the sale came from moves with it.</p>
+        ) : (
+          <SourceFields key={round} source={entry ? (entry.source ?? null) : undefined} tags={tags} />
+        )}
       </div>
       <div className={entry ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
         <Button type="submit" size="sm" disabled={pending}>

@@ -29,6 +29,7 @@ import {
 import { OrderManage } from "@/components/admin/order-manage";
 import { SlotControls } from "@/components/admin/account-slot";
 import { ProfitCard } from "@/components/admin/profit-card";
+import { SaleSourceCard } from "@/components/admin/sale-source-card";
 import { retailOrderFinance } from "@/lib/finance/reports";
 import {
   accountWarranty,
@@ -291,6 +292,8 @@ export default async function AdminOrderDetailPage({
       </Card>
 
       {finance && <ProfitCard profit={finance.profit} />}
+
+      <SaleSourceCard sale={{ kind: "order", id: order.id }} />
 
       {/* Deliverables workbench */}
       {order.paymentStatus === "paid" && (

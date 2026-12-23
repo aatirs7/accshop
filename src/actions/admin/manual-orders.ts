@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { manualOrders, suppliers } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { audit } from "@/lib/audit";
+import { SourceRefusal, changeSource, getSource, insertChosenSource, parseSourceForm, sourceForAudit } from "@/lib/sources/store";
 import type { ActionResult } from "./orders";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -115,10 +116,23 @@ export async function addManualOrder(formData: FormData): Promise<ActionResult> 
   const { amount, profit, soldOn, ...values } = parsed.data;
   if (!(await supplierExists(values.supplierId))) return { ok: false, error: "Pick a supplier from the list." };
 
-  const [row] = await db
-    .insert(manualOrders)
-    .values({ ...values, createdBy: admin.id })
-    .returning({ id: manualOrders.id });
+  const src = parseSourceForm(formData);
+  if (!src.ok) return src;
+
+  let row: { id: string };
+  try {
+    row = await db.transaction(async (tx) => {
+      const [made] = await tx
+        .insert(manualOrders)
+        .values({ ...values, createdBy: admin.id })
+        .returning({ id: manualOrders.id });
+      await insertChosenSource(tx, { kind: "manual", id: made.id }, src.choice, admin.id);
+      return made;
+    });
+  } catch (e) {
+    if (e instanceof SourceRefusal) return { ok: false, error: e.message };
+    throw e;
+  }
 
   await audit({
     actorUserId: admin.id,
@@ -143,11 +157,24 @@ export async function updateManualOrder(
   const { amount, profit, soldOn, ...values } = parsed.data;
   if (!(await supplierExists(values.supplierId))) return { ok: false, error: "Pick a supplier from the list." };
 
-  const [updated] = await db
-    .update(manualOrders)
-    .set(values)
-    .where(eq(manualOrders.id, id))
-    .returning({ id: manualOrders.id });
+  const src = parseSourceForm(formData);
+  if (!src.ok) return src;
+
+  let updated: { id: string } | undefined;
+  try {
+    updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(manualOrders)
+        .set(values)
+        .where(eq(manualOrders.id, id))
+        .returning({ id: manualOrders.id });
+      if (row && src.choice) await changeSource(tx, { kind: "manual", id }, src.choice, admin.id);
+      return row;
+    });
+  } catch (e) {
+    if (e instanceof SourceRefusal) return { ok: false, error: e.message };
+    throw e;
+  }
   if (!updated) return { ok: false, error: "That entry no longer exists." };
 
   await audit({
@@ -164,6 +191,7 @@ export async function updateManualOrder(
 
 export async function deleteManualOrder(id: string): Promise<ActionResult> {
   const admin = await requireAdmin();
+  const saleSource = sourceForAudit(await getSource(db, { kind: "manual", id }));
   const [removed] = await db
     .delete(manualOrders)
     .where(eq(manualOrders.id, id))
@@ -175,7 +203,7 @@ export async function deleteManualOrder(id: string): Promise<ActionResult> {
     action: "manual_order.delete",
     entityType: "manual_order",
     entityId: id,
-    metadata: { customerName: removed.customerName },
+    metadata: { customerName: removed.customerName, saleSource },
   });
 
   revalidateManual(id);

@@ -978,6 +978,79 @@ export const manualOrders = pgTable(
 );
 
 /**
+ * Tracked links the owner makes in admin, one per LIVE, post or campaign.
+ * The tag is made by the system and holds nothing personal; the label is the
+ * owner's own note and never leaves admin. Links are switched off, never deleted.
+ */
+export const sourceTags = pgTable(
+  "source_tags",
+  {
+    tag: text("tag").primaryKey(),
+    label: text("label").notNull(),
+    channel: text("channel").notNull(),
+    platform: text("platform"),
+    active: boolean("active").notNull().default(true),
+    createdBy: text("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("source_tags_channel_ck", sql`${t.channel} in ('live', 'post', 'outreach', 'referral', 'other')`),
+    check("source_tags_platform_ck", sql`${t.platform} is null or ${t.platform} in ('tiktok', 'instagram', 'youtube', 'x', 'discord', 'imessage', 'whatsapp', 'website', 'other')`),
+  ],
+);
+
+/**
+ * Where one sale came from. Reporting only: nothing that decides price,
+ * credit or commission ever reads it. One row per sale, on exactly one of
+ * the three sale tables. A sale from before this existed has no row and is
+ * reported as "not recorded", never guessed. The last touch is the one
+ * counted; the first is kept beside it.
+ */
+export const saleSources = pgTable(
+  "sale_sources",
+  {
+    id: id(),
+    orderId: text("order_id")
+      .unique()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    // Bulk orders by hand, payment links and portal orders all live in bulk_sales.
+    bulkSaleId: text("bulk_sale_id")
+      .unique()
+      .references(() => bulkSales.id, { onDelete: "cascade" }),
+    manualOrderId: text("manual_order_id")
+      .unique()
+      .references(() => manualOrders.id, { onDelete: "cascade" }),
+    lastChannel: text("last_channel").notNull().default("unknown"),
+    lastPlatform: text("last_platform"),
+    lastTag: text("last_tag").references(() => sourceTags.tag),
+    // Null when the owner chose the source: the moment itself isn't known.
+    lastAt: timestamp("last_at", { withTimezone: true, mode: "date" }),
+    // Null when no first touch is known.
+    firstChannel: text("first_channel"),
+    firstPlatform: text("first_platform"),
+    firstTag: text("first_tag").references(() => sourceTags.tag),
+    firstAt: timestamp("first_at", { withTimezone: true, mode: "date" }),
+    // How the last touch is known.
+    knownBy: text("known_by").notNull().default("unknown"),
+    // Filled only when a site order is moved to bulk: the order they are
+    // normally read from is gone after that.
+    movedPaymentMethod: paymentMethod("moved_payment_method"),
+    movedBuyerUserId: text("moved_buyer_user_id").references(() => users.id, { onDelete: "set null" }),
+    setBy: text("set_by").references(() => users.id),
+    setAt: timestamp("set_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("sale_sources_one_sale_ck", sql`num_nonnulls(${t.orderId}, ${t.bulkSaleId}, ${t.manualOrderId}) = 1`),
+    check("sale_sources_last_channel_ck", sql`${t.lastChannel} in ('live', 'post', 'outreach', 'website', 'referral', 'wholesale', 'other', 'unknown')`),
+    check("sale_sources_first_channel_ck", sql`${t.firstChannel} is null or ${t.firstChannel} in ('live', 'post', 'outreach', 'website', 'referral', 'wholesale', 'other', 'unknown')`),
+    check("sale_sources_last_platform_ck", sql`${t.lastPlatform} is null or ${t.lastPlatform} in ('tiktok', 'instagram', 'youtube', 'x', 'discord', 'imessage', 'whatsapp', 'website', 'other')`),
+    check("sale_sources_first_platform_ck", sql`${t.firstPlatform} is null or ${t.firstPlatform} in ('tiktok', 'instagram', 'youtube', 'x', 'discord', 'imessage', 'whatsapp', 'website', 'other')`),
+    check("sale_sources_known_by_ck", sql`${t.knownBy} in ('tracked_link', 'buyer_said', 'owner_chose', 'shop_record', 'unknown')`),
+  ],
+);
+
+/**
  * Banned accounts the owner had to replace, logged as a cost so profit stays
  * accurate. Older entries were a flat $180 per account; since release 2 each
  * entry is one replacement account at its actual stock cost (`slotId` set).

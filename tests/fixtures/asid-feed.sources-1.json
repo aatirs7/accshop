@@ -1,0 +1,1112 @@
+{
+ "v": 1,
+ "countedBy": "last_touch",
+ "month": {
+  "month": "2026-12",
+  "total": {
+   "sales": 13,
+   "revenueCents": 805000,
+   "contributionCents": 365000,
+   "accounts": 19,
+   "unknownSales": 1,
+   "notRecordedSales": 3,
+   "channels": [
+    {
+     "channel": "live",
+     "platform": "tiktok",
+     "sales": 3,
+     "revenueCents": 135000,
+     "contributionCents": 38000,
+     "accounts": 4
+    },
+    {
+     "channel": "post",
+     "platform": "instagram",
+     "sales": 1,
+     "revenueCents": 45000,
+     "contributionCents": 27000,
+     "accounts": 0
+    },
+    {
+     "channel": "outreach",
+     "platform": "discord",
+     "sales": 1,
+     "revenueCents": 55000,
+     "contributionCents": 34000,
+     "accounts": 1
+    },
+    {
+     "channel": "website",
+     "platform": "website",
+     "sales": 1,
+     "revenueCents": 55000,
+     "contributionCents": 34000,
+     "accounts": 1
+    },
+    {
+     "channel": "referral",
+     "platform": null,
+     "sales": 1,
+     "revenueCents": 55000,
+     "contributionCents": 29000,
+     "accounts": 1
+    },
+    {
+     "channel": "wholesale",
+     "platform": null,
+     "sales": 2,
+     "revenueCents": 205000,
+     "contributionCents": 94000,
+     "accounts": 6
+    },
+    {
+     "channel": "unknown",
+     "platform": null,
+     "sales": 1,
+     "revenueCents": 55000,
+     "contributionCents": 34000,
+     "accounts": 1
+    },
+    {
+     "channel": "not_recorded",
+     "platform": null,
+     "sales": 3,
+     "revenueCents": 200000,
+     "contributionCents": 75000,
+     "accounts": 5
+    }
+   ],
+   "buyerTypes": [
+    {
+     "key": "older",
+     "sales": 2,
+     "revenueCents": 145000,
+     "contributionCents": 41000,
+     "accounts": 4
+    },
+    {
+     "key": "retail",
+     "sales": 8,
+     "revenueCents": 375000,
+     "contributionCents": 186000,
+     "accounts": 7
+    },
+    {
+     "key": "wholesale",
+     "sales": 3,
+     "revenueCents": 285000,
+     "contributionCents": 138000,
+     "accounts": 8
+    }
+   ],
+   "repeat": [
+    {
+     "key": "new",
+     "sales": 3,
+     "revenueCents": 110000,
+     "contributionCents": 42000,
+     "accounts": 3
+    },
+    {
+     "key": "older",
+     "sales": 2,
+     "revenueCents": 145000,
+     "contributionCents": 41000,
+     "accounts": 4
+    },
+    {
+     "key": "repeat",
+     "sales": 7,
+     "revenueCents": 505000,
+     "contributionCents": 255000,
+     "accounts": 12
+    },
+    {
+     "key": "unknown",
+     "sales": 1,
+     "revenueCents": 45000,
+     "contributionCents": 27000,
+     "accounts": 0
+    }
+   ],
+   "paymentMethods": [
+    {
+     "key": "blitz",
+     "sales": 8,
+     "revenueCents": 535000,
+     "contributionCents": 274000,
+     "accounts": 12
+    },
+    {
+     "key": "older",
+     "sales": 2,
+     "revenueCents": 145000,
+     "contributionCents": 41000,
+     "accounts": 4
+    },
+    {
+     "key": "paypal",
+     "sales": 1,
+     "revenueCents": 0,
+     "contributionCents": -21000,
+     "accounts": 1
+    },
+    {
+     "key": "unknown",
+     "sales": 1,
+     "revenueCents": 45000,
+     "contributionCents": 27000,
+     "accounts": 0
+    },
+    {
+     "key": "venmo",
+     "sales": 1,
+     "revenueCents": 80000,
+     "contributionCents": 44000,
+     "accounts": 2
+    }
+   ],
+   "firstTouch": [
+    {
+     "channel": "live",
+     "platform": "tiktok",
+     "sales": 1
+    },
+    {
+     "channel": "post",
+     "platform": "instagram",
+     "sales": 1
+    },
+    {
+     "channel": "website",
+     "platform": "website",
+     "sales": 1
+    },
+    {
+     "channel": "unknown",
+     "platform": null,
+     "sales": 7
+    },
+    {
+     "channel": "not_recorded",
+     "platform": null,
+     "sales": 3
+    }
+   ],
+   "tags": [
+    {
+     "tag": "live-7k3mq9",
+     "channel": "live",
+     "sales": 3,
+     "accounts": 4
+    },
+    {
+     "tag": "post-x2v8bn",
+     "channel": "post",
+     "sales": 1,
+     "accounts": 0
+    }
+   ]
+  },
+  "days": [
+   {
+    "day": "2026-12-01",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-02",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-03",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-04",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-05",
+    "sales": 1,
+    "revenueCents": 55000,
+    "contributionCents": 35000,
+    "accounts": 1,
+    "unknownSales": 0,
+    "notRecordedSales": 1,
+    "channels": [
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 35000,
+      "accounts": 1
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "older",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 35000,
+      "accounts": 1
+     }
+    ],
+    "repeat": [
+     {
+      "key": "older",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 35000,
+      "accounts": 1
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "older",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 35000,
+      "accounts": 1
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 1
+     }
+    ],
+    "tags": []
+   },
+   {
+    "day": "2026-12-06",
+    "sales": 1,
+    "revenueCents": 90000,
+    "contributionCents": 24000,
+    "accounts": 3,
+    "unknownSales": 0,
+    "notRecordedSales": 1,
+    "channels": [
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 90000,
+      "contributionCents": 24000,
+      "accounts": 3
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "older",
+      "sales": 1,
+      "revenueCents": 90000,
+      "contributionCents": 24000,
+      "accounts": 3
+     }
+    ],
+    "repeat": [
+     {
+      "key": "older",
+      "sales": 1,
+      "revenueCents": 90000,
+      "contributionCents": 24000,
+      "accounts": 3
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "older",
+      "sales": 1,
+      "revenueCents": 90000,
+      "contributionCents": 24000,
+      "accounts": 3
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 1
+     }
+    ],
+    "tags": []
+   },
+   {
+    "day": "2026-12-07",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-08",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-09",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-10",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-11",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-12",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-13",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-14",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-15",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-16",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-17",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-18",
+    "sales": 2,
+    "revenueCents": 55000,
+    "contributionCents": 13000,
+    "accounts": 2,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [
+     {
+      "channel": "live",
+      "platform": "tiktok",
+      "sales": 2,
+      "revenueCents": 55000,
+      "contributionCents": 13000,
+      "accounts": 2
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "retail",
+      "sales": 2,
+      "revenueCents": 55000,
+      "contributionCents": 13000,
+      "accounts": 2
+     }
+    ],
+    "repeat": [
+     {
+      "key": "new",
+      "sales": 1,
+      "revenueCents": 0,
+      "contributionCents": -21000,
+      "accounts": 1
+     },
+     {
+      "key": "repeat",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "blitz",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     },
+     {
+      "key": "paypal",
+      "sales": 1,
+      "revenueCents": 0,
+      "contributionCents": -21000,
+      "accounts": 1
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "live",
+      "platform": "tiktok",
+      "sales": 1
+     },
+     {
+      "channel": "post",
+      "platform": "instagram",
+      "sales": 1
+     }
+    ],
+    "tags": [
+     {
+      "tag": "live-7k3mq9",
+      "channel": "live",
+      "sales": 2,
+      "accounts": 2
+     }
+    ]
+   },
+   {
+    "day": "2026-12-19",
+    "sales": 1,
+    "revenueCents": 55000,
+    "contributionCents": 11000,
+    "accounts": 1,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [
+     {
+      "channel": "referral",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 29000,
+      "accounts": 1
+     },
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 0,
+      "revenueCents": 0,
+      "contributionCents": -18000,
+      "accounts": 0
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "older",
+      "sales": 0,
+      "revenueCents": 0,
+      "contributionCents": -18000,
+      "accounts": 0
+     },
+     {
+      "key": "retail",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 29000,
+      "accounts": 1
+     }
+    ],
+    "repeat": [
+     {
+      "key": "new",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 29000,
+      "accounts": 1
+     },
+     {
+      "key": "older",
+      "sales": 0,
+      "revenueCents": 0,
+      "contributionCents": -18000,
+      "accounts": 0
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "blitz",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 29000,
+      "accounts": 1
+     },
+     {
+      "key": "older",
+      "sales": 0,
+      "revenueCents": 0,
+      "contributionCents": -18000,
+      "accounts": 0
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "unknown",
+      "platform": null,
+      "sales": 1
+     }
+    ],
+    "tags": []
+   },
+   {
+    "day": "2026-12-20",
+    "sales": 3,
+    "revenueCents": 165000,
+    "contributionCents": 102000,
+    "accounts": 3,
+    "unknownSales": 1,
+    "notRecordedSales": 0,
+    "channels": [
+     {
+      "channel": "outreach",
+      "platform": "discord",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     },
+     {
+      "channel": "website",
+      "platform": "website",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     },
+     {
+      "channel": "unknown",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "retail",
+      "sales": 3,
+      "revenueCents": 165000,
+      "contributionCents": 102000,
+      "accounts": 3
+     }
+    ],
+    "repeat": [
+     {
+      "key": "repeat",
+      "sales": 3,
+      "revenueCents": 165000,
+      "contributionCents": 102000,
+      "accounts": 3
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "blitz",
+      "sales": 3,
+      "revenueCents": 165000,
+      "contributionCents": 102000,
+      "accounts": 3
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "website",
+      "platform": "website",
+      "sales": 1
+     },
+     {
+      "channel": "unknown",
+      "platform": null,
+      "sales": 2
+     }
+    ],
+    "tags": []
+   },
+   {
+    "day": "2026-12-21",
+    "sales": 2,
+    "revenueCents": 110000,
+    "contributionCents": 68000,
+    "accounts": 2,
+    "unknownSales": 0,
+    "notRecordedSales": 1,
+    "channels": [
+     {
+      "channel": "wholesale",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     },
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "retail",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     },
+     {
+      "key": "wholesale",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     }
+    ],
+    "repeat": [
+     {
+      "key": "new",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     },
+     {
+      "key": "repeat",
+      "sales": 1,
+      "revenueCents": 55000,
+      "contributionCents": 34000,
+      "accounts": 1
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "blitz",
+      "sales": 2,
+      "revenueCents": 110000,
+      "contributionCents": 68000,
+      "accounts": 2
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "unknown",
+      "platform": null,
+      "sales": 1
+     },
+     {
+      "channel": "not_recorded",
+      "platform": null,
+      "sales": 1
+     }
+    ],
+    "tags": []
+   },
+   {
+    "day": "2026-12-22",
+    "sales": 3,
+    "revenueCents": 275000,
+    "contributionCents": 112000,
+    "accounts": 7,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [
+     {
+      "channel": "live",
+      "platform": "tiktok",
+      "sales": 1,
+      "revenueCents": 80000,
+      "contributionCents": 25000,
+      "accounts": 2
+     },
+     {
+      "channel": "post",
+      "platform": "instagram",
+      "sales": 1,
+      "revenueCents": 45000,
+      "contributionCents": 27000,
+      "accounts": 0
+     },
+     {
+      "channel": "wholesale",
+      "platform": null,
+      "sales": 1,
+      "revenueCents": 150000,
+      "contributionCents": 60000,
+      "accounts": 5
+     }
+    ],
+    "buyerTypes": [
+     {
+      "key": "retail",
+      "sales": 1,
+      "revenueCents": 45000,
+      "contributionCents": 8000,
+      "accounts": 0
+     },
+     {
+      "key": "wholesale",
+      "sales": 2,
+      "revenueCents": 230000,
+      "contributionCents": 104000,
+      "accounts": 7
+     }
+    ],
+    "repeat": [
+     {
+      "key": "repeat",
+      "sales": 2,
+      "revenueCents": 230000,
+      "contributionCents": 85000,
+      "accounts": 7
+     },
+     {
+      "key": "unknown",
+      "sales": 1,
+      "revenueCents": 45000,
+      "contributionCents": 27000,
+      "accounts": 0
+     }
+    ],
+    "paymentMethods": [
+     {
+      "key": "blitz",
+      "sales": 1,
+      "revenueCents": 150000,
+      "contributionCents": 41000,
+      "accounts": 5
+     },
+     {
+      "key": "unknown",
+      "sales": 1,
+      "revenueCents": 45000,
+      "contributionCents": 27000,
+      "accounts": 0
+     },
+     {
+      "key": "venmo",
+      "sales": 1,
+      "revenueCents": 80000,
+      "contributionCents": 44000,
+      "accounts": 2
+     }
+    ],
+    "firstTouch": [
+     {
+      "channel": "unknown",
+      "platform": null,
+      "sales": 3
+     }
+    ],
+    "tags": [
+     {
+      "tag": "live-7k3mq9",
+      "channel": "live",
+      "sales": 1,
+      "accounts": 2
+     },
+     {
+      "tag": "post-x2v8bn",
+      "channel": "post",
+      "sales": 1,
+      "accounts": 0
+     }
+    ]
+   },
+   {
+    "day": "2026-12-23",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-24",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-25",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-26",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-27",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-28",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-29",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-30",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   },
+   {
+    "day": "2026-12-31",
+    "sales": 0,
+    "revenueCents": 0,
+    "contributionCents": 0,
+    "accounts": 0,
+    "unknownSales": 0,
+    "notRecordedSales": 0,
+    "channels": [],
+    "buyerTypes": [],
+    "repeat": [],
+    "paymentMethods": [],
+    "firstTouch": [],
+    "tags": []
+   }
+  ]
+ }
+}

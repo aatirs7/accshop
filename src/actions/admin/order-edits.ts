@@ -13,6 +13,7 @@ import {
   deleteOrderRows,
 } from "@/lib/orders/admin-edits";
 import { shopDateString, shopToday } from "@/lib/orders/status";
+import { getSource, moveSourceToBulk, sourceForAudit } from "@/lib/sources/store";
 import type { ActionResult } from "./orders";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -133,8 +134,10 @@ export async function deleteSiteOrder(orderId: string): Promise<ActionResult> {
   if (!check.ok) return check;
   const { order } = check;
 
-  await db.transaction(async (tx) => {
+  const saleSource = await db.transaction(async (tx) => {
+    const src = await getSource(tx, { kind: "order", id: orderId });
     await deleteOrderRows(tx, orderId);
+    return sourceForAudit(src);
   });
 
   await audit({
@@ -149,6 +152,7 @@ export async function deleteSiteOrder(orderId: string): Promise<ActionResult> {
       paymentStatus: order.paymentStatus,
       paymentMethod: order.paymentMethod,
       paidAt: order.paidAt?.toISOString() ?? null,
+      saleSource,
     },
   });
 
@@ -167,7 +171,8 @@ const moveSchema = z.object({
 
 /**
  * Turn a site order into a bulk order: the bulk order is created and the site
- * order removed in one step, so the sale is counted once, not twice.
+ * order removed in one step, so the sale is counted once, not twice. Where
+ * the sale came from moves with it; the form can't change it here.
  */
 export async function moveOrderToBulk(
   orderId: string,
@@ -214,6 +219,7 @@ export async function moveOrderToBulk(
         createdBy: admin.id,
       })
       .returning({ id: bulkSales.id });
+    await moveSourceToBulk(tx, order, row.id);
     await deleteOrderRows(tx, orderId);
     return row.id;
   });

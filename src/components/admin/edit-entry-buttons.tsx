@@ -11,9 +11,10 @@ import {
 } from "@/components/ui/dialog";
 import { ManualOrderForm, type ManualOrderEntry, type SupplierOption } from "./manual-order-form";
 import { BulkSaleForm, type BulkSaleEntry } from "./bulk-sale-form";
+import type { TagOption } from "@/lib/sources/constants";
 
 /** "Edit" button that opens the manual-order form pre-filled in a dialog. */
-export function EditManualOrderButton({ entry, suppliers }: { entry: ManualOrderEntry; suppliers: SupplierOption[] }) {
+export function EditManualOrderButton({ entry, suppliers, tags }: { entry: ManualOrderEntry; suppliers: SupplierOption[]; tags: TagOption[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -28,7 +29,7 @@ export function EditManualOrderButton({ entry, suppliers }: { entry: ManualOrder
               Changes update the revenue and profit everywhere this order is counted.
             </DialogDescription>
           </DialogHeader>
-          <ManualOrderForm entry={entry} suppliers={suppliers} onSaved={() => setOpen(false)} />
+          <ManualOrderForm entry={entry} suppliers={suppliers} tags={tags} onSaved={() => setOpen(false)} />
         </DialogContent>
       </Dialog>
     </>
@@ -36,7 +37,7 @@ export function EditManualOrderButton({ entry, suppliers }: { entry: ManualOrder
 }
 
 /** "Edit" button that opens the bulk-order form pre-filled in a dialog. */
-export function EditBulkSaleButton({ entry }: { entry: BulkSaleEntry }) {
+export function EditBulkSaleButton({ entry, tags }: { entry: BulkSaleEntry; tags: TagOption[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -51,7 +52,7 @@ export function EditBulkSaleButton({ entry }: { entry: BulkSaleEntry }) {
               Changes update the revenue and profit numbers at the top.
             </DialogDescription>
           </DialogHeader>
-          <BulkSaleForm entry={entry} onSaved={() => setOpen(false)} />
+          <BulkSaleForm entry={entry} tags={tags} onSaved={() => setOpen(false)} />
         </DialogContent>
       </Dialog>
     </>

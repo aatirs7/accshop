@@ -218,6 +218,13 @@
       "when": 1797889146105,
       "tag": "0030_manual_order_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798021405473,
+      "tag": "0031_sale_sources",
+      "breakpoints": true
     }
   ]
 }
