@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
 import { PARTNER_COOKIE, cleanPartnerRef } from "@/lib/partner-ref";
+import { heardFrom } from "@/lib/sources/constants";
 import { SRC_COOKIE } from "@/lib/sources/touch";
 import { insertSourceSafely, sourceAtCheckout } from "@/lib/sources/store";
 import { and, eq } from "drizzle-orm";
@@ -154,6 +155,10 @@ export async function startCheckout(
     referred: source === "referral",
     codeTyped: Boolean(typedCode) && typedCode === attributedCode && typedCode !== cleanAffCode(jar.get(AFF_COOKIE)?.value),
     partnerPrice: price.wholesale,
+    // Optional, and for reports only. Read outside the form check above, so it
+    // can never stop a purchase: anything off the list is no answer. A partner
+    // buying for themselves is never asked.
+    heard: price.source === "partner" ? null : heardFrom(formData.get("heardFrom")),
   });
 
   let order;

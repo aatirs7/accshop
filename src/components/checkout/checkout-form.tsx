@@ -5,6 +5,7 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { checkPromo } from "@/actions/check-promo";
 import { startCheckout, type CheckoutResult } from "@/actions/checkout";
 import { formatMoney } from "@/lib/format";
+import { HEARD_FROM } from "@/lib/sources/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,8 @@ export function CheckoutForm(props: {
   prefillEmail: string | null;
   isSignedIn: boolean;
   refPartner: string | null;
+  /** Off for a partner buying for themselves. */
+  askHeardFrom: boolean;
   variants: CheckoutVariant[];
   initialVariantId: string | null;
   initialReferralCode: string | null;
@@ -43,6 +46,7 @@ export function CheckoutForm(props: {
   const [promoCode, setPromoCode] = useState("");
   const [checked, setChecked] = useState<{ code: string; cents: number | null } | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [heard, setHeard] = useState("");
   const [state, action, pending] = useActionState<CheckoutResult | null, FormData>(
     startCheckout,
     null,
@@ -207,6 +211,26 @@ export function CheckoutForm(props: {
           </p>
         )}
       </div>
+
+      {props.askHeardFrom && (
+        <div className="space-y-2">
+          <Label htmlFor="heardFrom">How did you hear about us? (optional)</Label>
+          <select
+            id="heardFrom"
+            name="heardFrom"
+            value={heard}
+            onChange={(e) => setHeard(e.target.value)}
+            className="h-11 w-full max-w-[260px] rounded-lg border border-input bg-transparent px-2.5 text-base md:text-sm dark:bg-input/30"
+          >
+            <option value="" className="bg-background">Skip this</option>
+            {HEARD_FROM.map((h) => (
+              <option key={h.key} value={h.key} className="bg-background">
+                {h.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {!card && (
       <fieldset className="space-y-2">

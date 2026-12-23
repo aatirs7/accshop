@@ -21,6 +21,17 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## "How did you hear about us?" at checkout (2026-12-23, needs its migration)
+
+Built on branch `claude/checkout-source`, not released. No switch: it is on once deployed.
+
+- One optional list on the retail checkout, "Skip this" by default. Never shown to an approved partner, on `/pay/w` or in the portal. An answer sent by a partner anyway is ignored.
+- `HEARD_FROM` in `src/lib/sources/constants.ts` maps each answer to an existing channel and platform. The database checks the same keys, so a new answer needs a migration.
+- The answer is always kept in `sale_sources.heard_from`. It becomes the last source (`buyer_said`, no date) only when that is unknown or a direct visit and no tracked link was the first touch. Correcting the source or moving the sale to bulk leaves the answer as said.
+- It is read outside the checkout form check (`src/actions/checkout.ts`), so a missing or made up value never stops a purchase. Credit, commission, price and discount never read it.
+- Shown on the sale's source card and in "What buyers said at checkout" on `/admin/sources`. The ASID feed is unchanged: an answer that became the source counts there as a normal source, without a mark.
+- Tests: `tests/unit/checkout-source.test.ts`.
+
 ## ChatGPT purchasing connection (2026-12-23, needs migration 0032)
 
 The owner approved a private connection for their own ChatGPT: reads, and four entries they confirm. On branch `claude/purchasing-connector`, not released yet. It starts off.

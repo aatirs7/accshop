@@ -232,6 +232,13 @@
       "when": 1798026059669,
       "tag": "0032_purchasing_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798028721418,
+      "tag": "0033_checkout_source",
+      "breakpoints": true
     }
   ]
 }

@@ -1032,6 +1032,9 @@ export const saleSources = pgTable(
     firstAt: timestamp("first_at", { withTimezone: true, mode: "date" }),
     // How the last touch is known.
     knownBy: text("known_by").notNull().default("unknown"),
+    // The buyer's own answer at checkout, word for word from a fixed list. Kept
+    // beside the source, and never changed when the owner corrects the source.
+    heardFrom: text("heard_from"),
     // Filled only when a site order is moved to bulk: the order they are
     // normally read from is gone after that.
     movedPaymentMethod: paymentMethod("moved_payment_method"),
@@ -1046,6 +1049,7 @@ export const saleSources = pgTable(
     check("sale_sources_first_channel_ck", sql`${t.firstChannel} is null or ${t.firstChannel} in ('live', 'post', 'outreach', 'website', 'referral', 'wholesale', 'other', 'unknown')`),
     check("sale_sources_last_platform_ck", sql`${t.lastPlatform} is null or ${t.lastPlatform} in ('tiktok', 'instagram', 'youtube', 'x', 'discord', 'imessage', 'whatsapp', 'website', 'other')`),
     check("sale_sources_first_platform_ck", sql`${t.firstPlatform} is null or ${t.firstPlatform} in ('tiktok', 'instagram', 'youtube', 'x', 'discord', 'imessage', 'whatsapp', 'website', 'other')`),
+    check("sale_sources_heard_from_ck", sql`${t.heardFrom} is null or ${t.heardFrom} in ('tiktok_live', 'tiktok_video', 'instagram', 'message', 'friend', 'other')`),
     check("sale_sources_known_by_ck", sql`${t.knownBy} in ('tracked_link', 'buyer_said', 'owner_chose', 'shop_record', 'unknown')`),
   ],
 );
