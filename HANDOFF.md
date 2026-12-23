@@ -72,7 +72,7 @@ Aashir approved recording where each NEW sale came from. Reporting only: no pric
 - **Waiting on the owner:** a checkout question, reminders for unknown sources. The `/accounts?ref=` issue is separate and was left alone.
 - **Tests:** `tests/unit/sale-source*.test.ts`.
 
-## Historical delivery archive (2026-12-23, needs its migration)
+## Historical delivery archive (2026-12-23, migration 0034)
 
 Built on branch `claude/historical-archive`, not released. Nothing was imported.
 
