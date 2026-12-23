@@ -1,0 +1,2 @@
+ALTER TABLE "sale_sources" ADD COLUMN "heard_from" text;--> statement-breakpoint
+ALTER TABLE "sale_sources" ADD CONSTRAINT "sale_sources_heard_from_ck" CHECK ("sale_sources"."heard_from" is null or "sale_sources"."heard_from" in ('tiktok_live', 'tiktok_video', 'instagram', 'message', 'friend', 'other'));

@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, or } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { portalUnitNotes } from "@/lib/db/schema";
+import { portalUnitNotes, unitDistributions } from "@/lib/db/schema";
+import { LIVE_STATES } from "@/lib/delivery/state";
 import { portalAudit } from "./audit";
 import { portalCan } from "./permissions";
 import type { PortalViewer } from "./sessions";
@@ -40,7 +41,8 @@ function dayToDate(day: string): Date | null {
  * reference, notes, and the day they handed it on. Only units on the
  * organization's own paid orders; the received date (the owner's handover)
  * is never changed here. Every change is audited by member, with field
- * names only, never the values.
+ * names only, never the values. While the unit is out with a student through
+ * their ticket, that send is the record, so the reference and the day are held.
  */
 export async function updateOwnUnit(
   db: Database,
@@ -85,6 +87,18 @@ export async function updateOwnUnit(
     if ((before?.notes ?? null) !== next.notes) changed.push("notes");
     if ((before?.distributedAt?.getTime() ?? null) !== (next.distributedAt?.getTime() ?? null)) changed.push("distributed_date");
     if (changed.length === 0) return { ok: true as const, changed };
+    if (changed.some((c) => c !== "notes")) {
+      const [sent] = await tx
+        .select({ id: unitDistributions.id })
+        .from(unitDistributions)
+        .where(
+          and(
+            eq(unitDistributions.slotId, unit.id),
+            or(isNotNull(unitDistributions.claimedAt), and(inArray(unitDistributions.state, [...LIVE_STATES]), gt(unitDistributions.expiresAt, now))),
+          ),
+        );
+      if (sent) return { ok: false as const, error: "This unit was sent to a student through their ticket, so the student and the date come from there. You can still change the notes." };
+    }
 
     await tx
       .insert(portalUnitNotes)

@@ -24,6 +24,8 @@ export type UnitRow = {
   replacedBy: number | null;
   studentRef: string | null;
   notes: string | null;
+  /** The latest send to a student's ticket. Null for every unit that was never sent that way. */
+  delivery: { state: string; student: string; claimed: boolean } | null;
 };
 
 export type OrderRow = {
@@ -80,8 +82,16 @@ const STATUS_TONE: Record<string, string> = {
   replaced: "border-border text-muted-foreground",
 };
 
-/** `previewBase` is set only on the owner's preview: nothing can be edited and details link to the preview page. */
-export function UnitsTable({ units, previewBase }: { units: UnitRow[]; previewBase?: string }) {
+/** The student as the table shows them: typed in by the team, or else the one the unit was sent to. */
+const studentOf = (u: UnitRow) => u.studentRef ?? (u.delivery && (u.delivery.claimed || u.delivery.state === "notified") ? u.delivery.student : null);
+/** Told, not opened yet: said beside the status, because it is not distributed. */
+const waitingOnStudent = (u: UnitRow) => u.status === "received" && u.delivery?.state === "notified";
+
+/**
+ * `previewBase` is set only on the owner's preview: nothing can be edited and details link to the preview page.
+ * `distribute` is on only while ticket delivery is.
+ */
+export function UnitsTable({ units, previewBase, distribute = false }: { units: UnitRow[]; previewBase?: string; distribute?: boolean }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<UnitRow | null>(null);
@@ -92,7 +102,7 @@ export function UnitsTable({ units, previewBase }: { units: UnitRow[]; previewBa
     return units.filter((u) => {
       if (status !== "all" && u.status !== status) return false;
       if (!t) return true;
-      return [u.orderRef, u.product, u.studentRef ?? "", u.notes ?? "", `unit ${u.position}`].some((v) => v.toLowerCase().includes(t));
+      return [u.orderRef, u.product, studentOf(u) ?? "", u.notes ?? "", `unit ${u.position}`].some((v) => v.toLowerCase().includes(t));
     });
   }, [units, q, status]);
 
@@ -105,11 +115,11 @@ export function UnitsTable({ units, previewBase }: { units: UnitRow[]; previewBa
           u.orderRef,
           u.replacementFor ? `${u.position} (replacement)` : u.position,
           u.product,
-          u.statusLabel,
+          waitingOnStudent(u) ? `${u.statusLabel}, student notified` : u.statusLabel,
           d(u.receivedAt),
           d(u.distributedAt),
           warrantyText(u, now),
-          u.studentRef ?? "",
+          studentOf(u) ?? "",
           u.notes ?? "",
         ]),
       ]),
@@ -178,18 +188,26 @@ export function UnitsTable({ units, previewBase }: { units: UnitRow[]; previewBa
                     <Badge variant="outline" className={STATUS_TONE[u.status] ?? ""}>
                       {u.statusLabel}
                     </Badge>
+                    {waitingOnStudent(u) && <span className="mt-1 block whitespace-nowrap text-xs text-brand-gold">Student notified</span>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">{d(u.receivedAt) || <span className="text-muted-foreground">Not yet</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2">{d(u.distributedAt) || <span className="text-muted-foreground">Not yet</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs">{warrantyText(u, now)}</td>
-                  <td className="max-w-[12rem] truncate px-3 py-2" title={u.studentRef ?? ""}>
-                    {u.studentRef}
+                  <td className="max-w-[12rem] truncate px-3 py-2" title={studentOf(u) ?? ""}>
+                    {studentOf(u)}
                   </td>
                   <td className="max-w-[16rem] truncate px-3 py-2 text-muted-foreground" title={u.notes ?? ""}>
                     {u.notes}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    {(u.status === "received" || u.status === "distributed") && (
+                    {distribute && !previewBase && (u.delivery || (u.status === "received" && !u.distributedAt)) && (
+                      <Button asChild variant={u.delivery ? "ghost" : "outline"} size="sm">
+                        <Link href={`/partner-portal/units/${u.id}/distribute`} prefetch={false}>
+                          {u.delivery ? "Delivery" : "Distribute"}
+                        </Link>
+                      </Button>
+                    )}
+                    {(u.status === "received" || u.status === "distributed") && !u.delivery?.claimed && (
                       <Button asChild variant="ghost" size="sm">
                         <Link href={`${previewBase ?? "/partner-portal"}/units/${u.id}`} prefetch={false}>
                           Details

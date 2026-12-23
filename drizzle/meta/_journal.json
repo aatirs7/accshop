@@ -232,6 +232,27 @@
       "when": 1798026059669,
       "tag": "0032_purchasing_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798028721418,
+      "tag": "0033_checkout_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798029900646,
+      "tag": "0034_historical_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798029912438,
+      "tag": "0035_ticket_delivery",
+      "breakpoints": true
     }
   ]
 }

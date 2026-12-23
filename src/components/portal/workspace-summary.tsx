@@ -1,7 +1,7 @@
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Summary = { paidOrders: number; paidUnits: number; paidCents: number; received: number; waiting: number; distributed: number };
+type Summary = { paidOrders: number; paidUnits: number; paidCents: number; received: number; waiting: number; distributed: number; notified?: number };
 
 const n = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
 
@@ -31,7 +31,7 @@ export function WorkspaceSummary({ summary: s }: { summary: Summary }) {
       <Metric lead className="sm:col-span-3" label="Paid accounts" value={String(s.paidUnits)} note={s.paidUnits ? "on your paid orders" : "none paid yet"} />
       <Metric className="sm:col-span-2" label="Received" value={String(s.received)} tone={s.received ? "text-brand-success" : undefined} share={of(s.received)} note={`of ${n(s.paidUnits, "paid account")}`} />
       <Metric className="sm:col-span-2" label="Awaiting handover" value={String(s.waiting)} tone={s.waiting ? "text-brand-warning" : undefined} share={of(s.waiting)} note={s.waiting ? "paid, not handed over yet" : "nothing waiting"} />
-      <Metric className="col-span-2" label="Distributed" value={String(s.distributed)} share={of(s.distributed)} note="passed on by your team" />
+      <Metric className="col-span-2" label="Distributed" value={String(s.distributed)} share={of(s.distributed)} note={s.notified ? `${n(s.notified, "more student")} notified, not opened yet` : "passed on by your team"} />
     </dl>
   );
 }

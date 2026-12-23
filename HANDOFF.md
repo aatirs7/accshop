@@ -21,6 +21,17 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
 
+## "How did you hear about us?" at checkout (2026-12-23, migration 0033)
+
+No switch: it is on once deployed.
+
+- One optional list on the retail checkout, "Skip this" by default. Never shown to an approved partner, on `/pay/w` or in the portal. An answer sent by a partner anyway is ignored.
+- `HEARD_FROM` in `src/lib/sources/constants.ts` maps each answer to an existing channel and platform. The database checks the same keys, so a new answer needs a migration.
+- The answer is always kept in `sale_sources.heard_from`. It becomes the last source (`buyer_said`, no date) only when that is unknown or a direct visit and no tracked link was the first touch. Correcting the source or moving the sale to bulk leaves the answer as said.
+- It is read outside the checkout form check (`src/actions/checkout.ts`), so a missing or made up value never stops a purchase. Credit, commission, price and discount never read it.
+- Shown on the sale's source card and in "What buyers said at checkout" on `/admin/sources`. The ASID feed is unchanged: an answer that became the source counts there as a normal source, without a mark.
+- Tests: `tests/unit/checkout-source.test.ts`.
+
 ## ChatGPT purchasing connection (2026-12-23, needs migration 0032)
 
 The owner approved a private connection for their own ChatGPT: reads, and four entries they confirm. On branch `claude/purchasing-connector`, not released yet. It starts off.
@@ -32,6 +43,21 @@ The owner approved a private connection for their own ChatGPT: reads, and four e
 - **Audit:** the usual `audit_logs` rows and order history, by the owner, with `via: connector`.
 - **Migration 0032** only creates five `connector_*` tables. Nothing old reads them.
 - **Tests:** `tests/unit/connector.test.ts`.
+
+## Partner ticket delivery (2026-12-23, migration 0035, ALL OFF)
+
+A partner sends a received unit to a student's Discord ticket, and only that student can open it. Built and tested with invented data on branch `claude/ticket-delivery`; never run against the real Discord server or the live database.
+
+- **Switches** (`src/lib/delivery/config.ts`): each needs an environment value of exactly `on` AND a row in `delivery_switches` that the owner turns on at `/admin/support/delivery`. `TICKET_COMPARISON` (nightly comparison, owner confirmation), `UNIT_CLAIMS` (claim page and notices), `PARTNER_DISTRIBUTION` (the Distribute button; also needs `PARTNER_PORTAL` and claims). Off: new routes are not found and nothing new shows. The one exception is `/admin/support/delivery-preview`, admin only, invented data, no database and no Discord.
+- **Turn on in this order:** comparison, claims, distribution. **Turn off in reverse,** on the owner page first. Keep `UNIT_CLAIMS=on` in the environment after real sends: with it off the support bot no longer holds back screenshots in tickets where a unit was sent.
+- **Discord sign-in:** `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, redirect address `APP_URL` + `/api/claim/callback`, scope `identify` only. The bot needs View Channel, Read Message History and Send Messages in the ticket categories.
+- **Categories:** a partner sees only tickets in the categories assigned to it on the owner page. Assign the overflow category too.
+- **Cron:** `/api/cron/tickets` checks `CRON_SECRET`, then its switch. NOT scheduled. To schedule it add `{ "path": "/api/cron/tickets", "schedule": "37 8 * * *" }` to `vercel.json`.
+- **States:** selected, notifying, notified, claimed, failed, expired, revoked. One live send per unit and never another after a claim, both by unique index. Notified for 72 hours, open again for 24 hours after the claim. Only a claim makes a unit distributed. A notice whose answer was lost stays "notifying" until the ticket is read again; it is never sent twice.
+- **Owner confirmation** stands only while the ticket's evidence (ids and permissions, never names or messages) is the same. Whatever ends it also stops an unopened send that relied on it (`endConfirmation`). A change is noticed when the ticket is next read: the nightly run, a partner's list, or a send. Not at the claim itself.
+- **Claim:** the link is a random token kept as a SHA-256; opening it changes nothing. "Show my details" checks the Discord ID, server membership, state, payment, handover and the account again, then decrypts, claims and writes the audit row in one transaction (`openUnitForStudent`). The partner's own access ends there.
+- **Support bot:** notices are recognised by their stored link and are never read, stored or sent to the AI. With `UNIT_CLAIMS=on`, a screenshot in a ticket with a sent unit goes to a person, also when that can't be checked.
+- **Tests:** `tests/unit/ticket-delivery.test.ts`, `ticket-claim`, `ticket-support-bot`, `ticket-delivery-admin`, on a stand-in for Discord at the level of web requests.
 
 ## Sale sources (2026-12-23, needs migration 0031)
 
@@ -45,6 +71,17 @@ Aashir approved recording where each NEW sale came from. Reporting only: no pric
 - **ASID feed:** `sources` is added only when the request has `x-asid-accept: sources-1`; without it the output is unchanged. Example: `tests/fixtures/asid-feed.sources-1.json`. Splits run the Overview's own calculation on its own orders, so they add up to its totals. Sales from before 2026-12-17 22:00 UTC are one "older" amount ("not_recorded" by channel).
 - **Waiting on the owner:** a checkout question, reminders for unknown sources. The `/accounts?ref=` issue is separate and was left alone.
 - **Tests:** `tests/unit/sale-source*.test.ts`.
+
+## Historical delivery archive (2026-12-23, migration 0034)
+
+Built on branch `claude/historical-archive`, not released. Nothing was imported.
+
+- **Tables:** `historical_imports` (who, when, counts, hashes, undone) and `historical_deliveries` (one row per sheet line). Only `src/lib/historical/archive.ts` reads or writes them, and a test fails if another file names them. No link to orders, stock, units, students or money. Orders near the same date in the dry run are information only and are never saved.
+- **Switches, both off unless exactly `on`:** `HISTORICAL_IMPORT` (the import step under the dry run; every import action refuses without it) and `HISTORICAL_ARCHIVE_PORTAL` (`/partner-portal/archive`, also needs `PARTNER_PORTAL` and that partner's portal open). Undo and warranty confirmation work with the import switch off.
+- **Import:** a clean dry run signs the exact cells it read (HMAC with `AUTH_SECRET`, 60 minutes, that admin). The preview checks it and signs what it showed. The import accepts only that, for that partner and row count, in one transaction. The same content again adds nothing. Undo removes the rows and keeps the import record. Nothing is written to `audit_logs`.
+- **Dates:** the date added is 2026 (confirmed by the owner), a different written year blocks the file. A warranty end without a year that comes earlier in the year than the date added stays empty as "needs your confirmation", per row or all at once. A reading over 183 days later is left out of "all".
+- **Pages:** `/admin/partners/archive` (filters, imports, undo, `?as=<partner id>` for the partner's look) and `/admin/partners/archive/preview` (invented rows, saves nothing).
+- **Tests:** `tests/unit/historical-archive.test.ts`.
 
 ## Old delivery sheet dry run and ticket preview (2026-12-23, no migration)
 
