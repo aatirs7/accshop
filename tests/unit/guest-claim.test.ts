@@ -74,6 +74,8 @@ test("a replacement is claimed itself, and an order with several accounts goes t
   const ids = await order("GA1", [{ at: ago(6) }, { at: ago(2), replaces: 0 }]);
   expect(await claim()).toEqual({ ok: true });
   expect((await rows())[0].deliverableId).toBe(ids[1]);
+  await order("GA4", [{ at: ago(6) }, { at: null, replaces: 0 }]);
+  expect(await claim({ orderCode: "GA4" })).toMatchObject({ ok: false, error: expect.stringContaining("already being prepared") });
   await order("GA3", [{ at: ago(2) }, { at: ago(2) }]);
   expect(await claim({ orderCode: "GA3" })).toMatchObject({ ok: false, error: expect.stringContaining("more than one account") });
   expect(await rows()).toHaveLength(1);
@@ -123,5 +125,7 @@ test("the help chat answers what was asked", () => {
   expect(says("my account got banned")).toBe("What does the warranty cover?");
   expect(says("wholesale price for 10")).toBe("Do you offer bulk or partner pricing?");
   expect(says("talk to a human")).toBe("How do I contact support?");
+  expect(says("do you take cards")).toBe("What payment methods do you accept?");
+  expect(says("are accounts guaranteed")).toBe("What does the warranty cover?");
   expect(says("which bank do you use")).toBeNull();
 });

@@ -17,7 +17,7 @@ export const FAQS: FaqEntry[] = [
     question: "How does it work?",
     answer:
       "Pick an account and check out securely by card. We source it from our vetted supplier network, then email your login details straight to you. Every account includes a warmup guide and a 14-day warranty.",
-    keywords: ["how", "work", "works", "process", "buy", "purchase", "start", "get started"],
+    keywords: ["how", "work", "works", "process", "buy", "buying", "purchase", "start", "get started"],
     link: { href: "/accounts", label: "Browse accounts" },
   },
   {
@@ -36,7 +36,7 @@ export const FAQS: FaqEntry[] = [
     question: "What does the warranty cover?",
     answer:
       "Every account has a 14-day replacement warranty from delivery. If it's banned, restricted from TikTok Shop Affiliate, or not as described, we replace it. Issues from breaking TikTok's rules or skipping the warmup guide aren't covered.",
-    keywords: ["warranty", "guarantee", "replace", "replacement", "banned", "ban", "protect", "covered", "coverage", "claim"],
+    keywords: ["warranty", "guarantee", "replace", "replacement", "banned", "ban", "bans", "protect", "covered", "coverage", "claim"],
     link: { href: "/warranty", label: "Read the warranty policy" },
   },
   {
@@ -125,14 +125,15 @@ export const FAQ_FALLBACK =
  * in the user's message; returns the best match, or null for the fallback.
  */
 export function matchFaq(input: string): FaqEntry | null {
-  // Whole words only, so "ban" is not found in "bank". A phone's curly apostrophe counts as a plain one.
+  // Matched from the start of a word, so "payments" finds "payment". Words under
+  // four letters must match whole, so "ban" is not found in "bank". A phone's curly apostrophe counts as a plain one.
   const text = ` ${input.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, " ").trim()} `;
   let best: FaqEntry | null = null;
   let bestScore = 0;
   for (const faq of FAQS) {
     let score = 0;
     for (const kw of faq.keywords) {
-      if (text.includes(` ${kw} `)) {
+      if (text.includes(kw.length < 4 ? ` ${kw} ` : ` ${kw}`)) {
         // Longer keyword phrases are stronger signals.
         score += kw.includes(" ") ? 3 : 1;
       }

@@ -19,8 +19,9 @@ export function OrderClaimForm({ orderCode }: { orderCode?: string }) {
     );
   }
   return (
-    // Sent by hand, because React empties the form after an action and the buyer would type it all again.
+    // Sent by hand, because React empties the form after an action and the buyer would type it all again. `action` covers a tap before the page has finished loading.
     <form
+      action={action}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);

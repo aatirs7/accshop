@@ -92,10 +92,13 @@ export async function submitOrderClaim(_prev: ClaimResult | null, formData: Form
   if (!order || order.payment !== "paid") {
     return { ok: false, error: `We can't find a paid order with that code and email. Check both, or email ${env.SUPPORT_EMAIL}.` };
   }
-  const units = await db.query.deliverables.findMany({ where: and(eq(deliverables.orderId, order.id), eq(deliverables.status, "delivered")) });
+  const units = await db.query.deliverables.findMany({ where: eq(deliverables.orderId, order.id) });
   // A replaced account keeps its row, so the account the buyer holds now is the one nothing replaced.
   const replaced = new Set(units.map((u) => u.replacesDeliverableId));
-  const current = units.filter((u) => !replaced.has(u.id));
+  const current = units.filter((u) => u.status === "delivered" && !replaced.has(u.id));
+  if (current.length === 0 && units.some((u) => u.replacesDeliverableId)) {
+    return { ok: false, error: `A replacement is already being prepared for this order. Questions? Email ${env.SUPPORT_EMAIL}.` };
+  }
   if (current.length === 0) return { ok: false, error: "Warranty starts once the account is delivered." };
   if (current.length > 1) {
     return { ok: false, error: `This order has more than one account. Email ${env.SUPPORT_EMAIL} with the order code and the TikTok username that has the problem.` };
