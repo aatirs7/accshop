@@ -13,8 +13,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Accounts" };
+export const metadata = publicPage("/accounts", "Accounts", "See the TikTok affiliate accounts you can order now, with the price, what is included and the estimated delivery time.");
 
 export default async function AccountsPage() {
   const catalog = await db.query.products.findMany({

@@ -128,12 +128,12 @@ export default async function AppPaymentInstructionsPage({
             </li>
             <li>
               3. We confirm manually, usually within a few hours.
-              {emailConfigured() && <> You&apos;ll get an email the moment it&apos;s confirmed.</>}
+              {emailConfigured("order") && <> You&apos;ll get an email the moment it&apos;s confirmed.</>}
             </li>
           </ol>
 
           <p className="mt-6 text-xs text-muted-foreground">
-            {emailConfigured() ? "These instructions were also emailed to you." : "Save this page so you can come back to it."} Your order is held for
+            {emailConfigured("order") ? "These instructions were also emailed to you." : "Save this page so you can come back to it."} Your order is held for
             48 hours.
             {eta && ` Estimated delivery: ${windowText(eta)} after we confirm your payment.`}
           </p>

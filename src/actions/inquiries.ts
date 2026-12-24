@@ -36,6 +36,7 @@ async function notifyAdmins(heading: string, lines: string[], path: string) {
   await Promise.all(
     adminEmails.map((to) =>
       sendEmail({
+        kind: "team",
         to,
         subject: heading,
         react: AdminNotifyEmail({ heading, lines, url: `${env.APP_URL}${path}` }),

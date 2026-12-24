@@ -3,11 +3,12 @@ import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 import { blitzLive } from "@/lib/payments/blitz";
 import { paymentCopy } from "@/lib/payments/copy";
+import { publicPage } from "@/lib/seo";
 
 // Payment wording follows whether card checkout is live.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Privacy Policy" };
+export const metadata = publicPage("/privacy", "Privacy Policy", "What ACCSHOPP collects, why, and how it is protected.");
 
 const sections = (pay: ReturnType<typeof paymentCopy>) => [
   {

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import type { TestimonialData } from "@/components/marketing/testimonial-card";
 import { formatDate } from "@/lib/format";
+import { Photo } from "@/components/marketing/photo";
 
 export interface CarouselTestimonial extends TestimonialData {
   headline: string | null;
@@ -75,13 +76,8 @@ export function TestimonialsCarousel({
             className="flex w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/60"
           >
             {t.imageUrl && (
-              <div className="aspect-video w-full overflow-hidden bg-brand-raised">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={t.imageUrl}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+              <div className="relative aspect-video w-full overflow-hidden bg-brand-raised">
+                <Photo src={t.imageUrl} alt="" sizes="340px" className="object-cover" />
               </div>
             )}
             <div className="flex flex-1 flex-col p-6">

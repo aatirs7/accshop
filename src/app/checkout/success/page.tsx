@@ -4,9 +4,31 @@ import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { orderWindow, windowText } from "@/lib/delivery-window";
+import { pipelineStage } from "@/lib/orders/status";
+import { isAppRail } from "@/lib/payments/app-rails";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Order status" };
+
+/** What a buyer sees at each point. Anyone with the order code can open this page, so it shows no name, email or login. */
+function progress(stage: string, eta: string, appPayment: boolean): [string, string] {
+  switch (stage) {
+    case "awaiting_payment":
+      return appPayment
+        ? ["Waiting for payment", `We have not confirmed a payment for this order yet. If you already sent it, we confirm by hand, usually within a few hours.${eta}`]
+        : ["Order received", `Your payment is being confirmed. Once it clears, we prepare your account and send your login details.${eta}`];
+    case "cancelled":
+      return ["Order closed", "This order was closed without a confirmed payment. If you did pay, email us with your order code and we will look into it."];
+    case "refunded":
+      return ["Order refunded", "This order is marked as refunded."];
+    case "sourcing":
+      return ["Payment confirmed ✓", `We're preparing your account now and will send your login details.${eta}`];
+    case "credentials_ready":
+      return ["Your order is prepared", "Your account is prepared and checked. Your login details come next. Your 14-day replacement warranty starts when we send them."];
+    default:
+      return ["Delivered ✓", "We sent your login details. If you can't find them, email us with your order code."];
+  }
+}
 
 export default async function CheckoutSuccessPage({
   searchParams,
@@ -20,11 +42,27 @@ export default async function CheckoutSuccessPage({
       })
     : null;
 
+  if (oc && !order) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-4">
+        <div className="max-w-md rounded-2xl border border-border/60 bg-card/70 p-10 text-center">
+          <h1 className="font-display text-2xl">We can&apos;t find that order</h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Check the link or the order code. If you already paid, email{" "}
+            <a href={`mailto:${env.SUPPORT_EMAIL}`} className="text-brand-gold underline">
+              {env.SUPPORT_EMAIL}
+            </a>{" "}
+            and we will look it up.
+          </p>
+        </div>
+      </main>
+    );
+  }
   if (!order || cancelled) {
     return (
       <main className="flex min-h-screen items-center justify-center px-4">
         <div className="max-w-md rounded-2xl border border-border/60 bg-card/70 p-10 text-center">
-          <p className="font-display text-2xl">Checkout not completed</p>
+          <h1 className="font-display text-2xl">Checkout not completed</h1>
           <p className="mt-3 text-sm text-muted-foreground">
             No payment was taken. You can try again whenever you&apos;re ready.
           </p>
@@ -36,23 +74,27 @@ export default async function CheckoutSuccessPage({
     );
   }
 
-  const paid = order.paymentStatus === "paid";
   const w = orderWindow(order);
-  const eta = w ? ` Estimated delivery: ${windowText(w)} after payment.` : "";
+  const eta = w ? ` Estimated delivery: ${windowText(w)} after payment. This is an estimate, not a guarantee.` : "";
+  const appPayment = order.paymentStatus === "pending" && isAppRail(order.paymentMethod);
+  const [title, words] = progress(pipelineStage(order).key, eta, appPayment);
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="max-w-md rounded-2xl border border-brand-gold/40 bg-card/70 p-10 text-center">
-        <p className="font-display text-3xl text-brand-gold">
-          {paid ? "Payment confirmed ✓" : "Order received"}
-        </p>
+        <h1 className="font-display text-3xl text-brand-gold">
+          {title}
+        </h1>
         <p className="mt-2 font-mono text-sm tracking-[0.15em] text-muted-foreground">
           {order.orderCode}
         </p>
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-          {paid
-            ? `We're preparing your account now and will email your login details.${eta}`
-            : `Your payment is being confirmed. Once it clears, we prepare your account and email your login details.${eta}`}
+          {words}
         </p>
+        {appPayment && (
+          <Button asChild className="mt-6">
+            <Link href={`/checkout/pay/${order.orderCode}`}>See how to pay</Link>
+          </Button>
+        )}
         <div className="mt-6 rounded-lg border border-border/60 bg-brand-raised/40 p-4 text-sm">
           <p className="font-medium">Questions about your order?</p>
           <p className="mt-1 text-muted-foreground">

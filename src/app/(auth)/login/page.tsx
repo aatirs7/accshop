@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signIn } from "@/lib/auth";
+import { emailConfigured } from "@/lib/email/resend";
+import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +22,9 @@ export default async function LoginPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const { callbackUrl } = await searchParams;
+
+  // Without email there is no link to wait for, so the form is not offered.
+  const canSend = env.NODE_ENV !== "production" || emailConfigured("sign_in");
 
   async function sendLink(formData: FormData) {
     "use server";
@@ -47,11 +52,13 @@ export default async function LoginPage({
           </Link>
           <CardTitle className="mt-4 text-2xl">Partner &amp; coach sign-in</CardTitle>
           <CardDescription>
-            For approved coaches and partners. Enter your email and we&apos;ll
-            send a secure one-time sign-in link, no password needed.
+            {canSend
+              ? "For approved coaches and partners. Enter your email and we'll send a secure one-time sign-in link, no password needed."
+              : "For approved coaches and partners. Sign-in links are not available right now."}
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {canSend ? (
           <form action={sendLink} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -68,9 +75,18 @@ export default async function LoginPage({
               Send sign-in link
             </Button>
           </form>
+          ) : (
+            <p className="text-center text-sm text-muted-foreground">
+              Email{" "}
+              <a href={`mailto:${env.SUPPORT_EMAIL}`} className="text-brand-gold underline">
+                {env.SUPPORT_EMAIL}
+              </a>{" "}
+              and we will help you.
+            </p>
+          )}
           <div className="mt-6 rounded-lg border border-border/60 bg-brand-raised/40 p-3 text-center text-xs text-muted-foreground">
-            Just placed an order? You don&apos;t need to sign in, we email you
-            order updates and next steps directly.
+            Just placed an order? You don&apos;t need to sign in. We send your
+            login details to the email you ordered with.
           </div>
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Not a partner yet?{" "}

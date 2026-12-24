@@ -3,11 +3,12 @@ import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 import { blitzLive } from "@/lib/payments/blitz";
 import { paymentCopy } from "@/lib/payments/copy";
+import { publicPage } from "@/lib/seo";
 
 // Payment wording follows whether card checkout is live.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Refund & Replacement Policy" };
+export const metadata = publicPage("/refund-policy", "Refund & Replacement Policy", "What happens if something goes wrong with your order, and when an account is replaced.");
 
 const sections = (pay: ReturnType<typeof paymentCopy>) => [
   {

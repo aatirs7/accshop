@@ -74,8 +74,8 @@ function Shell({ preview, heading, children }: { preview: string; heading: strin
           {children}
           <Hr style={styles.hr} />
           <Text style={styles.footer}>
-            ACCSHOPP, Premium TikTok Affiliate Accounts. Questions? Just reply
-            to this email.
+            ACCSHOPP, TikTok affiliate accounts. Questions? Just reply to this
+            email.
           </Text>
         </Container>
       </Body>
@@ -104,27 +104,34 @@ export function MagicLinkEmail({ url }: { url: string }) {
 
 export function OrderConfirmationEmail(props: {
   orderCode: string;
-  productName: string;
-  quantity: number;
+  item: string;
   totalFormatted: string;
-  dashboardUrl: string;
+  /** The estimate the order was placed with, or null for an order without one. */
+  estimate: string | null;
+  statusUrl: string;
 }) {
   return (
-    <Shell preview={`Order ${props.orderCode} confirmed`} heading="Payment received, order confirmed">
+    <Shell preview={`Payment received for order ${props.orderCode}`} heading="Payment received">
       <Text style={styles.text}>
-        We&apos;ve received your payment for {props.quantity}×{" "}
-        {props.productName}. Total: {props.totalFormatted}.
+        We received your payment of {props.totalFormatted} for {props.item}. Your
+        order code:
       </Text>
       <Section style={{ margin: "20px 0" }}>
         <Text style={styles.code}>{props.orderCode}</Text>
       </Section>
       <Text style={styles.text}>
-        We&apos;re now sourcing your account(s). You&apos;ll get another email
-        the moment your credentials are ready. Track progress anytime:
+        We are preparing your order now.
+        {props.estimate
+          ? ` Estimated delivery: ${props.estimate} after payment. This is an estimate, not a guarantee.`
+          : " Your login details come in a separate message once it is ready."}
+      </Text>
+      <Text style={styles.text}>
+        Your 14-day replacement warranty starts when we send your login details,
+        not today.
       </Text>
       <Section style={{ margin: "24px 0" }}>
-        <Button style={styles.button} href={props.dashboardUrl}>
-          View order status
+        <Button style={styles.button} href={props.statusUrl}>
+          Check your order
         </Button>
       </Section>
     </Shell>
@@ -211,26 +218,25 @@ export function AppPaymentInstructionsEmail(props: {
 
 export function CredentialsReadyEmail(props: {
   orderCode: string;
-  dashboardUrl: string;
+  statusUrl: string;
 }) {
   return (
-    <Shell preview="Your account is ready" heading="Your account is ready">
+    <Shell preview={`Order ${props.orderCode} is prepared`} heading="Your order is prepared">
       <Text style={styles.text}>
-        The credentials for order <strong>{props.orderCode}</strong> are ready.
-        We&apos;ll send them to you by email shortly.
+        Order <strong>{props.orderCode}</strong> is prepared and checked. Your
+        login details come in a separate message.
       </Text>
       <Text style={styles.text}>
-        <strong>Heads up:</strong> credentials are shown once, have a safe
-        place ready to store them (password manager recommended).
+        Have a safe place ready for them, such as a password manager.
       </Text>
       <Section style={{ margin: "24px 0" }}>
-        <Button style={styles.button} href={props.dashboardUrl}>
-          View credentials
+        <Button style={styles.button} href={props.statusUrl}>
+          Check your order
         </Button>
       </Section>
       <Text style={styles.text}>
-        Your 14-day warranty starts now. Follow the included warmup guide
-        before posting.
+        Your 14-day replacement warranty starts when we send your login details.
+        Follow the warmup guide before posting.
       </Text>
     </Shell>
   );

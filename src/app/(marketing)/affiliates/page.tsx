@@ -8,8 +8,9 @@ import {
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Affiliate program" };
+export const metadata = publicPage("/affiliates", "Affiliate program", "Share your code and earn a commission on every retail account sold with it. Free to join.");
 
 export default function AffiliatesPage() {
   const perAccount = formatMoney(AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS);

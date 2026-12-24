@@ -1,5 +1,7 @@
 export const dynamic = "force-dynamic";
 import { blitzLive } from "@/lib/payments/blitz";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -11,6 +13,19 @@ import { ProductGallery } from "@/components/marketing/product-gallery";
 import { activeRailsSentence } from "@/lib/payments/app-rails";
 import { canTake, getDelivery, windowText } from "@/lib/delivery-window";
 import { ProductBuyBox } from "@/components/marketing/product-buy-box";
+import { env } from "@/lib/env";
+import { PRIVATE, productData, publicPage } from "@/lib/seo";
+
+const findProduct = cache((slug: string) =>
+  db.query.products.findFirst({ where: and(eq(products.slug, slug), eq(products.active, true)) }),
+);
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await findProduct(slug);
+  if (!product) return { robots: PRIVATE };
+  return publicPage(`/accounts/${product.slug}`, product.name, `${product.followerMin.toLocaleString("en-US")}+ followers, TikTok Shop Affiliate eligible, checked before delivery. See the price, the estimated delivery time and the 14-day replacement warranty.`);
+}
 
 export default async function ProductPage({
   params,
@@ -18,9 +33,7 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await db.query.products.findFirst({
-    where: and(eq(products.slug, slug), eq(products.active, true)),
-  });
+  const product = await findProduct(slug);
   if (!product) notFound();
 
   const [images, variants, quotes] = await Promise.all([
@@ -38,8 +51,18 @@ export default async function ProductPage({
     }),
   ]);
 
+  const delivery = (await canTake(db, 1)) ? windowText(await getDelivery(db)) : null;
+  const data = productData({
+    name: product.name,
+    description: product.description,
+    url: `${env.APP_URL}/accounts/${product.slug}`,
+    image: images[0] ? new URL(images[0].url, env.APP_URL).href : null,
+    priceCents: product.retailPriceCents + (variants[0]?.priceDeltaCents ?? 0),
+  });
+
   return (
     <main className="bg-atmosphere">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: data }} />
       <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
         {/* Mobile: image, title, buy option first (order-*), extra details
             pushed below. Desktop: title/gallery/details in the left column,
@@ -69,7 +92,7 @@ export default async function ProductPage({
             <ProductBuyBox
               slug={product.slug}
               basePriceCents={product.retailPriceCents}
-              delivery={(await canTake(db, 1)) ? windowText(await getDelivery(db)) : null}
+              delivery={delivery}
               variants={variants.map((v) => ({
                 id: v.id,
                 label: v.label,

@@ -53,6 +53,7 @@ const providers: Record<PaymentMethod, PaymentProvider> = {
       const instructionsUrl = `${env.APP_URL}/checkout/zelle/${order.orderCode}`;
       // Instructions also go by email so they survive a closed tab.
       await sendEmail({
+        kind: "order",
         to: order.customerEmail,
         subject: `Complete your order ${order.orderCode} via Zelle`,
         react: ZelleInstructionsEmail({
@@ -102,6 +103,7 @@ function appRailProviders(): Record<AppRail, PaymentProvider> {
       // throw here: that would bubble up and cancel a perfectly good order.
       try {
         await sendEmail({
+          kind: "order",
           to: order.customerEmail,
           subject: `Complete your order ${order.orderCode} via ${rail.label}`,
           react: AppPaymentInstructionsEmail({

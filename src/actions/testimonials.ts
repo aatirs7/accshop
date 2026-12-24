@@ -31,6 +31,7 @@ export async function submitTestimonialReview(
   await Promise.all(
     adminEmails.map((to) =>
       sendEmail({
+        kind: "team",
         to,
         subject: "New testimonial submission",
         react: AdminNotifyEmail({
