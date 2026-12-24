@@ -88,8 +88,14 @@ export async function blitzConfig(): Promise<BlitzConfig | null> {
 
 /** Card checkout is live only when switched on AND a key is saved. */
 export async function blitzLive(): Promise<boolean> {
+  return (await cardState()) === "on";
+}
+
+export type CardState = "on" | "paused" | "off";
+/** paused: set up, and switched off for now. Open card pages, the webhook and the hourly check work the same in every state. */
+export async function cardState(): Promise<CardState> {
   const pub = await blitzPublicSettings();
-  return pub.enabled && !!pub.keyHint;
+  return !pub.keyHint ? "off" : pub.enabled ? "on" : "paused";
 }
 
 /**

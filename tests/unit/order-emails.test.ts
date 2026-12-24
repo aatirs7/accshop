@@ -69,7 +69,7 @@ describe("what the emails say", () => {
   const text = async (el: React.ReactElement) => (await render(el, { plainText: true })).replace(/\s+/g, " ");
   const paid = (estimate: string | null) => text(OrderConfirmationEmail({ orderCode: "ACC-TEST1", item: "2× Sample account", totalFormatted: "$1,100.00", estimate, statusUrl: link }));
   test("payment received: amount, code, estimate and a link that needs no sign-in", async () => {
-    const t = await paid("1 to 5 days");
+    const t = await paid("1 to 5 days after payment");
     for (const s of ["$1,100.00", "2× Sample account", "ACC-TEST1", "1 to 5 days after payment", "not a guarantee", link]) expect(t).toContain(s);
     expect(t).not.toContain("/dashboard");
   });
@@ -84,7 +84,7 @@ describe("what the emails say", () => {
   });
   test("no long dashes and no old address", async () => {
     const pay = { orderCode: "ACC-TEST1", totalFormatted: "$550.00", instructionsUrl: link };
-    const all = await Promise.all([paid("1 to 5 days"), text(CredentialsReadyEmail({ orderCode: "A", statusUrl: link })), text(ZelleInstructionsEmail({ ...pay, recipientName: "Sample", recipientHandle: "pay@example.test" })), text(AppPaymentInstructionsEmail({ ...pay, methodLabel: "PayPal", noteLabel: "note", payUrl: "https://pay.example.test" }))]);
+    const all = await Promise.all([paid("within 24 hours of payment"), text(CredentialsReadyEmail({ orderCode: "A", statusUrl: link })), text(ZelleInstructionsEmail({ ...pay, recipientName: "Sample", recipientHandle: "pay@example.test" })), text(AppPaymentInstructionsEmail({ ...pay, methodLabel: "PayPal", noteLabel: "note", payUrl: "https://pay.example.test" }))]);
     for (const t of all) expect(t).not.toMatch(/[\u2013\u2014]|resend\.dev/);
   });
 });

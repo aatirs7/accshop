@@ -20,7 +20,7 @@ interface Message {
   link?: FaqEntry["link"];
 }
 
-export function FaqChat({ paymentAnswer, deliveryEstimate }: { paymentAnswer: string; deliveryEstimate: string }) {
+export function FaqChat({ paymentAnswer, deliveryEstimate, deliveryTarget }: { paymentAnswer: string; deliveryEstimate: string; deliveryTarget: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([
@@ -37,7 +37,7 @@ export function FaqChat({ paymentAnswer, deliveryEstimate }: { paymentAnswer: st
 
   function ask(text: string, matchedFaq?: FaqEntry) {
     const found = matchedFaq ?? matchFaq(text);
-    const faq = found ? withDeliveryAnswer(withPaymentAnswer(found, paymentAnswer), deliveryEstimate) : null;
+    const faq = found ? withDeliveryAnswer(withPaymentAnswer(found, paymentAnswer), deliveryEstimate, deliveryTarget) : null;
     setMessages((m) => [
       ...m,
       { role: "user", text },

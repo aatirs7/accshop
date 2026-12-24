@@ -4,7 +4,7 @@ import { auditLogs, orders } from "@/lib/db/schema";
 import { audit } from "@/lib/audit";
 import { formatMoney } from "@/lib/format";
 import { sendPushToAdmins } from "@/lib/push/send";
-import { activeAppRails } from "@/lib/payments/app-rails";
+import { checkoutRails } from "@/lib/payments/app-rails";
 
 /**
  * When the card page cannot be opened the order is kept, not cancelled: the
@@ -16,17 +16,14 @@ export const CARD_NOT_OPENED = "order.card_not_opened";
 /** An unpaid card order that never got a card page. Nothing can have been paid on it. */
 export const isHeld = and(eq(orders.paymentStatus, "pending"), eq(orders.paymentMethod, "blitz"), isNull(orders.blitzOrderId))!;
 
-/** Only apps that have taken real payments for the shop. Cash App never has. */
-const PROVEN = new Set(["paypal", "venmo"]);
-export const fallbackRails = () => activeAppRails().filter((r) => PROVEN.has(r.id));
-
 /** The buyer's choices for an order whose card page did not open. */
-export type HeldOrder = { orderCode: string; totalCents: number; methods: { id: string; label: string }[] };
+export type HeldOrder = { orderCode: string; totalCents: number; methods: { id: string; label: string }[]; /** Whether the card page can be tried again. */ card: boolean };
 
-export const heldOrder = (o: { orderCode: string; totalCents: number }): HeldOrder => ({
+export const heldOrder = (o: { orderCode: string; totalCents: number }, card: boolean): HeldOrder => ({
+  card,
   orderCode: o.orderCode,
   totalCents: o.totalCents,
-  methods: fallbackRails().map((r) => ({ id: r.id, label: r.label })),
+  methods: checkoutRails().map((r) => ({ id: r.id, label: r.label })),
 });
 
 /** What the provider said, short and without anything that looks like a key. */

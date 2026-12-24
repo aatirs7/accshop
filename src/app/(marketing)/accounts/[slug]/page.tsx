@@ -1,5 +1,5 @@
 export const dynamic = "force-dynamic";
-import { blitzLive } from "@/lib/payments/blitz";
+import { cardState } from "@/lib/payments/blitz";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -10,8 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { TestimonialCard } from "@/components/marketing/testimonial-card";
 import { MarqueeRow } from "@/components/marketing/marquee-row";
 import { ProductGallery } from "@/components/marketing/product-gallery";
-import { activeRailsSentence } from "@/lib/payments/app-rails";
-import { canTake, getDelivery, windowText } from "@/lib/delivery-window";
+import { railsSentence } from "@/lib/payments/app-rails";
+import { canTake, etaText, getDelivery, targetText } from "@/lib/delivery-window";
 import { ProductBuyBox } from "@/components/marketing/product-buy-box";
 import { env } from "@/lib/env";
 import { PRIVATE, productData, publicPage } from "@/lib/seo";
@@ -51,7 +51,8 @@ export default async function ProductPage({
     }),
   ]);
 
-  const delivery = (await canTake(db, 1)) ? windowText(await getDelivery(db)) : null;
+  const [open, estimate, card] = await Promise.all([canTake(db, 1), getDelivery(db), cardState()]);
+  const delivery = open ? { eta: etaText(estimate), target: targetText(estimate) } : null;
   const data = productData({
     name: product.name,
     description: product.description,
@@ -99,7 +100,7 @@ export default async function ProductPage({
                 label: v.label,
                 priceDeltaCents: v.priceDeltaCents,
               }))}
-              payMethods={(await blitzLive()) ? "card" : activeRailsSentence()}
+              payMethods={card === "on" ? "card" : railsSentence()}
             />
           </div>
 

@@ -16,7 +16,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "How does it work?",
     answer:
-      "Pick an account and check out securely by card. We source it from our vetted supplier network, then email your login details straight to you. Every account includes a warmup guide and a 14-day warranty.",
+      "Pick an account and check out. We source it from our vetted supplier network, then email your login details straight to you. Every account includes a warmup guide and a 14-day warranty.",
     keywords: ["how", "work", "works", "process", "buy", "buying", "purchase", "start", "get started"],
     link: { href: "/accounts", label: "Browse accounts" },
   },
@@ -108,9 +108,9 @@ export const FAQS: FaqEntry[] = [
 ];
 
 /** The delivery answer with the estimate the shop shows right now. */
-export function withDeliveryAnswer(faq: FaqEntry, estimate: string): FaqEntry {
+export function withDeliveryAnswer(faq: FaqEntry, estimate: string, target: string): FaqEntry {
   return faq.question === "How fast is delivery?"
-    ? { ...faq, answer: `The current estimate is ${estimate} after payment. We prepare and check your account first, then email your login details to you.` }
+    ? { ...faq, answer: `Estimated delivery: ${estimate}. Our usual target: ${target}, which is a target and not a guarantee. We prepare and check your account first, then email your login details to you.` }
     : faq;
 }
 

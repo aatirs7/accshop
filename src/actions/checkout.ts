@@ -21,8 +21,8 @@ import { auth } from "@/lib/auth";
 import { resolveUnitPrice } from "@/lib/pricing";
 import { generateOrderCode } from "@/lib/orders/code";
 import { getProvider, OrderMovedError } from "@/lib/payments/provider";
-import { appRail, isAppRail, type AppRail } from "@/lib/payments/app-rails";
-import { cardAttempt, cardNotOpened, fallbackRails, heldOrder, isHeld, type HeldOrder } from "@/lib/orders/card-fallback";
+import { checkoutRails, isAppRail, type AppRail } from "@/lib/payments/app-rails";
+import { cardAttempt, cardNotOpened, heldOrder, isHeld, type HeldOrder } from "@/lib/orders/card-fallback";
 import { blitzLive } from "@/lib/payments/blitz";
 import { takePlace } from "@/lib/delivery-window";
 import { audit } from "@/lib/audit";
@@ -52,6 +52,7 @@ export type CheckoutResult = {
 };
 
 const CARD_CLOSED = "The card page isn't opening right now. Your order is saved and nothing was charged.";
+const CARD_PAUSED = "Card payments are paused right now. Nothing was charged.";
 const ALREADY_OPEN = "This order is already open somewhere else. Finish there, or start a new order.";
 
 export async function startCheckout(
@@ -86,7 +87,9 @@ export async function startCheckout(
   const card = await blitzLive();
   const asked = parsed.data.method;
   const method = card ? ("blitz" as const) : asked === "blitz" ? null : asked;
-  if (!method || (method !== "blitz" && !appRail(method).payUrl)) {
+  // The page was open from before the card was switched off.
+  if (!method) return { ok: false, error: `${CARD_PAUSED} Reload this page to pay with PayPal or Venmo.` };
+  if (method !== "blitz" && !checkoutRails().some((r) => r.id === method)) {
     return {
       ok: false,
       error:
@@ -122,15 +125,16 @@ export async function startCheckout(
 
   const price = await resolveUnitPrice(userId, product.id, quantity);
 
-  // A code typed at checkout wins; otherwise the affiliate link the buyer
-  // arrived through, so a forgotten code no longer costs the affiliate.
+  // A code typed at checkout wins when it can be credited; otherwise the
+  // affiliate link the buyer arrived through, so a typo costs nobody their sale.
   const typedCode = (referralCode ?? "").trim().toUpperCase();
   const jar = await cookies();
-  const linkCode = typedCode ? null : cleanAffCode(jar.get(AFF_COOKIE)?.value);
+  const linkCode = cleanAffCode(jar.get(AFF_COOKIE)?.value);
   const { source, partnerId, affiliateId, attributedCode } = await resolveCredit(db, {
     price,
     buyerUserId: userId,
-    code: typedCode || linkCode || "",
+    code: typedCode,
+    linkCode,
     // The partner link the buyer came through, kept in a cookie because the shop pages drop ?ref=.
     refPartnerId: cleanPartnerRef(ref) ?? cleanPartnerRef(jar.get(PARTNER_COOKIE)?.value),
   });
@@ -165,7 +169,7 @@ export async function startCheckout(
   const saleSource = await sourceAtCheckout(db, {
     cookie: jar.get(SRC_COOKIE)?.value,
     referred: source === "referral",
-    codeTyped: Boolean(typedCode) && typedCode === attributedCode && typedCode !== cleanAffCode(jar.get(AFF_COOKIE)?.value),
+    codeTyped: Boolean(typedCode) && typedCode === attributedCode && typedCode !== linkCode,
     partnerPrice: price.wholesale,
     // Optional, and for reports only. Read outside the form check above, so it
     // can never stop a purchase: anything off the list is no answer. A partner
@@ -221,6 +225,7 @@ export async function startCheckout(
             paymentMethod: method,
             etaMinDays: eta.minDays,
             etaMaxDays: eta.maxDays,
+            etaHours: eta.hours,
             source,
           })
           .returning();
@@ -286,7 +291,7 @@ export async function startCheckout(
     console.error("Payment initiation failed", err);
     if (method === "blitz") {
       await cardNotOpened(order, err);
-      return { ok: false, error: CARD_CLOSED, held: heldOrder(order) };
+      return { ok: false, error: CARD_CLOSED, held: heldOrder(order, card) };
     }
     await db
       .update(orders)
@@ -321,8 +326,10 @@ export async function continueOrder(
   // A card page exists: a second one, or an app, could take the money twice.
   if (order.blitzOrderId) return { ok: false, error: ALREADY_OPEN };
 
+  const card = await blitzLive();
+  if (choice === "blitz" && !card) return { ok: false, error: `${CARD_PAUSED} Your order is saved, so you can pay for it another way.`, held: heldOrder(order, card) };
   if (choice !== "blitz") {
-    if (!fallbackRails().some((r) => r.id === choice)) return { ok: false, error: "Please pick a way to pay.", held: heldOrder(order) };
+    if (!checkoutRails().some((r) => r.id === choice)) return { ok: false, error: "Please pick a way to pay.", held: heldOrder(order, card) };
     // Only while no card page exists, so one order can never be paid twice.
     const [moved] = await db
       .update(orders)
@@ -357,7 +364,7 @@ export async function continueOrder(
     if (err instanceof OrderMovedError) return { ok: false, error: ALREADY_OPEN };
     console.error("Payment initiation failed", err);
     await cardNotOpened(order, err);
-    return { ok: false, error: CARD_CLOSED, held: heldOrder(order) };
+    return { ok: false, error: CARD_CLOSED, held: heldOrder(order, card) };
   }
   redirect(redirectUrl);
 }

@@ -1,7 +1,7 @@
 # ACCSHOPP — Handoff
 
 Premium storefront + integrated CRM for selling established TikTok Affiliate accounts.
-Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/Cash App + Stripe + Zelle · Resend.
+Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo + card (Blitz) + Zelle · Resend.
 
 ## Status: deployed & live
 
@@ -20,6 +20,16 @@ Next.js 16 (App Router) · Neon Postgres · Drizzle · Auth.js · PayPal/Venmo/C
 - Manual bulk-order log on Admin → Overview: the owner types in coach name, account count, revenue, and profit for off-site bulk supply deals; those amounts are added into the Overview's revenue/profit cards for the selected period and all time (`bulk_sales` table, `src/actions/admin/bulk-sales.ts`)
 - Auth gating verified: `/dashboard` + `/admin` redirect unauthenticated users; non-admins get 404 on `/admin`
 - Cron (`/api/cron/expire-zelle`) protected (401 without secret), sweeps any unpaid manual order after 48h; Stripe webhook route live
+
+## Website V2 follow-up (2026-12-24, needs migration 0039)
+
+- **Migration 0039** is additive: `orders.eta_hours`, `delivery_settings.max_hours / target_min_hours / target_max_hours` (24, 1, 5) and `bulk_inquiries.archived_at / archive_note`. Apply it before the code goes live: the new code reads these columns on every order and at checkout. The old code runs fine on it.
+- **Delivery promise is in hours.** Buyers see "Estimated delivery: within 24 hours of payment. Our usual target: 1 to 5 hours", from one setting (Admin, Products). `src/lib/delivery-window.ts` holds all the wording. A new order saves its own promise in `eta_hours`; an order placed while it was in days keeps its days, and one without a promise gets none. The day columns are still written (0 to 1) so older code reads something true.
+- **Late orders:** the Overview shows orders past their promise and orders past the usual target. The hourly card check also alerts the phone once for each (`src/lib/orders/late.ts`). The clock starts at `paid_at`, which for PayPal and Venmo is when the owner confirms the payment.
+- **Card paused:** with "Card checkout on" unticked and the key kept, `cardState()` is `paused`. Checkout offers PayPal and Venmo only (`checkoutRails()`; Cash App is no longer offered), says card payments are paused, and an order whose card page failed can't go back to the card. The webhook, return page and hourly check keep working for card pages already open. Never use Disconnect Blitz for a pause, it deletes the key. Payment links are separate from this switch, as before; the form now warns.
+- **Affiliate credit:** a typed code that can't be credited (typo, promo code, switched off affiliate) leaves the saved link its credit. A real typed code still wins, and typing your own code credits nobody. A `?code=` link opened while another code is saved goes through `/r/CODE?to=`, which replaces the saved code only if the new one is real. A partner buying at retail with an affiliate's code used to earn both a partner and an affiliate commission; now only the affiliate earns (no live order was ever affected).
+- **Archived inquiries:** `/admin/inquiries?view=archived`, with Restore. Left out of the list, Overview, funnel, Ask AI and the 30 day "asked again" match. `scripts/archive-test-inquiries.mts` archives the 22 the owner confirmed as test data: dry run by default, all or nothing, full copy in `audit_logs`, `--restore` undoes it.
+- **Not built:** a private link that shows a retail buyer their login. "Email account to customer" still puts the login itself in the email, so `login_details` stays off.
 
 ## ChatGPT connection: five more stages, each its own switch (2026-12-23, needs migration 0036)
 

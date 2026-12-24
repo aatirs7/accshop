@@ -79,7 +79,7 @@ export function BlitzSettingsForm(props: {
         <span>
           <span className="font-medium">Card checkout on</span>
           <span className="block text-xs text-muted-foreground">
-            On: buyers see one Buy now button and pay by card. Off: checkout goes back to PayPal, Venmo and Cash App.
+            On: buyers see one Buy now button and pay by card. Off: buyers pay with PayPal or Venmo and you confirm it by hand. The key stays saved, and card pages already open can still be paid and are recorded.
           </span>
         </span>
       </label>

@@ -71,6 +71,8 @@ export function WholesaleLinkForm(props: {
   /** Set on a partner's own page: the partner is fixed. */
   partnerId?: string;
   blitzReady: boolean;
+  /** The shop's card checkout is switched off, so a link may not open either. */
+  cardPaused?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -111,6 +113,11 @@ export function WholesaleLinkForm(props: {
 
   return (
     <div className="space-y-4">
+      {props.cardPaused && (
+        <p className="rounded-lg border border-border/60 p-3 text-sm text-muted-foreground">
+          Card payments are paused on the shop. A payment link is paid by card too, so it can fail to open until the card service is back.
+        </p>
+      )}
       <form
         className="grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={(e) => {

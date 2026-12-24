@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { env } from "@/lib/env";
-import { orderWindow, windowText } from "@/lib/delivery-window";
+import { etaText, orderWindow } from "@/lib/delivery-window";
 import { pipelineStage } from "@/lib/orders/status";
 import { isAppRail } from "@/lib/payments/app-rails";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ export default async function CheckoutSuccessPage({
   }
 
   const w = orderWindow(order);
-  const eta = w ? ` Estimated delivery: ${windowText(w)} after payment. This is an estimate, not a guarantee.` : "";
+  const eta = w ? ` Estimated delivery: ${etaText(w)}. This is an estimate, not a guarantee.` : "";
   const appPayment = order.paymentStatus === "pending" && isAppRail(order.paymentMethod);
   const stage = pipelineStage(order).key;
   const [title, words] = progress(stage, eta, appPayment);

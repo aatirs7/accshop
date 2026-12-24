@@ -45,6 +45,10 @@ export function activeAppRails(): AppRailInfo[] {
     .filter((r) => r.payUrl.length > 0);
 }
 
+/** The apps checkout offers: the ones that have taken real payments for the shop. Cash App never has. */
+const PROVEN = new Set<AppRail>(["paypal", "venmo"]);
+export const checkoutRails = () => activeAppRails().filter((r) => PROVEN.has(r.id));
+
 /** Buyer-facing name for any rail, used on order pages and emails. */
 export function paymentMethodLabel(method: string): string {
   if (isAppRail(method)) return RAILS[method].label;
@@ -53,9 +57,9 @@ export function paymentMethodLabel(method: string): string {
   return "card";
 }
 
-/** "PayPal, Venmo, or Cash App" for storefront copy. */
-export function activeRailsSentence(): string {
-  const labels = activeAppRails().map((r) => r.label);
+/** "PayPal or Venmo" for storefront copy. */
+export function railsSentence(): string {
+  const labels = checkoutRails().map((r) => r.label);
   if (labels.length === 0) return "bank transfer";
   if (labels.length === 1) return labels[0];
   if (labels.length === 2) return `${labels[0]} or ${labels[1]}`;

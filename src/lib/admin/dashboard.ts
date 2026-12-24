@@ -20,7 +20,9 @@ import { suspectedDuplicateReplacements } from "@/lib/inventory/slots";
 import { listPurchaseOrders } from "@/lib/purchasing/store";
 import { shopToday } from "@/lib/orders/status";
 import { formatDate, formatMoney } from "@/lib/format";
-import { allOrderRows, countRows, type OrderRow } from "@/lib/admin/orders-view";
+import { allOrderRows, countRows, lateness, type OrderRow } from "@/lib/admin/orders-view";
+import { getDelivery } from "@/lib/delivery-window";
+import { notArchived } from "@/lib/inquiries/archive";
 
 /**
  * Read model for the Overview. It works nothing out itself: money comes
@@ -101,7 +103,7 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
       .where(inArray(affiliateCommissions.status, ["pending", "accrued", "approved"]))
       .groupBy(affiliateCommissions.status),
     db.select({ n: count() }).from(partnerApplications).where(inArray(partnerApplications.status, ["new", "in_review"])),
-    db.select({ n: count() }).from(bulkInquiries).where(eq(bulkInquiries.status, "new")),
+    db.select({ n: count() }).from(bulkInquiries).where(and(eq(bulkInquiries.status, "new"), notArchived)),
     suspectedDuplicateReplacements(db),
     lowStock(db),
   ]);
@@ -117,6 +119,7 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
   const outstanding = rows.filter((r) => r.outstanding && r.outstanding > 0);
   const wholesaleOutstanding = outstanding.filter((r) => r.type !== "site");
   const retailOutstanding = outstanding.filter((r) => r.type === "site");
+  const { late, pastTarget } = lateness(rows, (await getDelivery(db)).targetMaxHours, now);
   const sum = (list: OrderRow[]) => list.reduce((t, r) => t + (r.outstanding ?? 0), 0);
 
   const fin = financeTotals(suppliers);
@@ -147,6 +150,9 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
   add({ key: "link-review", section: "money", title: "Link payments that need a look", detail: "Wrong amount, late or second payment. Not counted until you decide.", count: linkReview.length, href: "/admin/orders?type=link&status=review", tone: "danger" });
   add({ key: "app-payments", section: "money", title: "App payments to confirm", detail: "PayPal, Venmo, Cash App or Zelle", count: Number(appPayments[0]?.n ?? 0), href: "/admin/orders?view=queue", tone: "warning" });
   add({ key: "unpaid-links", section: "money", title: "Unpaid payment links", detail: `${formatMoney(position.unpaidLinksCents)} waiting, not counted in revenue`, count: unpaidLinks.length, href: "/admin/orders?type=link&status=unpaid", tone: "info" });
+  const oneOrMore = (l: OrderRow[]) => (l.length === 1 ? l[0].href : "/admin/orders?type=site&status=outstanding");
+  add({ key: "late", section: "fulfil", title: "Late: past the delivery time the buyer was given", detail: late.map((r) => r.ref).slice(0, 3).join(", "), count: late.length, href: oneOrMore(late), tone: "danger" });
+  add({ key: "past-target", section: "fulfil", title: "Past the usual target, not late yet", detail: pastTarget.map((r) => r.ref).slice(0, 3).join(", "), count: pastTarget.length, href: oneOrMore(pastTarget), tone: "warning" });
   add({ key: "wholesale-owed", section: "fulfil", title: "Paid wholesale and manual orders with accounts to deliver", detail: `${sum(wholesaleOutstanding)} accounts`, count: wholesaleOutstanding.length, href: "/admin/orders?status=outstanding", tone: "warning" });
   add({ key: "retail-owed", section: "fulfil", title: "Paid site orders not delivered", detail: `${sum(retailOutstanding)} accounts`, count: retailOutstanding.length, href: "/admin/orders?type=site&status=outstanding", tone: "warning" });
   add({ key: "stock-check", section: "stock", title: "Stock waiting for a check", detail: olderUnchecked ? `plus ${olderUnchecked} older, not checked` : "new from suppliers", count: pendingCheck, href: "/admin/inventory?status=pending", tone: "warning" });

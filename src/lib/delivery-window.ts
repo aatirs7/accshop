@@ -8,28 +8,49 @@ import { allOrderRows } from "@/lib/admin/orders-view";
  * confirmation and on tracking. The owner sets it. Stock, the queue and past
  * delivery times stay in the admin and are never shown to buyers.
  */
-export type DeliveryWindow = { minDays: number; maxDays: number };
-export type Delivery = DeliveryWindow & { accepting: boolean; capacity: number | null };
+export type DeliveryWindow = { minDays: number; maxDays: number; /** Set when the promise is in hours. Orders promised in days keep their days. */ hours?: number | null };
+export type Target = { targetMinHours: number; targetMaxHours: number };
+export type Delivery = DeliveryWindow & Target & { hours: number; accepting: boolean; capacity: number | null };
 
-/** Covers the five latest deliveries on record when this was built (0.1 to 121 hours). */
-export const DEFAULT_WINDOW: DeliveryWindow = { minDays: 1, maxDays: 5 };
+/** The owner's rule since 2026-12-24: at most 24 hours from payment, usually 1 to 5. */
+export const DEFAULT_HOURS = 24;
+export const DEFAULT_TARGET: Target = { targetMinHours: 1, targetMaxHours: 5 };
+/** The same promise in the older day columns, so older code reads something true. */
+export const hoursWindow = (hours: number): DeliveryWindow & { hours: number } => ({ minDays: 0, maxDays: Math.ceil(hours / 24), hours });
 const LOCK = 7_204_137;
 const HELD_MS = 2 * 60 * 60 * 1000;
 
-export function windowText({ minDays, maxDays }: DeliveryWindow): string {
+const inHours = (n: number) => `${n} ${n === 1 ? "hour" : "hours"}`;
+
+export function windowText({ minDays, maxDays, hours }: DeliveryWindow): string {
+  if (hours) return `within ${inHours(hours)}`;
   if (maxDays <= 1) return "within 1 day";
   if (minDays <= 0) return `within ${maxDays} days`;
   return minDays === maxDays ? `about ${maxDays} days` : `${minDays} to ${maxDays} days`;
 }
 
-/** The estimate an order was placed with. Older orders have none, and none is invented for them. */
-export const orderWindow = (o: { etaMinDays: number | null; etaMaxDays: number | null }): DeliveryWindow | null =>
-  o.etaMinDays === null || o.etaMaxDays === null ? null : { minDays: o.etaMinDays, maxDays: o.etaMaxDays };
+/** The estimate as buyers read it after "Estimated delivery:". */
+export const etaText = (w: DeliveryWindow): string => (w.hours ? `${windowText(w)} of payment` : `${windowText(w)} after payment`);
+
+/** "1 to 5 hours". A target, so it is always shown as one. */
+export const targetText = ({ targetMinHours: a, targetMaxHours: b }: Target): string => (a >= b ? `about ${inHours(b)}` : `${a} to ${b} hours`);
+
+type Promised = { etaMinDays: number | null; etaMaxDays: number | null; etaHours: number | null };
+
+/** The estimate an order was placed with, never today's setting. Older orders have none, and none is invented for them. */
+export const orderWindow = (o: Promised): DeliveryWindow | null =>
+  o.etaMinDays === null || o.etaMaxDays === null ? null : { minDays: o.etaMinDays, maxDays: o.etaMaxDays, hours: o.etaHours };
+
+/** When a paid order is due by its own promise. Null when it was never given one. */
+export function dueAt(o: Promised & { paidAt: Date | null }): Date | null {
+  const w = orderWindow(o);
+  return w && o.paidAt ? new Date(o.paidAt.getTime() + (w.hours ?? w.maxDays * 24) * 3_600_000) : null;
+}
 
 export async function getDelivery(db: Pick<Database, "select">): Promise<Delivery> {
   const [row] = await db.select().from(deliverySettings).where(eq(deliverySettings.id, "main"));
-  if (!row) return { ...DEFAULT_WINDOW, accepting: true, capacity: null };
-  return { minDays: row.minDays, maxDays: row.maxDays, accepting: row.accepting, capacity: row.capacity };
+  if (!row) return { ...hoursWindow(DEFAULT_HOURS), ...DEFAULT_TARGET, accepting: true, capacity: null };
+  return { ...hoursWindow(row.maxHours), targetMinHours: row.targetMinHours, targetMaxHours: row.targetMaxHours, accepting: row.accepting, capacity: row.capacity };
 }
 
 /** Units paid for and not delivered, on every kind of order. */
@@ -58,23 +79,22 @@ export async function canTake(db: Database, quantity: number): Promise<boolean> 
  * The same check inside checkout's own transaction, one buyer at a time.
  * Returns the estimate to save on the order, or null when it can't be taken.
  */
-export async function takePlace(tx: Database, quantity: number): Promise<DeliveryWindow | null> {
+export async function takePlace(tx: Database, quantity: number): Promise<ReturnType<typeof hoursWindow> | null> {
   await tx.execute(sql`select pg_advisory_xact_lock(${LOCK})`);
   if (!(await canTake(tx, quantity))) return null;
-  const { minDays, maxDays } = await getDelivery(tx);
-  return { minDays, maxDays };
+  return hoursWindow((await getDelivery(tx)).hours);
 }
 
 /** Real delivery times of the latest paid site orders, for the owner only. */
-export async function recentDeliveries(db: Pick<Database, "select">, limit = 10): Promise<{ n: number; medianDays: number; slowestDays: number } | null> {
+export async function recentDeliveries(db: Pick<Database, "select">, limit = 10): Promise<{ n: number; medianHours: number; slowestHours: number } | null> {
   const rows = await db
     .select({ paidAt: orders.paidAt, deliveredAt: orders.deliveredAt })
     .from(orders)
     .where(and(eq(orders.paymentStatus, "paid"), isNotNull(orders.paidAt), isNotNull(orders.deliveredAt)))
     .orderBy(desc(orders.paidAt))
     .limit(limit);
-  const days = rows.map((r) => (r.deliveredAt!.getTime() - r.paidAt!.getTime()) / 86_400_000).filter((d) => d >= 0).sort((a, b) => a - b);
-  if (!days.length) return null;
+  const hours = rows.map((r) => (r.deliveredAt!.getTime() - r.paidAt!.getTime()) / 3_600_000).filter((d) => d >= 0).sort((a, b) => a - b);
+  if (!hours.length) return null;
   const round = (d: number) => Math.round(d * 10) / 10;
-  return { n: days.length, medianDays: round(days[Math.floor((days.length - 1) / 2)]), slowestDays: round(days[days.length - 1]) };
+  return { n: hours.length, medianHours: round(hours[Math.floor((hours.length - 1) / 2)]), slowestHours: round(hours[hours.length - 1]) };
 }

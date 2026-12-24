@@ -22,7 +22,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/auth", () => ({ auth: async () => h.session }));
 vi.mock("@/lib/email/resend", () => ({ sendEmail: async () => {}, emailConfigured: () => false }));
 vi.mock("@/lib/push/send", () => ({ sendPushToAdmins: async () => {} }));
-vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true }));
+vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true, cardState: async () => "on" }));
 vi.mock("@/lib/promo-status", () => ({ activePromoCodes: async () => ({}) }));
 vi.mock("@/lib/payments/provider", () => ({ getProvider: () => ({ initiate: async (o: { id: string }) => ({ redirectUrl: `/paid/${o.id}` }) }) }));
 vi.mock("@/lib/payments/stripe", () => ({ getStripe: () => ({ webhooks: { constructEvent: () => h.event } }) }));
@@ -396,7 +396,7 @@ describe("the database itself", () => {
       await seed(old);
       // Plain SQL with that version's own columns: orders gained the delivery estimate later.
       await old.execute(sql`insert into orders (id, order_code, user_id, product_id, quantity, unit_price_cents, total_cents, payment_method, payment_status, paid_at) values ('old-1', 'OLD-1', ${user.shopper.id}, ${productId}, 1, 1, 1, 'zelle', 'paid', now())`);
-      const oldOrders = async () => (await old.execute(sql`select to_jsonb(o) - 'eta_min_days' - 'eta_max_days' as o from orders o`)).rows;
+      const oldOrders = async () => (await old.execute(sql`select to_jsonb(o) - 'eta_min_days' - 'eta_max_days' - 'eta_hours' as o from orders o`)).rows;
       await old.insert(s.bulkSales).values({ coachName: "Old", accounts: 1, revenueCents: 1, profitCents: 1, soldAt: new Date() });
       await old.insert(s.manualOrders).values({ customerName: "Old", amountCents: 1, soldAt: new Date() });
       Object.assign(user, keep);
@@ -406,7 +406,7 @@ describe("the database itself", () => {
       await migrate(old as never, { migrationsFolder: "drizzle" });
       expect(before).toContain("OLD-1");
       expect(await all()).toBe(before);
-      expect(await old.select({ min: s.orders.etaMinDays, max: s.orders.etaMaxDays }).from(s.orders)).toEqual([{ min: null, max: null }]);
+      expect(await old.select({ min: s.orders.etaMinDays, max: s.orders.etaMaxDays, hours: s.orders.etaHours }).from(s.orders)).toEqual([{ min: null, max: null, hours: null }]);
       expect(await old.$count(s.saleSources)).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -2,10 +2,10 @@ import { SiteNav } from "@/components/marketing/site-nav";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { TrustTicker } from "@/components/marketing/trust-ticker";
 import { db } from "@/lib/db";
-import { getDelivery, windowText } from "@/lib/delivery-window";
+import { etaText, getDelivery, targetText } from "@/lib/delivery-window";
 import { VisitCounter } from "@/components/marketing/visit-counter";
 import { FaqChat } from "@/components/marketing/faq-chat";
-import { blitzLive } from "@/lib/payments/blitz";
+import { cardState } from "@/lib/payments/blitz";
 import { paymentCopy } from "@/lib/payments/copy";
 
 export default async function MarketingLayout({
@@ -13,7 +13,7 @@ export default async function MarketingLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const card = await blitzLive();
+  const [card, delivery] = await Promise.all([cardState(), getDelivery(db)]);
   return (
     <>
       <VisitCounter />
@@ -21,7 +21,7 @@ export default async function MarketingLayout({
       <TrustTicker />
       <div className="flex-1">{children}</div>
       <SiteFooter />
-      <FaqChat paymentAnswer={paymentCopy(card).faq} deliveryEstimate={windowText(await getDelivery(db))} />
+      <FaqChat paymentAnswer={paymentCopy(card).faq} deliveryEstimate={etaText(delivery)} deliveryTarget={targetText(delivery)} />
     </>
   );
 }

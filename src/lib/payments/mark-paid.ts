@@ -19,7 +19,7 @@ import {
   OrderConfirmationEmail,
 } from "@/lib/email/templates";
 import { audit } from "@/lib/audit";
-import { orderWindow, windowText } from "@/lib/delivery-window";
+import { etaText, orderWindow } from "@/lib/delivery-window";
 import { statusLink } from "@/lib/orders/status-link";
 import { sendPushToAdmins } from "@/lib/push/send";
 import { AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS } from "@/lib/affiliates/constants";
@@ -87,8 +87,10 @@ export async function settleOrderPaid(tx: Tx, orderId: string, opts: PaidInput) 
   );
 
   // Referral commission: only for orders a partner referred (not their own
-  // wholesale buys, which are already discounted).
-  if (order.partnerId && order.source === "referral") {
+  // wholesale buys, which are already discounted). A partner buying at retail
+  // with an affiliate's code is that affiliate's sale: the order keeps the
+  // partner as its buyer, and one sale never pays two commissions.
+  if (order.partnerId && order.source === "referral" && !order.affiliateId) {
     const partner = await tx.query.partners.findFirst({
       where: eq(partners.id, order.partnerId),
     });
@@ -172,10 +174,10 @@ export async function markOrderPaid(
       orderCode: order.orderCode,
       item,
       totalFormatted: formatMoney(order.totalCents),
-      estimate: eta && windowText(eta),
+      estimate: eta && etaText(eta),
       statusUrl: link,
     }),
-    text: `We received your payment of ${formatMoney(order.totalCents)} for ${item}. Order ${order.orderCode}.\n\nWe are preparing your order now.${eta ? ` Estimated delivery: ${windowText(eta)} after payment. This is an estimate, not a guarantee.` : ""}\n\nCheck progress: ${link}\nQuestions? ${env.SUPPORT_EMAIL}`,
+    text: `We received your payment of ${formatMoney(order.totalCents)} for ${item}. Order ${order.orderCode}.\n\nWe are preparing your order now.${eta ? ` Estimated delivery: ${etaText(eta)}. This is an estimate, not a guarantee.` : ""}\n\nCheck progress: ${link}\nQuestions? ${env.SUPPORT_EMAIL}`,
   });
 
   await Promise.all(

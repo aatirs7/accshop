@@ -21,10 +21,10 @@ export function ProductBuyBox({
 }: {
   slug: string;
   basePriceCents: number;
-  /** "1 to 5 days", or null when no order can be promised right now. */
-  delivery: string | null;
+  /** The estimate and the usual target from the owner's setting, or null when no order can be promised right now. */
+  delivery: { eta: string; target: string } | null;
   variants: BuyVariant[];
-  /** Live payment rails, e.g. "PayPal, Venmo, or Cash App". */
+  /** Live payment rails, e.g. "PayPal or Venmo". */
   payMethods: string;
 }) {
   const [variantId, setVariantId] = useState(variants[0]?.id ?? "");
@@ -49,7 +49,7 @@ export function ProductBuyBox({
         <p className="font-medium">{delivery ? "Available to order" : "Not taking new orders right now"}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {delivery
-            ? `Estimated delivery: ${delivery} after payment. We prepare and check your account after you order.`
+            ? `Estimated delivery: ${delivery.eta}. Our usual target: ${delivery.target}. We prepare and check your account after you order.`
             : "Leave your email and we'll write when we can give you a real delivery time."}
         </p>
       </div>

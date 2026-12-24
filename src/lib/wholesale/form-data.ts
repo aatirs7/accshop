@@ -14,5 +14,5 @@ export async function wholesaleFormData() {
     blitzPublicSettings(),
   ]);
   // A saved Blitz key is enough. The site's card checkout switch is separate and is not touched.
-  return { partners: partnerRows, products: productRows, rules, blitzReady: Boolean(blitz.keyHint) };
+  return { partners: partnerRows, products: productRows, rules, blitzReady: Boolean(blitz.keyHint), cardPaused: Boolean(blitz.keyHint) && !blitz.enabled };
 }

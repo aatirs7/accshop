@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { sweepBlitzOrders } from "@/lib/payments/blitz";
 import { sweepWholesaleLive } from "@/lib/wholesale/live";
+import { alertLateOrders } from "@/lib/orders/late";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,5 +23,10 @@ export async function GET(request: Request) {
     console.error("[blitz cron] wholesale check failed:", e instanceof Error ? e.message : e);
     return { failed: true as const };
   });
-  return NextResponse.json({ ...site, wholesale });
+  // Paid orders past the usual target or past their promise: tell the owner once each.
+  const delivery = await alertLateOrders().catch((e) => {
+    console.error("[blitz cron] late order check failed:", e instanceof Error ? e.message : e);
+    return { failed: true as const };
+  });
+  return NextResponse.json({ ...site, wholesale, delivery });
 }

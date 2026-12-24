@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { DEMO_EMAILS } from "@/lib/db/queries/demo-exclusion";
 import { NEW_ORDERS_FROM } from "@/lib/finance/reports";
+import { dueAt } from "@/lib/delivery-window";
 import { effectiveStatus, type WholesaleStatus } from "@/lib/wholesale/store";
 
 /**
@@ -40,6 +41,10 @@ export type OrderRow = {
   href: string;
   /** Unpaid payment links only: the private page path, for Copy link. */
   payToken?: string;
+  /** Site orders: when the order is due by the promise it was placed with. Null when it has none. */
+  dueAt?: Date | null;
+  /** Site orders: the promise was given in hours. */
+  inHours?: boolean;
   /** Payment links: the moment the link stops being payable. */
   expiresAt?: Date;
   /** The partner id stored on the record itself (payment links, and site orders that carry one). Never guessed. */
@@ -170,6 +175,8 @@ export async function allOrderRows(db: Database, now: Date = new Date()): Promis
       partnerId: o.partnerId,
       source: o.source,
       userId: o.userId,
+      dueAt: outstanding > 0 ? dueAt(o) : null,
+      inHours: o.etaHours !== null,
     });
   }
   for (const { b, link, partner } of bulk) {
@@ -289,4 +296,15 @@ export function parseOrderFilters(params: Record<string, string | string[] | und
     group: status === "outstanding" || (status && status in GROUP_LABEL) ? (status as StatusGroup | "outstanding") : undefined,
     q: q || undefined,
   };
+}
+
+/**
+ * Paid site orders measured against the promise each was placed with. Orders
+ * from before a promise was saved have no due time and never count as late.
+ */
+export function lateness(rows: OrderRow[], targetMaxHours: number, now: Date) {
+  const waiting = rows.filter((r) => r.dueAt && r.outstanding && r.outstanding > 0);
+  const late = waiting.filter((r) => r.dueAt! <= now);
+  const pastTarget = waiting.filter((r) => r.dueAt! > now && r.inHours && now.getTime() - r.at.getTime() > targetMaxHours * 3_600_000);
+  return { late, pastTarget };
 }

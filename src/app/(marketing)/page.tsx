@@ -4,11 +4,11 @@ import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { products, testimonials } from "@/lib/db/schema";
-import { getDelivery, windowText } from "@/lib/delivery-window";
+import { etaText, getDelivery, targetText } from "@/lib/delivery-window";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProcessSteps } from "@/components/marketing/process-steps";
-import { blitzLive } from "@/lib/payments/blitz";
+import { cardState } from "@/lib/payments/blitz";
 import { paymentCopy } from "@/lib/payments/copy";
 import { StatPills } from "@/components/marketing/stat-pills";
 import { BenefitGrid } from "@/components/marketing/benefit-grid";
@@ -75,7 +75,7 @@ export default async function HomePage() {
             {[
               ["100K+", "followers per account"],
               ["14-day", "replacement warranty"],
-              [windowText(delivery), "estimated delivery"],
+              [`${delivery.hours} ${delivery.hours === 1 ? "hour" : "hours"}`, "estimated delivery"],
             ].map(([stat, label]) => (
               <div key={label}>
                 <dt className="font-display text-2xl text-brand-gold sm:text-3xl">
@@ -87,6 +87,9 @@ export default async function HomePage() {
               </div>
             ))}
           </dl>
+          <p className="mt-6 text-sm text-muted-foreground text-balance">
+            Estimated delivery: {etaText(delivery)}. Our usual target: {targetText(delivery)}.
+          </p>
         </div>
       </section>
 
@@ -134,7 +137,7 @@ export default async function HomePage() {
             </h2>
           </div>
           <div className="mt-12">
-            <ProcessSteps payStep={paymentCopy(await blitzLive()).step} />
+            <ProcessSteps payStep={paymentCopy(await cardState()).step} />
           </div>
         </div>
       </section>

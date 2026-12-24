@@ -39,9 +39,15 @@ export function CheckoutForm(props: {
   variants: CheckoutVariant[];
   initialVariantId: string | null;
   initialReferralCode: string | null;
+  /** A working referral link is saved, so it keeps the credit when the typed code is not one we know. */
+  linkSaved: boolean;
   methods: CheckoutMethod[];
-  /** The delivery estimate, "1 to 5 days". */
+  /** Card is set up but switched off for now. */
+  cardPaused: boolean;
+  /** The delivery estimate, "within 24 hours of payment". */
   delivery: string;
+  /** The usual target, "1 to 5 hours". */
+  deliveryTarget: string;
 }) {
   const [quantity, setQuantity] = useState(1);
   const [variantId, setVariantId] = useState(props.initialVariantId ?? "");
@@ -132,7 +138,6 @@ export function CheckoutForm(props: {
         <input type="hidden" name="ref" value={props.refPartner} />
       )}
       <input type="hidden" name="variantId" value={variantId} />
-      {/* Pay-by-app rails only, card checkout is paused. */}
       <input type="hidden" name="method" value={method} />
 
       <div className="space-y-2">
@@ -220,7 +225,8 @@ export function CheckoutForm(props: {
         />
         {referralUnknown && (
           <p id="referral-note" className="text-xs text-destructive" role="status">
-            We don&apos;t know that referral code. Check the spelling or clear it. You can still order.
+            We don&apos;t know that referral code. Check the spelling or clear it.{" "}
+            {props.linkSaved ? "If you leave it, the referral link you came through still counts." : "You can still order."}
           </p>
         )}
       </div>
@@ -270,6 +276,9 @@ export function CheckoutForm(props: {
       {!card && (
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">How would you like to pay?</legend>
+        {props.cardPaused && (
+          <p className="text-xs text-muted-foreground">Card payments are paused for now.</p>
+        )}
         {props.methods.map((m) => (
           <label
             key={m.id}
@@ -304,8 +313,9 @@ export function CheckoutForm(props: {
         </p>
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">Estimated delivery:</span>{" "}
-          {props.delivery} after payment. We prepare and check your account
-          after you order. This is an estimate, not a guarantee.
+          {props.delivery}. Our usual target: {props.deliveryTarget}. We
+          prepare and check your account after you order. The target is not a
+          guarantee.
         </p>
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">
@@ -421,9 +431,11 @@ function CardClosed({ first }: { first: CheckoutResult }) {
               </p>
             </div>
           )}
-          <Button type="submit" name="choice" value="blitz" size="lg" variant="outline" disabled={pending} className="h-11 w-full">
-            {pending ? "One moment…" : "Try the card page again"}
-          </Button>
+          {held.card && (
+            <Button type="submit" name="choice" value="blitz" size="lg" variant="outline" disabled={pending} className="h-11 w-full">
+              {pending ? "One moment…" : "Try the card page again"}
+            </Button>
+          )}
         </>
       ) : (
         <Button asChild size="lg" className="h-11 w-full">

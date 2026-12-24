@@ -54,6 +54,13 @@ describe("what happens around an email", () => {
     expect(await markOrderPaid(orderId, { method: "paypal" })).toMatchObject({ alreadyPaid: true });
     expect(mine()).toHaveLength(1);
   });
+  test("paid: an order promised in hours says so", async () => {
+    await h.db.update(s.orders).set({ etaMinDays: 0, etaMaxDays: 1, etaHours: 24 }).where(eq(s.orders.id, orderId));
+    await markOrderPaid(orderId, { method: "paypal" });
+    const [m] = h.send.mock.calls.map((c) => c[0]).filter((x) => x.kind === "order");
+    expect(m.text).toContain("Estimated delivery: within 24 hours of payment. This is an estimate, not a guarantee.");
+    expect(m.text).not.toContain("after payment");
+  });
   test("a confirmation that fails never undoes the payment", async () => {
     h.send.mockResolvedValue(false);
     expect(await markOrderPaid(orderId, { method: "paypal" })).toEqual({ ok: true });

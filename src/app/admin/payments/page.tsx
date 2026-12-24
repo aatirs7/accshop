@@ -33,7 +33,7 @@ export default async function PaymentsPage() {
   const status = live
     ? `Card checkout is on${s.keyMode === "test" ? " (test key, no real money)" : ""}`
     : s.keyHint
-      ? "Connected, card checkout is off"
+      ? "Card payments are paused, buyers pay with PayPal or Venmo"
       : "Not connected";
 
   return (

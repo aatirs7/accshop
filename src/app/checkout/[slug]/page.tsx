@@ -4,6 +4,7 @@ import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { isReferralCode } from "@/lib/orders/credit-code";
 import {
   partnerPricingRules,
   partners,
@@ -12,9 +13,9 @@ import {
 } from "@/lib/db/schema";
 import { auth } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
-import { blitzLive } from "@/lib/payments/blitz";
-import { activeAppRails } from "@/lib/payments/app-rails";
-import { canTake, getDelivery, windowText } from "@/lib/delivery-window";
+import { cardState } from "@/lib/payments/blitz";
+import { checkoutRails } from "@/lib/payments/app-rails";
+import { canTake, etaText, getDelivery, targetText } from "@/lib/delivery-window";
 import { TellMeForm } from "@/components/marketing/inquiry-forms";
 import { CheckoutForm, type PriceTier } from "@/components/checkout/checkout-form";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +46,7 @@ export default async function CheckoutPage({
   });
 
   const linkCode = cleanAffCode((await cookies()).get(AFF_COOKIE)?.value);
+  const linkSaved = await isReferralCode(db, linkCode ?? "");
   const session = await auth();
   let partnerTiers: PriceTier[] = [];
   let isPartner = false;
@@ -71,7 +73,7 @@ export default async function CheckoutPage({
     }
   }
 
-  const [open, delivery] = await Promise.all([canTake(db, 1), getDelivery(db)]);
+  const [open, delivery, card] = await Promise.all([canTake(db, 1), getDelivery(db), cardState()]);
 
   return (
     <main className="bg-atmosphere min-h-screen">
@@ -122,12 +124,15 @@ export default async function CheckoutPage({
               null
             }
             initialReferralCode={cleanAffCode(code) ?? linkCode ?? ((ref ?? "").toUpperCase() || null)}
-            delivery={windowText(delivery)}
+            linkSaved={linkSaved}
+            delivery={etaText(delivery)}
+            deliveryTarget={targetText(delivery)}
             methods={
-              (await blitzLive())
+              card === "on"
                 ? [{ id: "blitz", label: "Card" }]
-                : activeAppRails().map((r) => ({ id: r.id, label: r.label }))
+                : checkoutRails().map((r) => ({ id: r.id, label: r.label }))
             }
+            cardPaused={card === "paused"}
           />}
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">

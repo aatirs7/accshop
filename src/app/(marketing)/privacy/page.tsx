@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
-import { blitzLive } from "@/lib/payments/blitz";
+import { cardState } from "@/lib/payments/blitz";
 import { paymentCopy } from "@/lib/payments/copy";
 import { publicPage } from "@/lib/seo";
 
@@ -50,7 +50,7 @@ const sections = (pay: ReturnType<typeof paymentCopy>) => [
 ];
 
 export default async function PrivacyPage() {
-  const pay = paymentCopy(await blitzLive());
+  const pay = paymentCopy(await cardState());
   return (
     <main className="bg-atmosphere">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6">

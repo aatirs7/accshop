@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -21,7 +21,8 @@ vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`
 import { continueOrder, startCheckout, type CheckoutResult } from "@/actions/checkout";
 import { siteStatus } from "@/lib/admin/orders-view";
 import { CARD_NOT_OPENED, cardFailureReason, cardFailureReasons, isHeld } from "@/lib/orders/card-fallback";
-import { confirmBlitzOrder, saveBlitzSettings, sweepBlitzOrders } from "@/lib/payments/blitz";
+import { blitzConfig, blitzLive, cardState, confirmBlitzOrder, saveBlitzSettings, sweepBlitzOrders } from "@/lib/payments/blitz";
+import { paymentCopy } from "@/lib/payments/copy";
 
 let db: Database;
 let keys: string[] = [];
@@ -61,7 +62,7 @@ beforeEach(() => { keys = []; h.pushes = []; h.pushFails = false; vi.spyOn(conso
 describe("the card page does not open", () => {
   test("the order is kept, the reason saved, the owner told once and proven apps offered", async () => {
     const { o, code } = await held();
-    expect(o.r!.held).toEqual({ orderCode: code, totalCents: 55000, methods: [{ id: "paypal", label: "PayPal" }, { id: "venmo", label: "Venmo" }] });
+    expect(o.r!.held).toEqual({ orderCode: code, totalCents: 55000, methods: [{ id: "paypal", label: "PayPal" }, { id: "venmo", label: "Venmo" }], card: true });
     expect(o.r!.error).toContain("nothing was charged");
     expect(o.r!.error).not.toMatch(/blitz|merchant/i);
     const x = await row(code);
@@ -141,6 +142,68 @@ describe("going on with the same order", () => {
       expect((await row(code)).paymentStatus).toBe(paymentStatus);
     }
     for (const c of ["", "ACC-NOPE00", "x".repeat(5000)]) expect((await go(c, "paypal")).r).toMatchObject({ ok: false });
+  });
+});
+
+describe("the card is switched off for now", () => {
+  const flip = (enabled: boolean) => saveBlitzSettings({ processor: "STRIPE", enabled, updatedBy: "test" });
+  afterEach(async () => { await flip(true); });
+
+  test("the key stays saved, and the shop says paused instead of off", async () => {
+    await flip(false);
+    expect([await cardState(), await blitzLive()]).toEqual(["paused", false]);
+    expect(await blitzConfig()).not.toBeNull();
+    expect(paymentCopy("paused").faq).toMatch(/PayPal or Venmo.*Card payments are paused for now/);
+    expect(paymentCopy("off").faq).not.toMatch(/card/i);
+    await flip(true);
+    expect(await cardState()).toBe("on");
+  });
+
+  test("new orders go to PayPal or Venmo only, never to the card and never marked paid", async () => {
+    await flip(false);
+    keys = [];
+    for (const method of ["paypal", "venmo"]) {
+      const email = `off-${method}@example.test`;
+      const code = (await start(email, { method })).to!.split("/").pop()!;
+      expect(await row(code)).toMatchObject({ paymentMethod: method, paymentStatus: "pending", paidAt: null, etaHours: 24 });
+    }
+    const before = (await all()).length;
+    expect((await start("off-stale@example.test", { method: "blitz" })).r!.error).toMatch(/paused.*Reload this page/);
+    expect((await start("off-cash@example.test", { method: "cashapp" })).r!.ok).toBe(false);
+    expect(await all()).toHaveLength(before);
+    expect(keys).toEqual([]);
+  });
+
+  test("a saved order can't go back to the card, and still takes an app without a second order", async () => {
+    const { code } = await held();
+    await flip(false);
+    keys = [];
+    const r = (await go(code, "blitz")).r!;
+    expect(r).toMatchObject({ error: expect.stringContaining("paused"), held: { orderCode: code, card: false } });
+    expect(keys).toEqual([]);
+    const before = (await all()).length;
+    expect((await go(code, "venmo")).to).toContain(code);
+    expect(await all()).toHaveLength(before);
+    expect((await row(code)).paymentStatus).toBe("pending");
+  });
+
+  test("a card page opened before the switch is still checked, recorded once, and offers no second way to pay", async () => {
+    card = () => opened("bz-before-off");
+    await start("off-open@example.test");
+    const code = (await all()).find((o) => o.blitzOrderId === "bz-before-off")!.orderCode;
+    await flip(false);
+    expect((await go(code, "paypal")).r!.error).toContain("already open");
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ status: "PAID", amountMinorUnits: 55000, currency: "USD" }), { status: 200 }));
+    try {
+      await sweepBlitzOrders();
+      await sweepBlitzOrders();
+    } finally {
+      vi.stubGlobal("fetch", real);
+    }
+    const o = await row(code);
+    expect(o.paymentStatus).toBe("paid");
+    expect(await db.select().from(s.payments).where(eq(s.payments.orderId, o.id))).toHaveLength(1);
   });
 });
 

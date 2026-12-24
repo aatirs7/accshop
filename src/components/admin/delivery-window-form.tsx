@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function DeliveryWindowForm(p: { minDays: number; maxDays: number; capacity: number | null; accepting: boolean }) {
+export function DeliveryWindowForm(p: { maxHours: number; targetMinHours: number; targetMaxHours: number; capacity: number | null; accepting: boolean }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
     <form
-      className="grid gap-4 sm:grid-cols-4"
+      className="grid gap-4 sm:grid-cols-5"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -27,12 +27,16 @@ export function DeliveryWindowForm(p: { minDays: number; maxDays: number; capaci
       }}
     >
       <div>
-        <Label className="text-xs" htmlFor="minDays">From (days)</Label>
-        <Input id="minDays" name="minDays" type="number" min={0} max={60} required defaultValue={p.minDays} className="mt-1" />
+        <Label className="text-xs" htmlFor="maxHours">Deliver within (hours)</Label>
+        <Input id="maxHours" name="maxHours" type="number" min={1} max={240} required defaultValue={p.maxHours} className="mt-1" />
       </div>
       <div>
-        <Label className="text-xs" htmlFor="maxDays">To (days)</Label>
-        <Input id="maxDays" name="maxDays" type="number" min={1} max={60} required defaultValue={p.maxDays} className="mt-1" />
+        <Label className="text-xs" htmlFor="targetMinHours">Usual target from (hours)</Label>
+        <Input id="targetMinHours" name="targetMinHours" type="number" min={1} max={240} required defaultValue={p.targetMinHours} className="mt-1" />
+      </div>
+      <div>
+        <Label className="text-xs" htmlFor="targetMaxHours">Usual target to (hours)</Label>
+        <Input id="targetMaxHours" name="targetMaxHours" type="number" min={1} max={240} required defaultValue={p.targetMaxHours} className="mt-1" />
       </div>
       <div>
         <Label className="text-xs" htmlFor="capacity">Most accounts waiting at once</Label>
@@ -45,7 +49,7 @@ export function DeliveryWindowForm(p: { minDays: number; maxDays: number; capaci
           <option className="bg-card" value="no">Ask buyers to leave their email</option>
         </select>
       </div>
-      <Button type="submit" disabled={pending} className="sm:col-span-4 sm:w-fit">{pending ? "Saving…" : "Save"}</Button>
+      <Button type="submit" disabled={pending} className="sm:col-span-5 sm:w-fit">{pending ? "Saving…" : "Save"}</Button>
     </form>
   );
 }

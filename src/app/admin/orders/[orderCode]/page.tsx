@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deliverables as deliverablesTable, orders, suppliers } from "@/lib/db/schema";
+import { dueAt, orderWindow, windowText } from "@/lib/delivery-window";
 import { formatDate, formatMoney } from "@/lib/format";
 import { paymentMethodLabel } from "@/lib/payments/app-rails";
 import {
@@ -59,6 +60,8 @@ const STAGE_LABELS = {
   delivered: "Delivered",
 } as const;
 
+const shopTime = (d: Date) => d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+
 export default async function AdminOrderDetailPage({
   params,
 }: {
@@ -103,6 +106,7 @@ export default async function AdminOrderDetailPage({
       ? items.reduce((s, d) => s + (d.costCents ?? order.product.costCents), 0)
       : order.quantity * order.product.costCents;
   const next = nextFulfillmentStatus(order.fulfillmentStatus);
+  const due = order.paymentStatus === "paid" ? dueAt(order) : null;
 
   return (
     <div className="space-y-6">
@@ -195,6 +199,11 @@ export default async function AdminOrderDetailPage({
           <CardTitle className="text-base">Actions</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
+          {due && !order.deliveredAt && (
+            <p className={`w-full text-sm ${due <= new Date() ? "text-destructive" : "text-muted-foreground"}`}>
+              {due <= new Date() ? "Late. " : ""}The buyer was told {windowText(orderWindow(order)!)}, so this is due by {shopTime(due)}.
+            </p>
+          )}
           {cardClosed && (
             <p className="w-full text-sm text-muted-foreground">
               The card page did not open for this order, so nothing was paid. {cardClosed}

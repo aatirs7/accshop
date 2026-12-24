@@ -122,7 +122,7 @@ export function OrderConfirmationEmail(props: {
       <Text style={styles.text}>
         We are preparing your order now.
         {props.estimate
-          ? ` Estimated delivery: ${props.estimate} after payment. This is an estimate, not a guarantee.`
+          ? ` Estimated delivery: ${props.estimate}. This is an estimate, not a guarantee.`
           : " Your login details come in a separate message once it is ready."}
       </Text>
       <Text style={styles.text}>

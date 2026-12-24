@@ -6,7 +6,7 @@ import { orders } from "@/lib/db/schema";
 import { formatMoney } from "@/lib/format";
 import { appRail, isAppRail } from "@/lib/payments/app-rails";
 import { emailConfigured } from "@/lib/email/resend";
-import { orderWindow, windowText } from "@/lib/delivery-window";
+import { etaText, orderWindow } from "@/lib/delivery-window";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Complete your payment" };
@@ -135,7 +135,7 @@ export default async function AppPaymentInstructionsPage({
           <p className="mt-6 text-xs text-muted-foreground">
             {emailConfigured("order") ? "These instructions were also emailed to you." : "Save this page so you can come back to it."} Your order is held for
             48 hours.
-            {eta && ` Estimated delivery: ${windowText(eta)} after we confirm your payment.`}
+            {eta && ` Estimated delivery: ${etaText(eta)}.`}
           </p>
         </div>
       </div>

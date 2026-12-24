@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DeliveryWindowForm } from "@/components/admin/delivery-window-form";
-import { getDelivery, recentDeliveries, unitsWaiting, windowText } from "@/lib/delivery-window";
+import { etaText, getDelivery, recentDeliveries, targetText, unitsWaiting } from "@/lib/delivery-window";
 import { ProductEditor } from "@/components/admin/product-editor";
 import { PageHeader } from "@/components/crm/page-header";
 
@@ -44,13 +44,13 @@ export default async function AdminProductsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Buyers see &quot;Available to order. Estimated delivery: {windowText(delivery)} after payment&quot;. They never see stock numbers. Above the limit, or with orders off, they can leave their email instead.
+            Buyers see &quot;Available to order. Estimated delivery: {etaText(delivery)}. Our usual target: {targetText(delivery)}&quot;. They never see stock numbers. Orders already placed keep the estimate they were given. Above the limit, or with orders off, they can leave their email instead.
           </p>
-          <DeliveryWindowForm minDays={delivery.minDays} maxDays={delivery.maxDays} capacity={delivery.capacity} accepting={delivery.accepting} />
+          <DeliveryWindowForm maxHours={delivery.hours} targetMinHours={delivery.targetMinHours} targetMaxHours={delivery.targetMaxHours} capacity={delivery.capacity} accepting={delivery.accepting} />
           <p className="text-xs text-muted-foreground">
             Only you see this: {waiting} {waiting === 1 ? "account is" : "accounts are"} paid for and waiting.{" "}
-            {past ? `Your last ${past.n} delivered orders took ${past.medianDays} days in the middle and ${past.slowestDays} at the slowest, by the dates on record.` : "No delivered orders on record yet."}
-            {past && past.medianDays > delivery.maxDays && " That is slower than the estimate buyers see."}
+            {past ? `Your last ${past.n} delivered orders took ${past.medianHours} hours in the middle and ${past.slowestHours} at the slowest, by the dates on record.` : "No delivered orders on record yet."}
+            {past && past.medianHours > delivery.hours && " That is slower than the estimate buyers see."}
           </p>
         </CardContent>
       </Card>
