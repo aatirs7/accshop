@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import { auditLogs, bulkInquiries, orders, shopVisits, users } from "@/lib/db/schema";
 import { DEMO_EMAILS, TEST_BUYER_EMAILS } from "@/lib/db/queries/demo-exclusion";
+import { notArchived } from "@/lib/inquiries/archive";
 import { deviceOf, type Device } from "@/lib/visits";
 
 export const FUNNEL_STEPS = ["shop", "product", "checkout", "submitted", "payment_page", "paid", "delivered"] as const;
@@ -52,7 +53,7 @@ export async function funnel(db: Database, { from, to }: FunnelWindow): Promise<
       .from(orders)
       .innerJoin(users, eq(users.id, orders.userId))
       .where(inside(orders.createdAt)),
-    db.select({ n: sql<number>`count(*)::int` }).from(bulkInquiries).where(inside(bulkInquiries.createdAt)),
+    db.select({ n: sql<number>`count(*)::int` }).from(bulkInquiries).where(and(inside(bulkInquiries.createdAt), notArchived)),
     db.select({ at: sql<string | null>`min(${shopVisits.createdAt})` }).from(shopVisits),
   ]);
 

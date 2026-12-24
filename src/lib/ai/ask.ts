@@ -1,4 +1,5 @@
 import { availableStock } from "@/lib/inventory/store";
+import { notArchived } from "@/lib/inquiries/archive";
 import Anthropic from "@anthropic-ai/sdk";
 import { isHeld } from "@/lib/orders/card-fallback";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, not, notInArray, or, sql } from "drizzle-orm";
@@ -392,7 +393,7 @@ const LOOKUPS: Lookup[] = [
     run: async () => {
       const [apps, inq] = await Promise.all([
         db.select().from(partnerApplications).where(inArray(partnerApplications.status, ["new", "in_review"])).orderBy(desc(partnerApplications.createdAt)).limit(MAX_ROWS),
-        db.select().from(bulkInquiries).where(eq(bulkInquiries.status, "new")).orderBy(desc(bulkInquiries.createdAt)).limit(MAX_ROWS),
+        db.select().from(bulkInquiries).where(and(eq(bulkInquiries.status, "new"), notArchived)).orderBy(desc(bulkInquiries.createdAt)).limit(MAX_ROWS),
       ]);
       return {
         partner_applications: apps.map((a) => ({ name: a.name, tiktok: a.tiktokHandle, weekly_volume: a.estWeeklyVolume, status: a.status, received: day(a.createdAt) })),

@@ -13,6 +13,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { restoreInquiries } from "@/lib/inquiries/archive";
 import { env } from "@/lib/env";
 import { sendEmail } from "@/lib/email/resend";
 import { AdminNotifyEmail } from "@/lib/email/templates";
@@ -329,5 +330,13 @@ export async function updateInquiryStatus(
     metadata: { status },
   });
   revalidatePath("/admin/inquiries");
+  return { ok: true };
+}
+
+/** Puts an archived inquiry back in the open list. */
+export async function restoreInquiry(inquiryId: string): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!(await restoreInquiries(db, [inquiryId], admin.id))) return { ok: false, error: "That inquiry isn't archived." };
+  revalidatePath("/admin", "layout");
   return { ok: true };
 }

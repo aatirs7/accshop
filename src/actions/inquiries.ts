@@ -8,6 +8,7 @@ import { adminEmails, env } from "@/lib/env";
 import { sendEmail } from "@/lib/email/resend";
 import { sendPushToAdmins } from "@/lib/push/send";
 import { AdminNotifyEmail } from "@/lib/email/templates";
+import { notArchived } from "@/lib/inquiries/archive";
 
 const bulkInquirySchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -73,7 +74,7 @@ export async function submitBulkInquiry(
     const [open] = await tx
       .select()
       .from(bulkInquiries)
-      .where(and(eq(sql`lower(${bulkInquiries.email})`, email), eq(bulkInquiries.status, "new"), gte(bulkInquiries.createdAt, new Date(Date.now() - 30 * 86_400_000))))
+      .where(and(eq(sql`lower(${bulkInquiries.email})`, email), eq(bulkInquiries.status, "new"), notArchived, gte(bulkInquiries.createdAt, new Date(Date.now() - 30 * 86_400_000))))
       .orderBy(desc(bulkInquiries.createdAt))
       .limit(1);
     if (!open) {
