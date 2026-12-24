@@ -83,6 +83,11 @@ describe("what buyers see", () => {
     expect(orderWindow(o)).toEqual({ minDays: 0, maxDays: 1, hours: 24 });
     const status = () => html(SuccessPage({ searchParams: Promise.resolve({ oc: o.orderCode }) }));
     expect(await status()).toContain("within 24 hours of payment");
+    // A payment from an app is confirmed by hand, and the page says the time starts there.
+    await db.update(s.orders).set({ paymentMethod: "paypal" });
+    expect(await status()).toContain("The time starts when we confirm your payment.");
+    await db.update(s.orders).set({ paymentStatus: "paid", paidAt: new Date() });
+    expect(await status()).not.toContain("The time starts");
     expect(await product()).toMatch(/within 48 hours of payment. Our usual target: 2 to 9 hours/);
     // An order placed while the promise was in days keeps its days.
     await db.update(s.orders).set({ etaMinDays: 1, etaMaxDays: 5, etaHours: null });

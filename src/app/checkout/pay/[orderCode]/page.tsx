@@ -135,7 +135,7 @@ export default async function AppPaymentInstructionsPage({
           <p className="mt-6 text-xs text-muted-foreground">
             {emailConfigured("order") ? "These instructions were also emailed to you." : "Save this page so you can come back to it."} Your order is held for
             48 hours.
-            {eta && ` Estimated delivery: ${etaText(eta)}.`}
+            {eta && ` Estimated delivery: ${etaText(eta)}. The time starts when we confirm your payment.`}
           </p>
         </div>
       </div>

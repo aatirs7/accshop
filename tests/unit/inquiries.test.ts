@@ -61,5 +61,8 @@ test("a bot, a bad address and a failed alert", async () => {
 test("the shop makes no claim there is no record for", () => {
   const dir = "src/components/marketing";
   const all = JSON.stringify(FAQS.map((f) => [f.question, f.answer])) + ["src/app/(marketing)/page.tsx", "src/app/(marketing)/bulk/page.tsx", "src/app/(marketing)/contact/page.tsx", "src/app/(marketing)/accounts/page.tsx", "src/app/(marketing)/accounts/[slug]/page.tsx", ...readdirSync(dir).map((f) => `${dir}/${f}`)].map((f) => readFileSync(f, "utf8")).join("\n");
-  expect(all).not.toMatch(/organic|low ban risk|no questions|loved by|\+ buyers|risk-free|24\/7|within 24 hours|restocked weekly|compareAt.*line-through|aashirsiddiqui13/i);
+  // "Within 24 hours" is the owner's delivery promise since 2026-12-24. It is
+  // allowed only as his setting (src/lib/delivery-window.ts), never typed into a page.
+  expect(all).not.toMatch(/(deliver|payment|receive)[^.\n]{0,40}(within |in )?24 hours|24 hours of payment/i);
+  expect(all).not.toMatch(/organic|low ban risk|no questions|loved by|\+ buyers|risk-free|24\/7|restocked weekly|compareAt.*line-through|aashirsiddiqui13/i);
 });

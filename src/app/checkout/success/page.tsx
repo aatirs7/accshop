@@ -15,7 +15,7 @@ function progress(stage: string, eta: string, appPayment: boolean): [string, str
   switch (stage) {
     case "awaiting_payment":
       return appPayment
-        ? ["Waiting for payment", `We have not confirmed a payment for this order yet. If you already sent it, we confirm by hand, usually within a few hours.${eta}`]
+        ? ["Waiting for payment", `We have not confirmed a payment for this order yet. If you already sent it, we confirm by hand, usually within a few hours.${eta}${eta && " The time starts when we confirm your payment."}`]
         : ["Order received", `Your payment is being confirmed. Once it clears, we prepare your account and send your login details.${eta}`];
     case "cancelled":
       return ["Order closed", "This order was closed without a confirmed payment. If you did pay, email us with your order code and we will look into it."];
