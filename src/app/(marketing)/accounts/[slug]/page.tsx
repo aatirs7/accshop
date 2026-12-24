@@ -58,7 +58,6 @@ export default async function ProductPage({
     url: `${env.APP_URL}/accounts/${product.slug}`,
     image: images[0] ? new URL(images[0].url, env.APP_URL).href : null,
     priceCents: product.retailPriceCents + (variants[0]?.priceDeltaCents ?? 0),
-    accepting: delivery !== null,
   });
 
   return (

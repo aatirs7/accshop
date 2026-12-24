@@ -16,17 +16,17 @@ function progress(stage: string, eta: string, appPayment: boolean): [string, str
     case "awaiting_payment":
       return appPayment
         ? ["Waiting for payment", `We have not confirmed a payment for this order yet. If you already sent it, we confirm by hand, usually within a few hours.${eta}`]
-        : ["Order received", `Your payment is being confirmed. Once it clears, we prepare your account and email your login details.${eta}`];
+        : ["Order received", `Your payment is being confirmed. Once it clears, we prepare your account and send your login details.${eta}`];
     case "cancelled":
       return ["Order closed", "This order was closed without a confirmed payment. If you did pay, email us with your order code and we will look into it."];
     case "refunded":
       return ["Order refunded", "This order is marked as refunded."];
     case "sourcing":
-      return ["Payment confirmed ✓", `We're preparing your account now and will email your login details.${eta}`];
+      return ["Payment confirmed ✓", `We're preparing your account now and will send your login details.${eta}`];
     case "credentials_ready":
-      return ["Your order is prepared", "Your account is prepared and checked. Your login details come by email. Your 14-day replacement warranty starts when we send them."];
+      return ["Your order is prepared", "Your account is prepared and checked. Your login details come next. Your 14-day replacement warranty starts when we send them."];
     default:
-      return ["Delivered ✓", "We sent your login details. If you can't find them, check your spam folder, then email us with your order code."];
+      return ["Delivered ✓", "We sent your login details. If you can't find them, email us with your order code."];
   }
 }
 
