@@ -5,8 +5,9 @@ import { db } from "@/lib/db";
 import { testimonials } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
 import { TestimonialCard } from "@/components/marketing/testimonial-card";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Testimonials" };
+export const metadata = publicPage("/testimonials", "Testimonials", "Reviews from ACCSHOPP buyers and mentors.");
 
 export default async function TestimonialsPage() {
   const all = await db.query.testimonials.findMany({

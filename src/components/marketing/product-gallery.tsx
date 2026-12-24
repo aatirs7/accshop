@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Photo } from "@/components/marketing/photo";
 
 export interface GalleryImage {
   id: string;
@@ -35,26 +36,23 @@ export function ProductGallery({
 
   return (
     <div>
-      <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border/60 bg-brand-raised">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={images[active].url}
-          alt={alt}
-          className="h-full w-full object-cover"
-        />
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border/60 bg-brand-raised">
+        <Photo key={images[active].id} src={images[active].url} alt={alt} first sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" />
       </div>
       {images.length > 1 && (
         <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
           {images.map((img, i) => (
             <button
               key={img.id}
+              type="button"
+              aria-label={`Show photo ${i + 1} of ${images.length}`}
+              aria-pressed={i === active}
               onClick={() => setActive(i)}
-              className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
+              className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
                 i === active ? "border-brand-gold" : "border-border/60"
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.url} alt="" className="h-full w-full object-cover" />
+              <Photo src={img.url} alt="" sizes="64px" className="object-cover" />
             </button>
           ))}
         </div>

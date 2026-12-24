@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -14,6 +15,9 @@ import { BenefitGrid } from "@/components/marketing/benefit-grid";
 import { GuaranteeBanner } from "@/components/marketing/guarantee-banner";
 import { AccountExamples } from "@/components/marketing/account-examples";
 import { TestimonialsCarousel } from "@/components/marketing/testimonials-carousel";
+import { SITE_DESCRIPTION } from "@/lib/seo";
+
+export const metadata: Metadata = { description: SITE_DESCRIPTION, alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const [catalog, featured, delivery] = await Promise.all([

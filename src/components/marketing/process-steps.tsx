@@ -26,7 +26,7 @@ export function ProcessSteps({ payStep }: { payStep: string }) {
     <ol className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       {steps(payStep).map((s) => (
         <li key={s.n} className="relative flex flex-col items-center text-center">
-          <span className="font-display text-5xl font-light text-brand-gold/30">
+          <span aria-hidden className="font-display text-5xl font-light text-brand-gold/70">
             {s.n}
           </span>
           <h3 className="mt-3 font-display text-lg font-semibold">{s.title}</h3>

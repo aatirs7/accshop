@@ -3,8 +3,9 @@ import { requireUser } from "@/lib/auth-helpers";
 import { signOut } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { SiteFooter } from "@/components/marketing/site-footer";
+import { PRIVATE } from "@/lib/seo";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Dashboard", robots: PRIVATE };
 
 export default async function DashboardLayout({
   children,

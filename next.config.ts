@@ -47,6 +47,10 @@ const nextConfig: NextConfig = {
   },
   // PGlite (embedded dev DB) loads WASM from disk — it must not be bundled.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Our own photos, resized for each screen. Uploads get a new name each time, so a copy can be kept.
+  images: {
+    minimumCacheTTL: 2678400,
+  },
   // Hide the framework fingerprint scanners key on.
   poweredByHeader: false,
   experimental: {

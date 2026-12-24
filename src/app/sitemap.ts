@@ -31,7 +31,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticPaths.map((path) => ({
       url: `${base}${path}`,
-      lastModified: new Date(),
     })),
     ...live.map((p) => ({
       url: `${base}/accounts/${p.slug}`,

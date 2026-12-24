@@ -14,7 +14,7 @@ export function SiteFooter() {
           </p>
         </div>
         <div>
-          <h3 className="text-sm font-semibold">Shop</h3>
+          <h2 className="text-sm font-semibold">Shop</h2>
           <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
             <li><Link className="hover:text-foreground" href="/accounts">Accounts</Link></li>
             <li><Link className="hover:text-foreground" href="/testimonials">Testimonials</Link></li>
@@ -24,7 +24,7 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h3 className="text-sm font-semibold">For mentors</h3>
+          <h2 className="text-sm font-semibold">For mentors</h2>
           <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
             <li><Link className="hover:text-foreground" href="/partners">Partner program</Link></li>
             <li><Link className="hover:text-foreground" href="/bulk">Wholesale, 5+ accounts</Link></li>

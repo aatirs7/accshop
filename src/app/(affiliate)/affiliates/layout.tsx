@@ -3,8 +3,9 @@ import { signOut } from "@/lib/auth";
 import { requireAffiliate, needsProfile } from "@/lib/affiliates/auth";
 import { Button } from "@/components/ui/button";
 import { SiteFooter } from "@/components/marketing/site-footer";
+import { PRIVATE } from "@/lib/seo";
 
-export const metadata = { title: "Affiliate dashboard" };
+export const metadata = { title: "Affiliate dashboard", robots: PRIVATE };
 
 const NAV = [
   { href: "/affiliates/dashboard", label: "Dashboard" },

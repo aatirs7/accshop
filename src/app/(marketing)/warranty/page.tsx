@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Warranty policy" };
+export const metadata = publicPage("/warranty", "Warranty policy", "How the 14-day replacement warranty works, what it covers and what it does not.");
 
 const sections = [
   {

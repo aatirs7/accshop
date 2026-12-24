@@ -1,5 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
+import { Photo } from "@/components/marketing/photo";
 
 export interface TestimonialData {
   id: string;
@@ -29,13 +30,8 @@ export function TestimonialCard({ t }: { t: TestimonialData }) {
   return (
     <Card className="h-full overflow-hidden border-border/60 bg-card/60">
       {t.imageUrl && (
-        <div className="aspect-video w-full overflow-hidden bg-brand-raised">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={t.imageUrl}
-            alt=""
-            className="h-full w-full object-cover"
-          />
+        <div className="relative aspect-video w-full overflow-hidden bg-brand-raised">
+          <Photo src={t.imageUrl} alt="" sizes="(min-width: 768px) 400px, 100vw" className="object-cover" />
         </div>
       )}
       <CardContent className="flex h-full flex-col gap-4 p-6">

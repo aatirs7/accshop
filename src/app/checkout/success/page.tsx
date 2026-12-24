@@ -42,11 +42,27 @@ export default async function CheckoutSuccessPage({
       })
     : null;
 
+  if (oc && !order) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-4">
+        <div className="max-w-md rounded-2xl border border-border/60 bg-card/70 p-10 text-center">
+          <h1 className="font-display text-2xl">We can&apos;t find that order</h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Check the link or the order code. If you already paid, email{" "}
+            <a href={`mailto:${env.SUPPORT_EMAIL}`} className="text-brand-gold underline">
+              {env.SUPPORT_EMAIL}
+            </a>{" "}
+            and we will look it up.
+          </p>
+        </div>
+      </main>
+    );
+  }
   if (!order || cancelled) {
     return (
       <main className="flex min-h-screen items-center justify-center px-4">
         <div className="max-w-md rounded-2xl border border-border/60 bg-card/70 p-10 text-center">
-          <p className="font-display text-2xl">Checkout not completed</p>
+          <h1 className="font-display text-2xl">Checkout not completed</h1>
           <p className="mt-3 text-sm text-muted-foreground">
             No payment was taken. You can try again whenever you&apos;re ready.
           </p>
@@ -65,9 +81,9 @@ export default async function CheckoutSuccessPage({
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="max-w-md rounded-2xl border border-brand-gold/40 bg-card/70 p-10 text-center">
-        <p className="font-display text-3xl text-brand-gold">
+        <h1 className="font-display text-3xl text-brand-gold">
           {title}
-        </p>
+        </h1>
         <p className="mt-2 font-mono text-sm tracking-[0.15em] text-muted-foreground">
           {order.orderCode}
         </p>

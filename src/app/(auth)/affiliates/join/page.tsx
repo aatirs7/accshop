@@ -14,8 +14,9 @@ import { formatMoney } from "@/lib/format";
 import { JoinForm, type JoinFormProps } from "@/components/affiliates/onboarding/join-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Become an ACCSHOPP affiliate" };
+export const metadata = { ...publicPage("/affiliates/join", "Become an ACCSHOPP affiliate", "Join free, get your own code and earn a commission on every retail account sold with it."), robots: { index: true, follow: true } };
 
 export default async function AffiliateJoinPage() {
   const perAccount = formatMoney(AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS);

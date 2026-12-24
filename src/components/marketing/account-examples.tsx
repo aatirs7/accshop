@@ -1,3 +1,5 @@
+import { Photo } from "@/components/marketing/photo";
+
 const EXAMPLES = [
   "/examples/example-1.png",
   "/examples/example-2.jpeg",
@@ -35,12 +37,7 @@ export function AccountExamples() {
               key={i}
               className="relative aspect-[9/19.5] w-[220px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-brand-raised"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt="Example of a delivered TikTok account"
-                className="h-full w-full object-cover"
-              />
+              <Photo src={src} alt={i < EXAMPLES.length ? "Example of a delivered TikTok account" : ""} sizes="220px" className="object-cover" />
             </div>
           ))}
         </div>

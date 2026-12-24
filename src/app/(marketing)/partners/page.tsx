@@ -1,7 +1,8 @@
 import { PartnerApplicationForm } from "@/components/marketing/inquiry-forms";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Partner program" };
+export const metadata = publicPage("/partners", "Partner program", "For coaches and TikTok Shop mentors who need a steady supply of accounts for their students. By application.");
 
 const offers = [
   {

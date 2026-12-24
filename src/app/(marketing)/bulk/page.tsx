@@ -1,6 +1,7 @@
 import { BulkInquiryForm } from "@/components/marketing/inquiry-forms";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Wholesale for coaches and teams" };
+export const metadata = publicPage("/bulk", "Wholesale for coaches and teams", "Order 5 or more TikTok affiliate accounts for your students or team. Pricing is private. Send an inquiry for a quote and a delivery estimate.");
 
 export default function BulkPage() {
   return (

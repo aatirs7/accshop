@@ -1,6 +1,7 @@
 import { ReviewForm } from "@/components/marketing/review-form";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Leave a review" };
+export const metadata = publicPage("/leave-review", "Leave a review", "Bought an account from ACCSHOPP? Tell future buyers how it went.");
 
 export default async function LeaveReviewPage({
   searchParams,

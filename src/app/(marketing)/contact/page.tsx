@@ -2,8 +2,9 @@ import Link from "next/link";
 import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = { title: "Contact" };
+export const metadata = publicPage("/contact", "Contact", "Questions before you buy, order support or warranty help. Reach the ACCSHOPP team.");
 
 export default function ContactPage() {
   return (
