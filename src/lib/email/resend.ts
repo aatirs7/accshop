@@ -20,7 +20,10 @@ export const EMAIL_KINDS = [
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
-const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
+// The shop owner's own sending key may already be here for portal codes. A key
+// alone sends nothing: each kind still has to be named in EMAIL_KINDS.
+const key = env.RESEND_API_KEY || env.PORTAL_RESEND_API_KEY;
+const resend = key ? new Resend(key) : null;
 const on = new Set(env.EMAIL_KINDS.split(",").map((k) => k.trim()));
 /** Resend's shared test address only reaches the account's own inbox, so it can't serve buyers. */
 const realSender = !env.EMAIL_FROM.includes("@resend.dev");

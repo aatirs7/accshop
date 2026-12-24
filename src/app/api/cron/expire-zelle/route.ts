@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { orders } from "@/lib/db/schema";
+import { orders, shopVisits } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 
@@ -40,6 +40,9 @@ export async function GET(request: Request) {
       metadata: { orderCode: o.orderCode },
     });
   }
+
+  // Visit counts are kept for 13 months, enough to compare a month with the same one last year.
+  await db.delete(shopVisits).where(lt(shopVisits.createdAt, new Date(Date.now() - 396 * 86_400_000)));
 
   return NextResponse.json({ cancelled: expired.length });
 }

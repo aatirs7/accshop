@@ -2195,3 +2195,28 @@ export const connectorPreviews = pgTable(
   },
   (t) => [index("connector_previews_expires_idx").on(t.expiresAt)],
 );
+
+/**
+ * Anonymous counting of shop visits, one row per step a visit reached. `visit`
+ * is a random number the browser makes for one tab and forgets with it. No
+ * name, email, address, IP, page address or browser details are kept.
+ */
+export const shopVisits = pgTable(
+  "shop_visits",
+  {
+    visit: text("visit").notNull(),
+    step: text("step").notNull(),
+    device: text("device").notNull(),
+    /** How this visitor last reached the shop, from the source cookie. */
+    source: text("source").notNull(),
+    tag: text("tag"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.visit, t.step] }),
+    index("shop_visits_created_idx").on(t.createdAt),
+    check("shop_visits_step_ck", sql`${t.step} in ('shop', 'product', 'checkout')`),
+    check("shop_visits_device_ck", sql`${t.device} in ('phone', 'computer', 'unknown')`),
+    check("shop_visits_source_ck", sql`${t.source} in ('tag', 'ref', 'direct', 'unknown')`),
+  ],
+);

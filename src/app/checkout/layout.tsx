@@ -1,3 +1,4 @@
+import { VisitCounter } from "@/components/marketing/visit-counter";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { PRIVATE } from "@/lib/seo";
 
@@ -10,6 +11,7 @@ export default function CheckoutLayout({
 }) {
   return (
     <>
+      <VisitCounter />
       {children}
       <SiteFooter />
     </>

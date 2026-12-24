@@ -267,6 +267,13 @@
       "when": 1798107640437,
       "tag": "0037_delivery_window",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798111356595,
+      "tag": "0038_shop_visits",
+      "breakpoints": true
     }
   ]
 }
