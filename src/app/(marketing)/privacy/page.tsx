@@ -20,6 +20,14 @@ const sections = (pay: ReturnType<typeof paymentCopy>) => [
     body: "To fulfill and deliver your order, email your account credentials, track your 14-day warranty, respond to support requests, and send order-related updates. We don't sell your information to anyone.",
   },
   {
+    title: "Counting visits",
+    body: "We count how many visits reach each step of the shop, whether they came from a phone or a computer, and which kind of link led here. The count uses a random number that your browser forgets when you close the tab. It is not linked to your name, email or order. If your browser sends a Global Privacy Control signal, we don't count your visit.",
+  },
+  {
+    title: "Cookies",
+    body: "We use our own cookies only. They remember how you reached the shop and the referral or partner link you opened, for up to 90 days, so the right person gets credit. If you sign in, one more keeps you signed in. The kind of link you came from is also saved with your order. There are no advertising cookies.",
+  },
+  {
     title: "Marketing emails",
     body: "If you sign up for a discount code or opt in on-site, we may send occasional offers. Every marketing email includes a way to opt out, and doing so never affects your order or warranty status.",
   },

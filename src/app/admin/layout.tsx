@@ -1,3 +1,4 @@
+import { PRIVATE } from "@/lib/seo";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import { auth, signOut } from "@/lib/auth";
@@ -20,6 +21,7 @@ const fontClasses = `${display.variable} ${code.variable}`;
 
 export const metadata: Metadata = {
   title: "ACCSHOPP CRM",
+  robots: PRIVATE,
   manifest: "/admin-manifest.webmanifest",
   appleWebApp: {
     capable: true,

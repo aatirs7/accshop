@@ -10,6 +10,8 @@ import { heardAnswers, saleFacts, splitSources, type BuyerType, type ChannelKey,
 import { listTags } from "@/lib/sources/store";
 import { SRC_PARAM } from "@/lib/sources/touch";
 import { setSourceTagActive } from "@/actions/admin/sources";
+import { FunnelCard } from "@/components/admin/funnel-card";
+import { funnel } from "@/lib/admin/funnel";
 import { ActionButton } from "@/components/admin/action-button";
 import { MetricsRangePicker } from "@/components/admin/metrics-range-picker";
 import { SourceTagForm } from "@/components/admin/source-tag-form";
@@ -69,7 +71,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const range = parseMetricsRange({ ...params, range: params.range ?? "month" });
   const window = { from: range.from, to: range.to };
-  const [parts, tags] = await Promise.all([overviewParts(db, [window, {}]), listTags(db)]);
+  const [parts, tags, steps] = await Promise.all([overviewParts(db, [window, {}]), listTags(db), funnel(db, window)]);
   const facts = await saleFacts(db, parts.fresh);
   const heard = await heardAnswers(db, parts.fresh, window);
   const s = splitSources(parts.fresh, parts.legacy[0], window, facts);
@@ -85,6 +87,8 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
         description="Where your sales come from. For your reports only: it never changes a price, a commission or who is credited."
       />
       <MetricsRangePicker preset={range.preset} fromDay={range.fromDay} toDay={range.toDay} basePath="/admin/sources" />
+
+      <FunnelCard f={steps} from={range.from} label={rangeLabel(range)} tagLabels={new Map(tags.map((t) => [t.tag, t.label]))} />
 
       <Card>
         <CardHeader>
