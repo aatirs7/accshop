@@ -25,7 +25,7 @@ const sections = (pay: ReturnType<typeof paymentCopy>) => [
   },
   {
     title: "Cookies",
-    body: "We use our own cookies only. One remembers how you reached the shop, for 90 days. If you open a referral or partner link, another remembers it for about 13 months, so the right person gets credit. If you sign in, one more keeps you signed in. The kind of link you came from is also saved with your order. There are no advertising cookies.",
+    body: "We use our own cookies only. One remembers how you reached the shop, for 90 days. If you open a referral or partner link, another remembers it for about 13 months, so the right person gets credit. If you sign in, another keeps you signed in. The kind of link you came from is also saved with your order. There are no advertising cookies.",
   },
   {
     title: "Marketing emails",

@@ -10,7 +10,7 @@ const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", mon
 export function FunnelCard({ f, from, label, tagLabels }: { f: Funnel; from?: Date; label: string; tagLabels: Map<string, string> }) {
   // Visits were not counted before this day, so a period that starts earlier is only partly known.
   const partly = f.countingSince !== null && (!from || from < f.countingSince);
-  const devices = [["all", "All"], ["phone", "Phone"], ["computer", "Computer"], ["unknown", "Unknown"]] as const;
+  const devices = [["all", "All"], ["phone", "Phone"], ["computer", "PC"], ["unknown", "Unknown"]] as const;
   const name = (s: Funnel["sources"][number]) => (s.tag ? (tagLabels.get(s.tag) ?? `Link ${s.tag}, not on your list`) : s.source === "ref" ? "Affiliate link" : s.source === "direct" ? "Typed the address" : "Unknown");
   return (
     <Card>
@@ -71,7 +71,7 @@ export function FunnelCard({ f, from, label, tagLabels }: { f: Funnel; from?: Da
           </Table>
         )}
         <p className="text-xs text-muted-foreground">
-          A visit is one browser tab, counted once for each step. Buy, payment and delivery come from the orders made in this period, so they are attempts, not visits. Left out: you and anyone signed in as admin, your test buyer, robots, and visitors whose browser asks not to be tracked. Payment links and sales typed in by hand never pass the shop, so they are not here.
+          A visit is one browser tab, counted once for each step. Buy, payment and delivery come from the orders made in this period, so they are attempts, not visits. Left out: robots, browsers that ask not to be tracked, anyone signed in as admin, and orders by your test buyer. Your own visits count when you are signed out. Payment links and sales typed in by hand never pass the shop, so they are not here.
         </p>
       </CardContent>
     </Card>

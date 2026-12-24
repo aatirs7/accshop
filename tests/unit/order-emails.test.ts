@@ -10,7 +10,7 @@ const fakeKey = ["re", "fixture"].join("_");
 async function load(vars: Record<string, string>) {
   vi.resetModules();
   send.mockReset().mockResolvedValue({ data: { id: "x" }, error: null });
-  for (const k of ["RESEND_API_KEY", "EMAIL_KINDS", "EMAIL_FROM"]) vi.stubEnv(k, vars[k]);
+  for (const k of ["RESEND_API_KEY", "PORTAL_RESEND_API_KEY", "EMAIL_KINDS", "EMAIL_FROM"]) vi.stubEnv(k, vars[k]);
   vi.stubEnv("NODE_ENV", vars.NODE_ENV ?? "production");
   vi.stubEnv("SUPPORT_EMAIL", "help@example.test");
   const m = await import("@/lib/email/resend");
@@ -31,6 +31,12 @@ describe("each kind of email has its own switch", () => {
       expect(await m.sendEmail({ ...mail, kind })).toBe(false);
     }
     expect(send).not.toHaveBeenCalled();
+  });
+  test("the portal sender key works for the shop too, but only for the kinds switched on", async () => {
+    const off = await load({ PORTAL_RESEND_API_KEY: fakeKey, EMAIL_FROM: from });
+    expect(off.EMAIL_KINDS.filter(off.emailConfigured)).toEqual([]);
+    const m = await load({ RESEND_API_KEY: "", PORTAL_RESEND_API_KEY: fakeKey, EMAIL_FROM: from, EMAIL_KINDS: "team" });
+    expect(m.EMAIL_KINDS.filter(m.emailConfigured)).toEqual(["team"]);
   });
   test("order emails can be on while offers, sign-in links and logins stay off", async () => {
     const m = await load({ RESEND_API_KEY: fakeKey, EMAIL_FROM: from, EMAIL_KINDS: "order, ready" });

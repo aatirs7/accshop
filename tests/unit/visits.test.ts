@@ -34,6 +34,14 @@ test("each page counts for the right steps, and private pages for none", () => {
 
 test("robots and devices are told apart", () => {
   for (const ua of [null, "", "Googlebot/2.1", "Mozilla/5.0 HeadlessChrome/140", "WhatsApp/2.23", "curl/8", "facebookexternalhit/1.1", "Mozilla/5.0 Chrome-Lighthouse"]) expect(isBot(ua), String(ua)).toBe(true);
+  // The apps most visitors open the shop in.
+  const apps = [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_37.0.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US BytedanceWebview/d8a21c6",
+    "Mozilla/5.0 (Linux; Android 14; SM-S918U Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 trill_370004 BytedanceWebview/d8a21c6",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 355.0.0.30.103 (iPhone16,2; iOS 18_1; en_US)",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.0;]",
+  ];
+  for (const ua of apps) expect([isBot(ua), deviceOf(ua)], ua).toEqual([false, "phone"]);
   expect([isBot(PC), isBot(PHONE)]).toEqual([false, false]);
   expect([deviceOf(PC), deviceOf(PHONE), deviceOf(null)]).toEqual(["computer", "phone", "unknown"]);
 });
