@@ -1,6 +1,6 @@
 import { BulkInquiryForm } from "@/components/marketing/inquiry-forms";
 
-export const metadata = { title: "Bulk orders" };
+export const metadata = { title: "Wholesale for coaches and teams" };
 
 export default function BulkPage() {
   return (
@@ -11,16 +11,20 @@ export default function BulkPage() {
             Wholesale
           </p>
           <h1 className="mt-2 font-display text-4xl font-medium sm:text-5xl">
-            Bulk orders, handled like clockwork
+            Wholesale for coaches and teams
           </h1>
           <p className="mx-auto mt-4 max-w-xl leading-relaxed text-muted-foreground text-balance">
-            Supplying a mentorship program or scaling an agency? We fulfill
-            10–20+ accounts per week for programs like yours, with volume
-            pricing that improves at 10, 20, and 50 accounts. Tell us what you
-            need and we&apos;ll reply within 24 hours.
+            For orders of 5 or more accounts. Pricing is private and depends on
+            your volume. Tell us what you need and we&apos;ll reply with a
+            quote and a delivery estimate.
           </p>
         </div>
-        <div className="mt-12 rounded-2xl border border-border/60 bg-card/60 p-8">
+        <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-sm text-muted-foreground sm:grid-cols-2">
+          {["Your own price for your volume", "A private payment link for each order", "Every account checked before handover", "14-day replacement warranty"].map((x) => (
+            <li key={x}>✓ {x}</li>
+          ))}
+        </ul>
+        <div className="mt-10 rounded-2xl border border-border/60 bg-card/60 p-8">
           <BulkInquiryForm />
         </div>
         <p className="mt-6 text-center text-sm text-muted-foreground">

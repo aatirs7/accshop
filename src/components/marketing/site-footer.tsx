@@ -9,8 +9,8 @@ export function SiteFooter() {
             ACCSHOPP
           </span>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
-            Established TikTok Affiliate accounts, sourced for low ban risk and
-            delivered securely, with a 14-day warranty on every order.
+            Established TikTok Affiliate accounts, checked
+            before delivery, with a 14-day warranty on every order.
           </p>
         </div>
         <div>
@@ -27,7 +27,7 @@ export function SiteFooter() {
           <h3 className="text-sm font-semibold">For mentors</h3>
           <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
             <li><Link className="hover:text-foreground" href="/partners">Partner program</Link></li>
-            <li><Link className="hover:text-foreground" href="/bulk">Bulk orders</Link></li>
+            <li><Link className="hover:text-foreground" href="/bulk">Wholesale, 5+ accounts</Link></li>
             <li><Link className="hover:text-foreground" href="/contact">Contact</Link></li>
           </ul>
         </div>

@@ -46,7 +46,7 @@ const envSchema = z.object({
   VENMO_PAY_URL: z.string().default("https://venmo.com/u/Aashir-Siddiqui"),
   CASHAPP_PAY_URL: z.string().default("https://cash.app/$AashirSiddiqui"),
   // Support address shown to buyers post-purchase and in emails.
-  SUPPORT_EMAIL: z.string().default("aashirsiddiqui13@gmail.com"),
+  SUPPORT_EMAIL: z.string().default("support@accshopp.com"),
   CRON_SECRET: z.string().optional(),
   // "on" shows the owner's real orders on What orders are waiting for. Otherwise the page shows invented ones.
   FULFILLMENT_VIEW: z.string().default(""),

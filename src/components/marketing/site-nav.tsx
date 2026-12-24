@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import { MobileMenu } from "@/components/marketing/mobile-menu";
 import { Button } from "@/components/ui/button";
 
 const links = [
   { href: "/accounts", label: "Accounts" },
   { href: "/testimonials", label: "Testimonials" },
+  { href: "/bulk", label: "Wholesale" },
   { href: "/partners", label: "Partners" },
   { href: "/affiliates", label: "Affiliates" },
   { href: "/warranty", label: "Warranty" },
@@ -46,13 +48,14 @@ export async function SiteNav() {
               </Button>
             </>
           ) : (
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
               <Link href="/affiliates/login">Affiliate login</Link>
             </Button>
           )}
           <Button asChild size="sm">
             <Link href="/accounts">Buy now</Link>
           </Button>
+          <MobileMenu links={session?.user ? links : [...links, { href: "/affiliates/login", label: "Affiliate login" }]} />
         </div>
       </div>
     </header>

@@ -15,14 +15,12 @@ export interface BuyVariant {
 export function ProductBuyBox({
   slug,
   basePriceCents,
-  compareAtPriceCents,
   delivery,
   variants,
   payMethods,
 }: {
   slug: string;
   basePriceCents: number;
-  compareAtPriceCents: number | null;
   /** "1 to 5 days", or null when no order can be promised right now. */
   delivery: string | null;
   variants: BuyVariant[];
@@ -45,11 +43,6 @@ export function ProductBuyBox({
         <p className="font-display text-5xl text-brand-gold">
           {formatMoney(price)}
         </p>
-        {compareAtPriceCents && compareAtPriceCents > price && (
-          <p className="mb-1 text-lg text-muted-foreground line-through">
-            {formatMoney(compareAtPriceCents)}
-          </p>
-        )}
       </div>
 
       <div className="mt-5 rounded-lg border border-border/60 p-3 text-sm">
@@ -113,9 +106,9 @@ export function ProductBuyBox({
         <li>✓ 14-day replacement warranty</li>
       </ul>
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        Ordering 10+?{" "}
+        Need 5 or more?{" "}
         <Link href="/bulk" className="underline">
-          Get bulk pricing
+          Ask for wholesale pricing
         </Link>
       </p>
     </aside>

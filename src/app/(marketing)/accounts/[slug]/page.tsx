@@ -69,7 +69,6 @@ export default async function ProductPage({
             <ProductBuyBox
               slug={product.slug}
               basePriceCents={product.retailPriceCents}
-              compareAtPriceCents={product.compareAtPriceCents}
               delivery={(await canTake(db, 1)) ? windowText(await getDelivery(db)) : null}
               variants={variants.map((v) => ({
                 id: v.id,
@@ -86,7 +85,7 @@ export default async function ProductPage({
             </p>
             <ul className="mt-8 grid gap-3 text-sm sm:grid-cols-2">
               {[
-                `${product.followerMin.toLocaleString()}+ real followers`,
+                `${product.followerMin.toLocaleString()}+ followers`,
                 "TikTok Shop Affiliate eligible",
                 "Aged & warmed before sale",
                 "Full credentials + linked email",
