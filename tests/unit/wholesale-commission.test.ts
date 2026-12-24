@@ -14,7 +14,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/auth", () => ({ auth: async () => h.session }));
 vi.mock("@/lib/email/resend", () => ({ sendEmail: async () => {}, emailConfigured: () => false }));
 vi.mock("@/lib/push/send", () => ({ sendPushToAdmins: async () => {} }));
-vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true }));
+vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true, cardState: async () => "on" }));
 vi.mock("@/lib/promo-status", () => ({ activePromoCodes: async () => ({}) }));
 vi.mock("@/lib/payments/provider", () => ({ getProvider: () => ({ initiate: async (o: { id: string }) => ({ redirectUrl: `/paid/${o.id}` }) }) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => (h.cookie ? { value: h.cookie } : undefined) }) }));
@@ -31,7 +31,7 @@ import { startCheckout } from "@/actions/checkout";
 import { markOrderPaid } from "@/lib/payments/mark-paid";
 
 let db: Database;
-let partnerId: string, coachId: string, affiliateId: string;
+let partnerId: string, coachId: string, affiliateId: string, otherId: string;
 const user: Record<string, { id: string; email: string }> = {};
 
 /** Buy through the real form action, then pay. Returns the order and any commissions written for it. */
@@ -77,6 +77,9 @@ beforeAll(async () => {
   await db.insert(s.partnerPricingRules).values({ partnerId, productId: p.id, minQty: 5, unitPriceCents: 30000 });
   const [af] = await db.insert(s.affiliates).values({ userId: user.affiliate.id, code: "AFFY", status: "active" } as never).returning();
   affiliateId = af.id;
+  const [ot] = await db.insert(s.affiliates).values({ userId: user.coach.id, code: "OTHR", status: "active" } as never).returning();
+  otherId = ot.id;
+  await db.insert(s.affiliates).values({ userId: user.partner.id, code: "GONE", status: "suspended" } as never);
 }, 60_000);
 
 beforeEach(() => {
@@ -134,6 +137,41 @@ describe("D: retail commissions are unchanged", () => {
     const r = await buy("partner", 1, { code: "AFFY" });
     expect(r.order).toMatchObject({ unitPriceCents: 50000, affiliateId });
     expect(r.affiliate).toHaveLength(1);
+    // The partner stays on the order as its buyer. One sale never pays two commissions.
+    expect(r.order.partnerId).toBe(partnerId);
+    expect(r.referral).toEqual([]);
+    await markOrderPaid(r.order.id, { method: "blitz" });
+    expect(await db.select().from(s.affiliateCommissions).where(eq(s.affiliateCommissions.orderId, r.order.id))).toHaveLength(1);
+    expect(await db.select().from(s.commissions).where(eq(s.commissions.orderId, r.order.id))).toEqual([]);
+  });
+
+  test("a code that can't be credited leaves the saved link its sale, once", async () => {
+    // A typo, a promo code in the wrong box, and a switched off affiliate.
+    for (const code of ["TYPO", "SAVE20", "GONE"]) {
+      const r = await buy("shopper", 1, { code, cookie: "AFFY" });
+      expect([code, r.order.source, r.order.affiliateId, r.order.referralCode]).toEqual([code, "referral", affiliateId, "AFFY"]);
+      expect(r.affiliate).toHaveLength(1);
+      expect(r.referral).toEqual([]);
+      expect(r.order.discountCents).toBe(0);
+    }
+  });
+
+  test("a good code typed at checkout still wins over the saved link", async () => {
+    const other = await buy("shopper", 1, { code: "OTHR", cookie: "AFFY" });
+    expect(other.order).toMatchObject({ referralCode: "OTHR", affiliateId: otherId });
+    const coach = await buy("shopper", 1, { code: "COACH", cookie: "AFFY" });
+    expect(coach.order).toMatchObject({ partnerId: coachId, affiliateId: null });
+    expect([coach.affiliate.length, coach.referral.length]).toEqual([0, 1]);
+  });
+
+  test("a bad code with a bad or missing link credits nobody", async () => {
+    for (const cookie of ["", "GONE", "NOBODY"]) expect((await buy("shopper", 1, { code: "TYPO", cookie })).order).toMatchObject({ source: "retail", affiliateId: null, partnerId: null, referralCode: null });
+  });
+
+  test("a wholesale order with a bad code and a good link still pays nobody", async () => {
+    const r = await buy("partner", 5, { code: "TYPO", cookie: "AFFY" });
+    expect(r.order).toMatchObject({ source: "partner", affiliateId: null });
+    expect([r.affiliate, r.referral]).toEqual([[], []]);
   });
 
   test("records written earlier are left exactly as they were", async () => {

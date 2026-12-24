@@ -33,9 +33,22 @@ export function proxy(request: NextRequest) {
     };
     // Checkout reads ?code= itself, so leave that URL alone.
     const keepCode = !code || request.nextUrl.pathname.startsWith("/checkout");
+    // A different code is already saved. Only one that belongs to somebody may
+    // replace it, and that needs the database, so /r/CODE checks it and sends
+    // the visitor back here without ?code=. Form posts are never redirected.
+    const saved = cleanAffCode(request.cookies.get(AFF_COOKIE)?.value);
+    const contested = code !== null && saved !== null && saved !== code;
+    if (contested && request.method === "GET") {
+      const back = request.nextUrl.clone();
+      back.searchParams.delete("code");
+      if (landing.strip) back.searchParams.delete(SRC_PARAM);
+      const check = new URL(`/r/${encodeURIComponent(code)}`, request.url);
+      check.searchParams.set("to", back.pathname + back.search);
+      return withLanding(NextResponse.redirect(check));
+    }
     if (keepCode && !landing.strip) {
       const res = NextResponse.next();
-      if (code) res.cookies.set(AFF_COOKIE, code, affCookieOptions);
+      if (code && !contested) res.cookies.set(AFF_COOKIE, code, affCookieOptions);
       return withLanding(res);
     }
     // Store the tag on a redirect to the same page minus ?code= (and ?src=), because a
@@ -44,7 +57,7 @@ export function proxy(request: NextRequest) {
     if (!keepCode) clean.searchParams.delete("code");
     if (landing.strip) clean.searchParams.delete(SRC_PARAM);
     const res = NextResponse.redirect(clean);
-    if (code) res.cookies.set(AFF_COOKIE, code, affCookieOptions);
+    if (code && !contested) res.cookies.set(AFF_COOKIE, code, affCookieOptions);
     return withLanding(res);
   }
 

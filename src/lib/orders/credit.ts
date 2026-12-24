@@ -23,16 +23,23 @@ export type OrderCredit = {
  * At retail prices nothing changed: a code matches an active affiliate
  * first, then a partner's code, and ?ref= still works for partners. Nobody
  * earns from their own code.
+ *
+ * `code` is what the buyer typed and `linkCode` the one saved from a link.
+ * The typed one wins when it can be credited. When it can't (a typo, a promo
+ * code in the wrong box, a switched off code), the link keeps its credit.
+ * Typing your own code is not a mistake: it earns nothing and never passes
+ * the sale to someone else's link.
  */
 export async function resolveCredit(
   db: Database,
-  input: { price: ResolvedPrice; buyerUserId: string; code: string; refPartnerId?: string | null },
+  input: { price: ResolvedPrice; buyerUserId: string; code: string; linkCode?: string | null; refPartnerId?: string | null },
 ): Promise<OrderCredit> {
-  const { price, buyerUserId, code, refPartnerId } = input;
+  const { price, buyerUserId, refPartnerId } = input;
   const credit: OrderCredit = { source: price.source, partnerId: price.partnerId, affiliateId: null, attributedCode: null };
   if (price.wholesale) return credit;
 
-  if (code) {
+  for (const code of new Set([input.code, input.linkCode])) {
+    if (!code) continue;
     const affiliate = await db.query.affiliates.findFirst({ where: eq(affiliates.code, code) });
     // Suspended or deactivated affiliates' codes no longer attribute sales.
     if (affiliate && affiliate.status === "active" && affiliate.userId !== buyerUserId) {
@@ -45,6 +52,7 @@ export async function resolveCredit(
     if (coach && partnerCanRefer(coach.userId, buyerUserId) && price.source === "retail") {
       return { source: "referral", partnerId: coach.id, affiliateId: null, attributedCode: coach.referralCode };
     }
+    if ((affiliate?.status === "active" && affiliate.userId === buyerUserId) || (coach && coach.userId === buyerUserId)) break;
   }
   if (refPartnerId && price.source === "retail") {
     const refPartner = await db.query.partners.findFirst({

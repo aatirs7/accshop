@@ -17,7 +17,7 @@ vi.mock("@/lib/db", () => ({ get db() { return h.db; } }));
 vi.mock("@/lib/auth", () => ({ auth: async () => h.session }));
 vi.mock("@/lib/email/resend", () => ({ sendEmail: async () => {}, emailConfigured: () => false }));
 vi.mock("@/lib/push/send", () => ({ sendPushToAdmins: async () => {} }));
-vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true }));
+vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true, cardState: async () => "on" }));
 vi.mock("@/lib/promo-status", () => ({ activePromoCodes: async () => ({}) }));
 vi.mock("@/lib/payments/provider", () => ({
   OrderMovedError: class extends Error {},
@@ -269,10 +269,11 @@ describe("credit, commission and price", () => {
     for (const heard of [...HEARD_FROM.map((x) => x.key), "made up"]) expect(await credit(await buy(who, qty, { ...opts(), heard }))).toEqual(want);
   });
 
-  test("a mistyped code credits nobody, even after a link; an empty one keeps the link's credit", async () => {
-    // Who earns is the owner's decision, so the form only warns about an unknown code.
+  test("a mistyped code leaves the link its credit, and so does an empty one", async () => {
+    // The owner's decision on 2026-12-24. Until then a typo credited nobody.
     const link = { cookies: { acc_aff: "CSAFF" } };
-    expect((await credit(await buy("shopper", 1, { ...link, code: "CSAFX" }))).affiliate).toHaveLength(0);
+    expect((await credit(await buy("shopper", 1, { ...link, code: "CSAFX" }))).affiliate).toHaveLength(1);
+    expect((await credit(await buy("shopper", 1, { code: "CSAFX" }))).affiliate).toHaveLength(0);
     expect((await credit(await buy("shopper", 1, link))).affiliate).toHaveLength(1);
   });
 
