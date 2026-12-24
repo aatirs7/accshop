@@ -1,6 +1,7 @@
 import { availableStock } from "@/lib/inventory/store";
 import Anthropic from "@anthropic-ai/sdk";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { isHeld } from "@/lib/orders/card-fallback";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, not, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { countedBulkSale } from "@/lib/wholesale/counted";
 import {
@@ -186,7 +187,7 @@ const LOOKUPS: Lookup[] = [
           .select({ o: orders, email: users.email, name: users.name })
           .from(orders)
           .innerJoin(users, eq(users.id, orders.userId))
-          .where(and(eq(orders.paymentStatus, "pending"), ne(orders.paymentMethod, "stripe"), real))
+          .where(and(eq(orders.paymentStatus, "pending"), ne(orders.paymentMethod, "stripe"), not(isHeld), real))
           .orderBy(asc(orders.createdAt))
           .limit(50),
         db

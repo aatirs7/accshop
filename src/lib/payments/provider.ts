@@ -10,7 +10,7 @@ import { createStripeCheckout } from "./stripe";
 import { createBlitzCheckout } from "./blitz";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 
 export type PaymentMethod = "stripe" | "zelle" | "blitz" | AppRail;
 
@@ -22,7 +22,12 @@ export interface InitiateOrder {
   totalCents: number;
   productName: string;
   customerEmail: string;
+  /** Card only: which try this is, after earlier ones failed to open a page. */
+  attempt?: number;
 }
+
+/** The order was moved to another way to pay, or got another card page, meanwhile. */
+export class OrderMovedError extends Error {}
 
 interface PaymentProvider {
   id: PaymentMethod;
@@ -68,7 +73,13 @@ const providers: Record<PaymentMethod, PaymentProvider> = {
       // Card checkout: the buyer pays on Blitz's page and comes back to
       // /checkout/blitz/[orderCode], where we check Blitz before trusting it.
       const { url, orderId } = await createBlitzCheckout(order);
-      await db.update(orders).set({ blitzOrderId: orderId }).where(eq(orders.id, order.id));
+      // One order keeps one card page, and none once the buyer chose an app.
+      const [kept] = await db
+        .update(orders)
+        .set({ blitzOrderId: orderId })
+        .where(and(eq(orders.id, order.id), eq(orders.paymentMethod, "blitz"), or(isNull(orders.blitzOrderId), eq(orders.blitzOrderId, orderId))))
+        .returning({ id: orders.id });
+      if (!kept) throw new OrderMovedError(order.orderCode);
       return { redirectUrl: url };
     },
   },

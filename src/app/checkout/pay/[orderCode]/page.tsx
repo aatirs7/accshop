@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { formatMoney } from "@/lib/format";
 import { appRail, isAppRail } from "@/lib/payments/app-rails";
+import { emailConfigured } from "@/lib/email/resend";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Complete your payment" };
@@ -124,13 +125,13 @@ export default async function AppPaymentInstructionsPage({
               {rail.noteLabel}.
             </li>
             <li>
-              3. We confirm manually, usually within a few hours. You&apos;ll
-              get an email the moment it&apos;s confirmed.
+              3. We confirm manually, usually within a few hours.
+              {emailConfigured() && <> You&apos;ll get an email the moment it&apos;s confirmed.</>}
             </li>
           </ol>
 
           <p className="mt-6 text-xs text-muted-foreground">
-            These instructions were also emailed to you. Your order is held for
+            {emailConfigured() ? "These instructions were also emailed to you." : "Save this page so you can come back to it."} Your order is held for
             48 hours.
           </p>
         </div>

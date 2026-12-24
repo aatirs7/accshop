@@ -4,6 +4,7 @@ import { and, desc, eq, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { formatDate, formatMoney } from "@/lib/format";
+import { cardFailureReasons, isHeld } from "@/lib/orders/card-fallback";
 import { pipelineStage } from "@/lib/orders/status";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,11 +27,13 @@ export default async function AdminFailedOrdersPage() {
     where: or(
       eq(orders.paymentStatus, "cancelled"),
       and(eq(orders.paymentStatus, "pending"), eq(orders.paymentMethod, "stripe")),
+      isHeld,
     ),
     with: { user: true, product: true },
     orderBy: desc(orders.createdAt),
     limit: 200,
   });
+  const reasons = await cardFailureReasons(failedOrders.map((o) => o.id));
 
   return (
     <div className="space-y-8">
@@ -38,7 +41,7 @@ export default async function AdminFailedOrdersPage() {
         back={{ href: "/admin/orders", label: "orders" }}
         marker="failed checkouts"
         title="Failed / incomplete checkouts"
-        description="Started checkout but never sent the payment, or it was never confirmed. No money was collected on these."
+        description="Checkouts that did not end in a payment. Some buyers stopped, and for some the card page did not open. The reason is shown when it was saved. No money was collected on these."
       />
       <OrdersTabs />
 
@@ -86,6 +89,11 @@ export default async function AdminFailedOrdersPage() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" data-stage={pipelineStage(o).key}>{pipelineStage(o).label}</Badge>
+                      {(reasons.has(o.id) || (o.paymentMethod === "blitz" && !o.blitzOrderId)) && (
+                        <span className="mt-1 block max-w-64 text-xs whitespace-normal text-muted-foreground">
+                          Card page did not open. {reasons.get(o.id) ?? "No reason was saved."}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatDate(o.createdAt)}

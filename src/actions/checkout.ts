@@ -8,7 +8,7 @@ import { PARTNER_COOKIE, cleanPartnerRef } from "@/lib/partner-ref";
 import { heardFrom } from "@/lib/sources/constants";
 import { SRC_COOKIE } from "@/lib/sources/touch";
 import { insertSourceSafely, sourceAtCheckout } from "@/lib/sources/store";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
@@ -20,8 +20,9 @@ import {
 import { auth } from "@/lib/auth";
 import { resolveUnitPrice } from "@/lib/pricing";
 import { generateOrderCode } from "@/lib/orders/code";
-import { getProvider } from "@/lib/payments/provider";
-import { appRail } from "@/lib/payments/app-rails";
+import { getProvider, OrderMovedError } from "@/lib/payments/provider";
+import { appRail, isAppRail, type AppRail } from "@/lib/payments/app-rails";
+import { cardAttempt, cardNotOpened, fallbackRails, heldOrder, isHeld, type HeldOrder } from "@/lib/orders/card-fallback";
 import { blitzLive } from "@/lib/payments/blitz";
 import { audit } from "@/lib/audit";
 import { formatMoney } from "@/lib/format";
@@ -40,7 +41,15 @@ const checkoutSchema = z.object({
   agreeTerms: z.literal("on"),
 });
 
-export type CheckoutResult = { ok: false; error: string };
+export type CheckoutResult = {
+  ok: false;
+  error: string;
+  /** Set when the order is saved and only the card page failed to open. */
+  held?: HeldOrder;
+};
+
+const CARD_CLOSED = "The card page isn't opening right now. Your order is saved and nothing was charged.";
+const ALREADY_OPEN = "This order is already open somewhere else. Finish there, or start a new order.";
 
 export async function startCheckout(
   _prev: CheckoutResult | null,
@@ -161,8 +170,31 @@ export async function startCheckout(
     heard: price.source === "partner" ? null : heardFrom(formData.get("heardFrom")),
   });
 
-  let order;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Pressing Buy again after the card page failed goes on with the same order.
+  const same = <T,>(col: Parameters<typeof isNull>[0], v: T | null) => (v === null ? isNull(col) : eq(col as never, v as never));
+  const reused =
+    method === "blitz"
+      ? await db.query.orders.findFirst({
+          where: and(
+            isHeld,
+            eq(orders.userId, userId),
+            eq(orders.productId, product.id),
+            eq(orders.quantity, quantity),
+            eq(orders.totalCents, totalCents),
+            eq(orders.source, source),
+            same(orders.variantId, variant?.id ?? null),
+            same(orders.partnerId, partnerId),
+            same(orders.affiliateId, affiliateId),
+            same(orders.referralCode, attributedCode),
+            same(orders.discountCode, appliedPromoCode),
+            gte(orders.createdAt, new Date(Date.now() - 2 * 60 * 60 * 1000)),
+          ),
+          orderBy: desc(orders.createdAt),
+        })
+      : undefined;
+
+  let order = reused;
+  for (let attempt = 0; !order && attempt < 3; attempt++) {
     try {
       order = await db.transaction(async (tx) => {
         const [made] = await tx
@@ -195,30 +227,32 @@ export async function startCheckout(
   }
   if (!order) return { ok: false, error: "Could not create your order. Please try again." };
 
-  await audit({
-    actorUserId: userId,
-    action: "order.created",
-    entityType: "order",
-    entityId: order.id,
-    metadata: {
-      orderCode: order.orderCode,
-      quantity,
-      totalCents,
-      variant: variant?.label ?? null,
-      method,
-      referralCode: attributedCode,
-      promoCode: appliedPromoCode,
-      discountCents,
-    },
-  });
+  if (!reused) {
+    await audit({
+      actorUserId: userId,
+      action: "order.created",
+      entityType: "order",
+      entityId: order.id,
+      metadata: {
+        orderCode: order.orderCode,
+        quantity,
+        totalCents,
+        variant: variant?.label ?? null,
+        method,
+        referralCode: attributedCode,
+        promoCode: appliedPromoCode,
+        discountCents,
+      },
+    });
 
-  // Fires as soon as checkout starts (this site has no separate cart step),
-  // so the admin sees purchase intent even if the buyer doesn't finish paying.
-  await sendPushToAdmins({
-    title: "New checkout started",
-    body: `${quantity}× ${product.name}, ${formatMoney(totalCents)}`,
-    url: `/admin/orders/${order.orderCode}`,
-  });
+    // Fires as soon as checkout starts (this site has no separate cart step),
+    // so the admin sees purchase intent even if the buyer doesn't finish paying.
+    await sendPushToAdmins({
+      title: "New checkout started",
+      body: `${quantity}× ${product.name}, ${formatMoney(totalCents)}`,
+      url: `/admin/orders/${order.orderCode}`,
+    });
+  }
 
   let redirectUrl: string;
   try {
@@ -230,6 +264,7 @@ export async function startCheckout(
       totalCents,
       productName: variant ? `${product.name} (${variant.label})` : product.name,
       customerEmail: email,
+      attempt: reused ? await cardAttempt(order.id) : undefined,
     });
     redirectUrl = initiated.redirectUrl;
     if (initiated.checkoutSessionId) {
@@ -239,7 +274,12 @@ export async function startCheckout(
         .where(eq(orders.id, order.id));
     }
   } catch (err) {
+    if (err instanceof OrderMovedError) return { ok: false, error: ALREADY_OPEN };
     console.error("Payment initiation failed", err);
+    if (method === "blitz") {
+      await cardNotOpened(order, err);
+      return { ok: false, error: CARD_CLOSED, held: heldOrder(order) };
+    }
     await db
       .update(orders)
       .set({ paymentStatus: "cancelled" })
@@ -247,5 +287,69 @@ export async function startCheckout(
     return { ok: false, error: "We couldn't start your order. Please try again." };
   }
 
+  redirect(redirectUrl);
+}
+
+/**
+ * Goes on with an order whose card page did not open: the same order, so a
+ * retry never makes a second one. The code is the key to it, as on the page
+ * with the payment instructions.
+ */
+export async function continueOrder(
+  _prev: CheckoutResult | null,
+  formData: FormData,
+): Promise<CheckoutResult> {
+  const orderCode = String(formData.get("orderCode") ?? "").trim().toUpperCase().slice(0, 40);
+  const choice = String(formData.get("choice") ?? "");
+  const order = orderCode
+    ? await db.query.orders.findFirst({ where: eq(orders.orderCode, orderCode), with: { product: true, user: true } })
+    : undefined;
+  const gone: CheckoutResult = { ok: false, error: "This order can't be continued. Please start a new one." };
+  if (!order) return gone;
+  // Already moved to an app in another tab: show those instructions again.
+  if (order.paymentStatus === "pending" && isAppRail(order.paymentMethod)) redirect(`/checkout/pay/${order.orderCode}`);
+  if (order.paymentStatus !== "pending" || order.paymentMethod !== "blitz") return gone;
+
+  // A card page exists: a second one, or an app, could take the money twice.
+  if (order.blitzOrderId) return { ok: false, error: ALREADY_OPEN };
+
+  if (choice !== "blitz") {
+    if (!fallbackRails().some((r) => r.id === choice)) return { ok: false, error: "Please pick a way to pay.", held: heldOrder(order) };
+    // Only while no card page exists, so one order can never be paid twice.
+    const [moved] = await db
+      .update(orders)
+      .set({ paymentMethod: choice as AppRail })
+      .where(and(eq(orders.id, order.id), isHeld))
+      .returning({ id: orders.id });
+    if (!moved) return { ok: false, error: ALREADY_OPEN };
+    await audit({
+      actorUserId: order.userId,
+      action: "order.payment_method_changed",
+      entityType: "order",
+      entityId: order.id,
+      metadata: { orderCode: order.orderCode, from: "blitz", to: choice, by: "buyer" },
+    });
+  }
+
+  let redirectUrl: string;
+  try {
+    redirectUrl = (
+      await getProvider(choice === "blitz" ? "blitz" : (choice as AppRail)).initiate({
+        id: order.id,
+        orderCode: order.orderCode,
+        quantity: order.quantity,
+        unitPriceCents: order.unitPriceCents,
+        totalCents: order.totalCents,
+        productName: order.variantLabel ? `${order.product.name} (${order.variantLabel})` : order.product.name,
+        customerEmail: order.user.email,
+        attempt: choice === "blitz" ? await cardAttempt(order.id) : undefined,
+      })
+    ).redirectUrl;
+  } catch (err) {
+    if (err instanceof OrderMovedError) return { ok: false, error: ALREADY_OPEN };
+    console.error("Payment initiation failed", err);
+    await cardNotOpened(order, err);
+    return { ok: false, error: CARD_CLOSED, held: heldOrder(order) };
+  }
   redirect(redirectUrl);
 }

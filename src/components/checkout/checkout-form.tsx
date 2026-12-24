@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { checkPromo } from "@/actions/check-promo";
-import { startCheckout, type CheckoutResult } from "@/actions/checkout";
+import { continueOrder, startCheckout, type CheckoutResult } from "@/actions/checkout";
 import { formatMoney } from "@/lib/format";
 import { HEARD_FROM } from "@/lib/sources/constants";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,8 @@ export function CheckoutForm(props: {
   const nextTier = props.partnerTiers
     .filter((t) => t.minQty > quantity)
     .sort((a, b) => a.minQty - b.minQty)[0];
+
+  if (state?.held) return <CardClosed first={state} />;
 
   return (
     <form action={action} className="space-y-6">
@@ -341,7 +343,7 @@ export function CheckoutForm(props: {
         type="submit"
         size="lg"
         disabled={pending || !agreed || !method}
-        className="w-full"
+        className="h-11 w-full"
       >
         {pending
           ? "Preparing your order…"
@@ -349,6 +351,51 @@ export function CheckoutForm(props: {
             ? "Buy now"
             : `Continue to ${selectedMethod?.label ?? "payment"}`}
       </Button>
+    </form>
+  );
+}
+
+/** The order is saved, only the card page did not open. The buyer goes on with the same order. */
+function CardClosed({ first }: { first: CheckoutResult }) {
+  const [state, action, pending] = useActionState<CheckoutResult | null, FormData>(continueOrder, first);
+  const held = state?.held;
+  return (
+    <form action={action} className="space-y-5">
+      <div role="alert" className="space-y-1.5 rounded-lg border border-brand-gold/40 bg-brand-gold/5 p-4">
+        <p className="text-sm">{state?.error}</p>
+        {held && (
+          <p className="text-sm text-muted-foreground">
+            Order <span className="font-mono text-foreground">{held.orderCode}</span>, {formatMoney(held.totalCents)}
+          </p>
+        )}
+      </div>
+      {held ? (
+        <>
+          <input type="hidden" name="orderCode" value={held.orderCode} />
+          {held.methods.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Pay another way</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {held.methods.map((m) => (
+                  <Button key={m.id} type="submit" name="choice" value={m.id} size="lg" disabled={pending} className="h-11 w-full">
+                    {m.label}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                You get a payment link and your order code. Put the code in the note, and we confirm the payment by hand.
+              </p>
+            </div>
+          )}
+          <Button type="submit" name="choice" value="blitz" size="lg" variant="outline" disabled={pending} className="h-11 w-full">
+            {pending ? "One moment…" : "Try the card page again"}
+          </Button>
+        </>
+      ) : (
+        <Button asChild size="lg" className="h-11 w-full">
+          <Link href="/accounts">Start a new order</Link>
+        </Button>
+      )}
     </form>
   );
 }

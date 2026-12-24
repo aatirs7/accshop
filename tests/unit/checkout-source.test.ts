@@ -20,9 +20,12 @@ vi.mock("@/lib/push/send", () => ({ sendPushToAdmins: async () => {} }));
 vi.mock("@/lib/payments/blitz", () => ({ blitzLive: async () => true }));
 vi.mock("@/lib/promo-status", () => ({ activePromoCodes: async () => ({}) }));
 vi.mock("@/lib/payments/provider", () => ({
+  OrderMovedError: class extends Error {},
   getProvider: () => ({
     initiate: async (o: { id: string }) => {
       if (h.payFails) throw new Error("made-up outage");
+      // As the real one does: the order now has its card page.
+      await h.db.update(s.orders).set({ blitzOrderId: `bz-${o.id}` }).where(eq(s.orders.id, o.id));
       return { redirectUrl: `/paid/${o.id}` };
     },
   }),

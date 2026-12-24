@@ -18,6 +18,8 @@ import { CheckoutForm, type PriceTier } from "@/components/checkout/checkout-for
 import { Badge } from "@/components/ui/badge";
 
 export const metadata = { title: "Checkout" };
+// Room for a slow card provider, so its failure is still saved.
+export const maxDuration = 60;
 
 export default async function CheckoutPage({
   params,

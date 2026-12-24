@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/crm/page-header";
 import { OrdersTabs } from "@/components/crm/section-tabs";
+import { isHeld } from "@/lib/orders/card-fallback";
 import { AllOrders } from "./all-orders";
 
 export default async function AdminOrdersPage({
@@ -84,6 +85,7 @@ async function SiteOrderQueue() {
               eq(orders.paymentStatus, "pending"),
               eq(orders.paymentMethod, "stripe"),
             ),
+            isHeld,
           ),
           notDemo,
         ),
