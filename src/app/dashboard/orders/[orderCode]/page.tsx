@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { pipelineStage } from "@/lib/orders/status";
 import { isAppRail, paymentMethodLabel } from "@/lib/payments/app-rails";
 import { env } from "@/lib/env";
+import { orderWindow, windowText } from "@/lib/delivery-window";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StageBadge, WarrantyBadge } from "@/components/dashboard/status-badges";
@@ -52,6 +53,7 @@ export default async function OrderDetailPage({
     orderBy: asc(deliverablesTable.createdAt),
   });
 
+  const eta = orderWindow(order);
   const stage = pipelineStage(order);
   const active = stepIndex(stage.key);
   const cancelled = stage.key === "cancelled" || stage.key === "refunded";
@@ -85,6 +87,12 @@ export default async function OrderDetailPage({
           )}
         </div>
       </div>
+
+      {eta && order.fulfillmentStatus !== "delivered" && !cancelled && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Estimated delivery: {windowText(eta)} after payment.
+        </p>
+      )}
 
       {/* Pipeline */}
       {!cancelled && (

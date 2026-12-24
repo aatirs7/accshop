@@ -24,6 +24,7 @@ import { getProvider, OrderMovedError } from "@/lib/payments/provider";
 import { appRail, isAppRail, type AppRail } from "@/lib/payments/app-rails";
 import { cardAttempt, cardNotOpened, fallbackRails, heldOrder, isHeld, type HeldOrder } from "@/lib/orders/card-fallback";
 import { blitzLive } from "@/lib/payments/blitz";
+import { takePlace } from "@/lib/delivery-window";
 import { audit } from "@/lib/audit";
 import { formatMoney } from "@/lib/format";
 import { sendPushToAdmins } from "@/lib/push/send";
@@ -44,6 +45,8 @@ const checkoutSchema = z.object({
 export type CheckoutResult = {
   ok: false;
   error: string;
+  /** Set when no more orders can be promised right now. Nothing was saved. */
+  full?: boolean;
   /** Set when the order is saved and only the card page failed to open. */
   held?: HeldOrder;
 };
@@ -193,10 +196,12 @@ export async function startCheckout(
         })
       : undefined;
 
-  let order = reused;
+  let order: typeof orders.$inferSelect | null | undefined = reused;
   for (let attempt = 0; !order && attempt < 3; attempt++) {
     try {
       order = await db.transaction(async (tx) => {
+        const eta = await takePlace(tx as never, quantity);
+        if (!eta) return null;
         const [made] = await tx
           .insert(orders)
           .values({
@@ -214,12 +219,15 @@ export async function startCheckout(
             discountCents,
             totalCents,
             paymentMethod: method,
+            etaMinDays: eta.minDays,
+            etaMaxDays: eta.maxDays,
             source,
           })
           .returning();
         await insertSourceSafely(tx, { kind: "order", id: made.id }, saleSource, null);
         return made;
       });
+      if (!order) return { ok: false, full: true, error: "We can't promise a delivery time for this order right now, so we haven't taken it. Nothing was charged." };
       break;
     } catch (err) {
       if (attempt === 2) throw err; // order-code collision is ~1e-9; retry twice

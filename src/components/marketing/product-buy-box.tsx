@@ -12,31 +12,19 @@ export interface BuyVariant {
   priceDeltaCents: number;
 }
 
-const STOCK: Record<
-  string,
-  { label: string; pct: number; tone: string }
-> = {
-  high: { label: "In stock", pct: 72, tone: "bg-brand-success" },
-  low: { label: "Low stock", pct: 34, tone: "bg-brand-warning" },
-  extremely_low: {
-    label: "Extremely Low, few left",
-    pct: 12,
-    tone: "bg-destructive",
-  },
-};
-
 export function ProductBuyBox({
   slug,
   basePriceCents,
   compareAtPriceCents,
-  stockLabel,
+  delivery,
   variants,
   payMethods,
 }: {
   slug: string;
   basePriceCents: number;
   compareAtPriceCents: number | null;
-  stockLabel: string;
+  /** "1 to 5 days", or null when no order can be promised right now. */
+  delivery: string | null;
   variants: BuyVariant[];
   /** Live payment rails, e.g. "PayPal, Venmo, or Cash App". */
   payMethods: string;
@@ -44,7 +32,6 @@ export function ProductBuyBox({
   const [variantId, setVariantId] = useState(variants[0]?.id ?? "");
   const selected = variants.find((v) => v.id === variantId);
   const price = basePriceCents + (selected?.priceDeltaCents ?? 0);
-  const stock = STOCK[stockLabel] ?? STOCK.high;
 
   const checkoutHref = useMemo(() => {
     const qs = variantId ? `?variant=${variantId}` : "";
@@ -65,17 +52,13 @@ export function ProductBuyBox({
         )}
       </div>
 
-      {/* Stock scarcity */}
-      <div className="mt-5">
-        <div className="flex justify-between text-xs">
-          <span className="font-medium">Stock: {stock.label}</span>
-        </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border">
-          <div
-            className={`h-full rounded-full ${stock.tone}`}
-            style={{ width: `${stock.pct}%` }}
-          />
-        </div>
+      <div className="mt-5 rounded-lg border border-border/60 p-3 text-sm">
+        <p className="font-medium">{delivery ? "Available to order" : "Not taking new orders right now"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {delivery
+            ? `Estimated delivery: ${delivery} after payment. We prepare and check your account after you order.`
+            : "Leave your email and we'll write when we can give you a real delivery time."}
+        </p>
       </div>
 
       {/* Variant selector */}
@@ -118,7 +101,7 @@ export function ProductBuyBox({
         size="lg"
         className="mt-6 h-14 w-full rounded-full text-base font-semibold shadow-lg shadow-brand-gold/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-gold/30"
       >
-        <Link href={checkoutHref}>Buy an account</Link>
+        <Link href={checkoutHref}>{delivery ? "Buy an account" : "Ask to be told"}</Link>
       </Button>
       <div className="mt-6">
         <TrustIcons />
@@ -127,7 +110,6 @@ export function ProductBuyBox({
       <div className="gold-hairline my-6" />
       <ul className="space-y-3 text-sm text-muted-foreground">
         <li>✓ Pay with {payMethods}</li>
-        <li>✓ Account emailed to you within 1-5 hours</li>
         <li>✓ 14-day replacement warranty</li>
       </ul>
       <p className="mt-6 text-center text-xs text-muted-foreground">

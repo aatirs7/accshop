@@ -9,6 +9,7 @@ import { TestimonialCard } from "@/components/marketing/testimonial-card";
 import { MarqueeRow } from "@/components/marketing/marquee-row";
 import { ProductGallery } from "@/components/marketing/product-gallery";
 import { activeRailsSentence } from "@/lib/payments/app-rails";
+import { canTake, getDelivery, windowText } from "@/lib/delivery-window";
 import { ProductBuyBox } from "@/components/marketing/product-buy-box";
 
 export default async function ProductPage({
@@ -69,7 +70,7 @@ export default async function ProductPage({
               slug={product.slug}
               basePriceCents={product.retailPriceCents}
               compareAtPriceCents={product.compareAtPriceCents}
-              stockLabel={product.stockLabel}
+              delivery={(await canTake(db, 1)) ? windowText(await getDelivery(db)) : null}
               variants={variants.map((v) => ({
                 id: v.id,
                 label: v.label,

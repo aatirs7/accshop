@@ -16,7 +16,7 @@ export function paymentCopy(card: boolean) {
       refund:
         "Approved refunds are sent back to the card you paid with and typically show up within 5-10 business days, depending on your bank.",
       step: "Check out and pay securely by card. Your order gets a unique tracking code the moment it's placed.",
-      faq: "We take debit and credit cards through our secure checkout. Your account details are emailed to you within 1-5 hours of payment clearing.",
+      faq: "We take debit and credit cards through our secure checkout.",
     };
   }
   return {
@@ -29,6 +29,6 @@ export function paymentCopy(card: boolean) {
     refund:
       "Approved refunds are sent back through the same app you paid with (PayPal or Venmo) and typically show up within 5-10 business days, depending on that app and your bank.",
     step: "Check out and pay with PayPal or Venmo. Your order gets a unique tracking code the moment it's placed, put it in the payment note.",
-    faq: "You can pay with PayPal or Venmo, whichever you prefer. Pick one at checkout and we'll give you the payment link plus your order code to put in the note. Your account details are emailed to you within 1-5 hours of payment clearing.",
+    faq: "You can pay with PayPal or Venmo, whichever you prefer. Pick one at checkout and we'll give you the payment link plus your order code to put in the note.",
   };
 }

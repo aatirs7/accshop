@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { env } from "@/lib/env";
+import { orderWindow, windowText } from "@/lib/delivery-window";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Order status" };
@@ -36,6 +37,8 @@ export default async function CheckoutSuccessPage({
   }
 
   const paid = order.paymentStatus === "paid";
+  const w = orderWindow(order);
+  const eta = w ? ` Estimated delivery: ${windowText(w)} after payment.` : "";
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="max-w-md rounded-2xl border border-brand-gold/40 bg-card/70 p-10 text-center">
@@ -47,8 +50,8 @@ export default async function CheckoutSuccessPage({
         </p>
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
           {paid
-            ? "We're preparing your account now. Your login details will be emailed to you, usually within 1-5 hours."
-            : "Your payment is being confirmed. As soon as it clears, we'll email your account details, usually within 1-5 hours."}
+            ? `We're preparing your account now and will email your login details.${eta}`
+            : `Your payment is being confirmed. Once it clears, we prepare your account and email your login details.${eta}`}
         </p>
         <div className="mt-6 rounded-lg border border-border/60 bg-brand-raised/40 p-4 text-sm">
           <p className="font-medium">Questions about your order?</p>
