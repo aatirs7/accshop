@@ -627,6 +627,8 @@ export const orders = pgTable(
     // The delivery estimate shown when the order was placed. Empty on older orders.
     etaMinDays: integer("eta_min_days"),
     etaMaxDays: integer("eta_max_days"),
+    // The promise in hours, for orders placed since it is given in hours. Empty on orders promised in days.
+    etaHours: integer("eta_hours"),
     paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
@@ -745,6 +747,9 @@ export const bulkInquiries = pgTable("bulk_inquiries", {
   message: text("message"),
   status: inquiryStatus("status").notNull().default("new"),
   createdAt: createdAt(),
+  // Set aside as a test or spam: out of the open list and every count, never deleted.
+  archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
+  archiveNote: text("archive_note"),
 });
 
 export const warrantyClaims = pgTable("warranty_claims", {
@@ -2104,6 +2109,11 @@ export const deliverySettings = pgTable("delivery_settings", {
   id: text("id").primaryKey(),
   minDays: integer("min_days").notNull(),
   maxDays: integer("max_days").notNull(),
+  /** What buyers are promised, in hours from payment. The two day columns above stay for older code. */
+  maxHours: integer("max_hours").notNull().default(24),
+  /** The usual target, shown as a target and never as a promise. */
+  targetMinHours: integer("target_min_hours").notNull().default(1),
+  targetMaxHours: integer("target_max_hours").notNull().default(5),
   /** Null means no limit. */
   capacity: integer("capacity"),
   accepting: boolean("accepting").notNull().default(true),
