@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { OrderClaimForm } from "@/components/marketing/order-claim-form";
 import { publicPage } from "@/lib/seo";
 
 export const metadata = publicPage("/warranty", "Warranty policy", "How the 14-day replacement warranty works, what it covers and what it does not.");
@@ -15,11 +14,11 @@ const sections = [
   },
   {
     title: "How to file a claim",
-    body: "Open your order in the dashboard, select the affected account, and submit a claim with a short description. Claims are reviewed within 24–48 hours. Approved claims receive a replacement account through the same secure delivery pipeline, your warranty continues on the replacement.",
+    body: "Use the form below with your order code and the email on your order, and say what happened. Claims are reviewed within 24 to 48 hours. Approved claims receive a replacement account through the same secure delivery pipeline, your warranty continues on the replacement.",
   },
   {
     title: "Warranty tracking",
-    body: "No guesswork: every order in your dashboard shows a live warranty countdown, so you always know exactly how many days of coverage remain on each account.",
+    body: "Your warranty runs for 14 days from the moment we send your login details. To check an order, type its code on the contact page.",
   },
 ];
 
@@ -52,11 +51,10 @@ export default function WarrantyPage() {
           ))}
         </div>
         <div className="gold-hairline my-12" />
-        <div className="text-center">
-          <Button asChild>
-            <Link href="/dashboard">Check my warranty status</Link>
-          </Button>
-        </div>
+        <section id="claim" className="scroll-mt-24">
+          <h2 className="mb-6 text-center font-display text-2xl text-brand-gold">File a claim</h2>
+          <OrderClaimForm />
+        </section>
       </div>
     </main>
   );

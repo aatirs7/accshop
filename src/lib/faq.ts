@@ -36,7 +36,7 @@ export const FAQS: FaqEntry[] = [
     question: "What does the warranty cover?",
     answer:
       "Every account has a 14-day replacement warranty from delivery. If it's banned, restricted from TikTok Shop Affiliate, or not as described, we replace it. Issues from breaking TikTok's rules or skipping the warmup guide aren't covered.",
-    keywords: ["warranty", "guarantee", "replace", "replacement", "banned", "ban", "refund", "protect", "covered", "coverage", "claim"],
+    keywords: ["warranty", "guarantee", "replace", "replacement", "banned", "ban", "protect", "covered", "coverage", "claim"],
     link: { href: "/warranty", label: "Read the warranty policy" },
   },
   {
@@ -48,7 +48,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "Can I use it for TikTok Shop?",
     answer:
-      "Yes. Every account's TikTok Shop Affiliate eligibility is confirmed before we deliver it. If you want it fully enabled, choose the 'Enable TikTok Shop' option on the product page.",
+      "Yes. Every account's TikTok Shop Affiliate eligibility is confirmed before we deliver it.",
     keywords: ["tiktok shop", "shop", "affiliate", "monetize", "sell", "commission", "eligible", "eligibility"],
   },
   {
@@ -67,7 +67,7 @@ export const FAQS: FaqEntry[] = [
     question: "Can I earn by referring people?",
     answer:
       `Yes! Join the affiliate program free, pick your own code, and earn ${formatMoney(AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS)} for every account sold with it. ACCSHOPP pays you out directly, and you track every sale in your affiliate dashboard.`,
-    keywords: ["affiliate", "refer", "referral", "commission", "earn", "code", "money", "payout"],
+    keywords: ["affiliate", "refer", "referral", "commission", "earn", "make money", "payout", "referral code", "affiliate code"],
     link: { href: "/affiliates", label: "Become an affiliate" },
   },
   {
@@ -76,6 +76,27 @@ export const FAQS: FaqEntry[] = [
       "Yes. Orders of 5 or more accounts get private wholesale pricing based on your volume. Referral commission is separate and only applies when someone you refer buys at the retail price.",
     keywords: ["bulk", "wholesale", "partner", "coach", "mentor", "volume", "quantity", "reseller", "program"],
     link: { href: "/bulk", label: "Ask for wholesale pricing" },
+  },
+  {
+    question: "Where is my order?",
+    answer:
+      "Open the contact page and type your order code. You'll see if it is waiting for payment, being prepared or delivered. If you lost the code, email support@accshopp.com from the address you ordered with.",
+    keywords: ["where is", "where's", "my order", "order status", "track", "tracking", "status", "order code", "not received", "haven't received", "didn't get", "didn't receive", "never got", "never received"],
+    link: { href: "/contact", label: "Check my order" },
+  },
+  {
+    question: "I can't log in",
+    answer:
+      "To follow an order you don't need to sign in here, just your order code. If TikTok doesn't accept the login details we sent, report it on the warranty page or email support@accshopp.com with your order code. Never send your password.",
+    keywords: ["can't log in", "cant log in", "can't login", "cant login", "cannot log in", "cannot login", "can't sign in", "cant sign in", "log in", "sign in", "locked out", "wrong password", "password doesn't work", "password not working"],
+    link: { href: "/warranty#claim", label: "Report a problem" },
+  },
+  {
+    question: "Can I get my money back?",
+    answer:
+      "We replace the account first if something covered by the 14-day warranty goes wrong. The refund policy explains when a refund applies.",
+    keywords: ["money back", "my money", "refund", "refunds", "cancel", "return"],
+    link: { href: "/refund-policy", label: "Read the refund policy" },
   },
   {
     question: "How do I contact support?",
@@ -104,13 +125,14 @@ export const FAQ_FALLBACK =
  * in the user's message; returns the best match, or null for the fallback.
  */
 export function matchFaq(input: string): FaqEntry | null {
-  const text = ` ${input.toLowerCase()} `;
+  // Whole words only, so "ban" is not found in "bank". A phone's curly apostrophe counts as a plain one.
+  const text = ` ${input.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, " ").trim()} `;
   let best: FaqEntry | null = null;
   let bestScore = 0;
   for (const faq of FAQS) {
     let score = 0;
     for (const kw of faq.keywords) {
-      if (text.includes(` ${kw} `) || text.includes(kw)) {
+      if (text.includes(` ${kw} `)) {
         // Longer keyword phrases are stronger signals.
         score += kw.includes(" ") ? 3 : 1;
       }
