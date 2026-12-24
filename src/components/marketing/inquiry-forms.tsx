@@ -88,6 +88,27 @@ export function BulkInquiryForm() {
   );
 }
 
+/** When no delivery time can be promised: an email address instead of an order. */
+export function TellMeForm({ product, quantity = 1, note }: { product: string; quantity?: number; note?: string }) {
+  const [state, action, pending] = useActionState<FormResult | null, FormData>(submitBulkInquiry, null);
+  if (state?.ok) return <SuccessNote>We&apos;ll email you when we can give you a delivery time. Nothing was ordered or charged.</SuccessNote>;
+  return (
+    <form action={action} className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        {note ?? "We aren't taking new orders right now because we can't promise a delivery time."} Leave your email and we&apos;ll write when we can.
+      </p>
+      <input type="hidden" name="quantityInterest" value={`${quantity}, tell me when available`} />
+      <input type="hidden" name="message" value={`Asked to be told when they can order ${product}.`} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" name="name" required />
+        <Field label="Email" name="email" type="email" required />
+      </div>
+      {state && !state.ok && <p className="text-sm text-destructive">{state.error}</p>}
+      <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? "Sending…" : "Tell me when I can order"}</Button>
+    </form>
+  );
+}
+
 export function PartnerApplicationForm() {
   const [state, action, pending] = useActionState<FormResult | null, FormData>(
     submitPartnerApplication,

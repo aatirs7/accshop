@@ -394,15 +394,19 @@ describe("the database itself", () => {
       const keep = { ...user };
       const ids = [partnerId, coachId, productId];
       await seed(old);
-      await old.insert(s.orders).values({ orderCode: "OLD-1", userId: user.shopper.id, productId, quantity: 1, unitPriceCents: 1, totalCents: 1, paymentMethod: "zelle", paymentStatus: "paid", paidAt: new Date() });
+      // Plain SQL with that version's own columns: orders gained the delivery estimate later.
+      await old.execute(sql`insert into orders (id, order_code, user_id, product_id, quantity, unit_price_cents, total_cents, payment_method, payment_status, paid_at) values ('old-1', 'OLD-1', ${user.shopper.id}, ${productId}, 1, 1, 1, 'zelle', 'paid', now())`);
+      const oldOrders = async () => (await old.execute(sql`select to_jsonb(o) - 'eta_min_days' - 'eta_max_days' as o from orders o`)).rows;
       await old.insert(s.bulkSales).values({ coachName: "Old", accounts: 1, revenueCents: 1, profitCents: 1, soldAt: new Date() });
       await old.insert(s.manualOrders).values({ customerName: "Old", amountCents: 1, soldAt: new Date() });
       Object.assign(user, keep);
       [partnerId, coachId, productId] = ids;
-      const all = async () => JSON.stringify([await old.select().from(s.orders), await old.select().from(s.bulkSales), await old.select().from(s.manualOrders), await old.select().from(s.partners), await old.select().from(s.affiliates)]);
+      const all = async () => JSON.stringify([await oldOrders(), await old.select().from(s.bulkSales), await old.select().from(s.manualOrders), await old.select().from(s.partners), await old.select().from(s.affiliates)]);
       const before = await all();
       await migrate(old as never, { migrationsFolder: "drizzle" });
+      expect(before).toContain("OLD-1");
       expect(await all()).toBe(before);
+      expect(await old.select({ min: s.orders.etaMinDays, max: s.orders.etaMaxDays }).from(s.orders)).toEqual([{ min: null, max: null }]);
       expect(await old.$count(s.saleSources)).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });

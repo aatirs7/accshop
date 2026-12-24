@@ -357,11 +357,11 @@ const LOOKUPS: Lookup[] = [
     run: async () => (await topCustomers(MAX_ROWS)).map((c) => ({ customer: c.name || c.email, email: c.email, spend: money(Number(c.ltvCents)), orders: Number(c.orderCount), accounts: Number(c.accountsBought) })),
   },
   {
-    tool: tool("inventory", "Approved accounts in stock waiting to be handed to a buyer, per product, plus the stock label shown on the site.", {}),
+    tool: tool("inventory", "Approved accounts in stock waiting to be handed to a buyer, per product. Buyers never see these numbers.", {}),
     run: async () => {
-      const prods = await db.select({ id: products.id, name: products.name, label: products.stockLabel, active: products.active }).from(products);
+      const prods = await db.select({ id: products.id, name: products.name, active: products.active }).from(products);
       const counts = await db.select({ id: stockAccounts.productId, n: count() }).from(stockAccounts).where(availableStock).groupBy(stockAccounts.productId);
-      return prods.map((p) => ({ product: p.name, in_stock: Number(counts.find((c) => c.id === p.id)?.n ?? 0), site_label: p.label.replace("_", " "), on_sale: p.active }));
+      return prods.map((p) => ({ product: p.name, in_stock: Number(counts.find((c) => c.id === p.id)?.n ?? 0), on_sale: p.active }));
     },
   },
   {

@@ -16,20 +16,20 @@ export const FAQS: FaqEntry[] = [
   {
     question: "How does it work?",
     answer:
-      "Pick an account and check out securely by card. We source it from our vetted supplier network, then email your login details straight to you, usually within 1-5 hours. Every account includes a warmup guide and a 14-day warranty.",
+      "Pick an account and check out securely by card. We source it from our vetted supplier network, then email your login details straight to you. Every account includes a warmup guide and a 14-day warranty.",
     keywords: ["how", "work", "works", "process", "buy", "purchase", "start", "get started"],
     link: { href: "/accounts", label: "Browse accounts" },
   },
   {
     question: "How fast is delivery?",
     answer:
-      "Most accounts are delivered within 1-5 hours. As soon as your payment clears, we email your account login details directly to you.",
+      "We prepare and check your account after your payment clears, then email your login details to you. The current delivery estimate is on the product page and at checkout, before you pay.",
     keywords: ["fast", "delivery", "deliver", "long", "time", "when", "receive", "wait", "how long", "quick", "speed", "email"],
   },
   {
     question: "What payment methods do you accept?",
     answer:
-      "You can pay with PayPal or Venmo, whichever you prefer. Pick one at checkout and we'll give you the payment link plus your order code to put in the note. Your account details are emailed to you within 1-5 hours of payment clearing.",
+      "You can pay with PayPal or Venmo, whichever you prefer. Pick one at checkout and we'll give you the payment link plus your order code to put in the note.",
     keywords: ["pay", "payment", "card", "zelle", "crypto", "paypal", "venmo", "cashapp", "cash app", "method", "checkout", "stripe", "debit", "credit"],
   },
   {
@@ -85,6 +85,13 @@ export const FAQS: FaqEntry[] = [
     link: { href: "/contact", label: "Contact support" },
   },
 ];
+
+/** The delivery answer with the estimate the shop shows right now. */
+export function withDeliveryAnswer(faq: FaqEntry, estimate: string): FaqEntry {
+  return faq.question === "How fast is delivery?"
+    ? { ...faq, answer: `The current estimate is ${estimate} after payment. We prepare and check your account first, then email your login details to you.` }
+    : faq;
+}
 
 export const FAQ_GREETING =
   "Hi! I'm the ACCSHOPP assistant. Ask me about delivery, payments, warranty, or bulk pricing, or tap a question below.";

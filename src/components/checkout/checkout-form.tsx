@@ -6,6 +6,7 @@ import { checkPromo } from "@/actions/check-promo";
 import { continueOrder, startCheckout, type CheckoutResult } from "@/actions/checkout";
 import { formatMoney } from "@/lib/format";
 import { HEARD_FROM } from "@/lib/sources/constants";
+import { TellMeForm } from "@/components/marketing/inquiry-forms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +40,8 @@ export function CheckoutForm(props: {
   initialVariantId: string | null;
   initialReferralCode: string | null;
   methods: CheckoutMethod[];
+  /** The delivery estimate, "1 to 5 days". */
+  delivery: string;
 }) {
   const [quantity, setQuantity] = useState(1);
   const [variantId, setVariantId] = useState(props.initialVariantId ?? "");
@@ -97,6 +100,7 @@ export function CheckoutForm(props: {
     .filter((t) => t.minQty > quantity)
     .sort((a, b) => a.minQty - b.minQty)[0];
 
+  if (state?.full) return <TellMeForm product="this account" quantity={quantity} note={state.error} />;
   if (state?.held) return <CardClosed first={state} />;
 
   return (
@@ -271,7 +275,8 @@ export function CheckoutForm(props: {
         </p>
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">Estimated delivery:</span>{" "}
-          your account details are emailed to you within 1-5 hours of payment.
+          {props.delivery} after payment. We prepare and check your account
+          after you order. This is an estimate, not a guarantee.
         </p>
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">

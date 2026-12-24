@@ -3,6 +3,7 @@ import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { products, testimonials } from "@/lib/db/schema";
+import { getDelivery, windowText } from "@/lib/delivery-window";
 import { socialProof } from "@/lib/db/queries/public";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,7 @@ import { AccountExamples } from "@/components/marketing/account-examples";
 import { TestimonialsCarousel } from "@/components/marketing/testimonials-carousel";
 
 export default async function HomePage() {
-  const [catalog, featured, proof] = await Promise.all([
+  const [catalog, featured, proof, delivery] = await Promise.all([
     db.query.products.findMany({
       where: eq(products.active, true),
       orderBy: asc(products.sort),
@@ -27,6 +28,7 @@ export default async function HomePage() {
       limit: 8,
     }),
     socialProof(),
+    getDelivery(db),
   ]);
   const flagship = catalog[0];
 
@@ -46,7 +48,7 @@ export default async function HomePage() {
             <em className="text-brand-gold">ready to earn.</em>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground text-balance">
-            100K+ follower accounts sourced for low ban risk, delivered fast,
+            100K+ follower accounts sourced for low ban risk
             and backed by a 14-day replacement warranty on every order.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
@@ -72,7 +74,7 @@ export default async function HomePage() {
             {[
               ["100K+", "followers per account"],
               ["14-day", "replacement warranty"],
-              ["1-5 hrs", "average delivery"],
+              [windowText(delivery), "estimated delivery"],
             ].map(([stat, label]) => (
               <div key={label}>
                 <dt className="font-display text-2xl text-brand-gold sm:text-3xl">

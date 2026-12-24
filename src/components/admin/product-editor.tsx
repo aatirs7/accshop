@@ -40,7 +40,6 @@ export interface EditorProduct {
   retailPriceCents: number;
   costCents: number;
   compareAtPriceCents: number | null;
-  stockLabel: string;
   screenshotUrl: string | null;
   featured: boolean;
   active: boolean;
@@ -107,19 +106,6 @@ export function ProductEditor({ product }: { product: EditorProduct }) {
               }
               className="mt-1"
             />
-          </div>
-          <div>
-            <Label className="text-xs" htmlFor="stockLabel">Stock label</Label>
-            <select
-              id="stockLabel"
-              name="stockLabel"
-              defaultValue={product.stockLabel}
-              className="mt-1 block h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
-            >
-              <option className="bg-card" value="high">High</option>
-              <option className="bg-card" value="low">Low</option>
-              <option className="bg-card" value="extremely_low">Extremely Low</option>
-            </select>
           </div>
           <div>
             <Label className="text-xs" htmlFor="screenshotUrl">Card image URL</Label>

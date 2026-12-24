@@ -7,6 +7,7 @@ import {
   FAQ_FALLBACK,
   FAQ_GREETING,
   matchFaq,
+  withDeliveryAnswer,
   withPaymentAnswer,
   type FaqEntry,
 } from "@/lib/faq";
@@ -19,7 +20,7 @@ interface Message {
   link?: FaqEntry["link"];
 }
 
-export function FaqChat({ paymentAnswer }: { paymentAnswer: string }) {
+export function FaqChat({ paymentAnswer, deliveryEstimate }: { paymentAnswer: string; deliveryEstimate: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([
@@ -36,7 +37,7 @@ export function FaqChat({ paymentAnswer }: { paymentAnswer: string }) {
 
   function ask(text: string, matchedFaq?: FaqEntry) {
     const found = matchedFaq ?? matchFaq(text);
-    const faq = found ? withPaymentAnswer(found, paymentAnswer) : null;
+    const faq = found ? withDeliveryAnswer(withPaymentAnswer(found, paymentAnswer), deliveryEstimate) : null;
     setMessages((m) => [
       ...m,
       { role: "user", text },

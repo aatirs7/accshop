@@ -624,6 +624,9 @@ export const orders = pgTable(
     blitzOrderId: text("blitz_order_id").unique(),
     source: orderSource("source").notNull().default("retail"),
     adminNotes: text("admin_notes"),
+    // The delivery estimate shown when the order was placed. Empty on older orders.
+    etaMinDays: integer("eta_min_days"),
+    etaMaxDays: integer("eta_max_days"),
     paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
@@ -2095,6 +2098,18 @@ export const stockThresholds = pgTable("stock_thresholds", {
 // ---------------------------------------------------------------------------
 // Purchasing connector: the owner's own assistant (src/lib/connector)
 // ---------------------------------------------------------------------------
+
+/** The delivery estimate buyers see and how many units may wait at once. One row, id "main"; no row means the default. */
+export const deliverySettings = pgTable("delivery_settings", {
+  id: text("id").primaryKey(),
+  minDays: integer("min_days").notNull(),
+  maxDays: integer("max_days").notNull(),
+  /** Null means no limit. */
+  capacity: integer("capacity"),
+  accepting: boolean("accepting").notNull().default(true),
+  updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
 
 /** One row, id "main". No row means off, which is how it starts. */
 export const connectorSettings = pgTable("connector_settings", {

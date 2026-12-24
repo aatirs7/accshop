@@ -14,6 +14,8 @@ import { auth } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
 import { blitzLive } from "@/lib/payments/blitz";
 import { activeAppRails } from "@/lib/payments/app-rails";
+import { canTake, getDelivery, windowText } from "@/lib/delivery-window";
+import { TellMeForm } from "@/components/marketing/inquiry-forms";
 import { CheckoutForm, type PriceTier } from "@/components/checkout/checkout-form";
 import { Badge } from "@/components/ui/badge";
 
@@ -69,6 +71,8 @@ export default async function CheckoutPage({
     }
   }
 
+  const [open, delivery] = await Promise.all([canTake(db, 1), getDelivery(db)]);
+
   return (
     <main className="bg-atmosphere min-h-screen">
       <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
@@ -99,7 +103,7 @@ export default async function CheckoutPage({
             )}
           </div>
           <div className="gold-hairline my-6" />
-          <CheckoutForm
+          {!open ? <TellMeForm product={product.name} /> : <CheckoutForm
             productSlug={product.slug}
             retailUnitCents={product.retailPriceCents}
             partnerTiers={partnerTiers}
@@ -118,16 +122,17 @@ export default async function CheckoutPage({
               null
             }
             initialReferralCode={cleanAffCode(code) ?? linkCode ?? ((ref ?? "").toUpperCase() || null)}
+            delivery={windowText(delivery)}
             methods={
               (await blitzLive())
                 ? [{ id: "blitz", label: "Card" }]
                 : activeAppRails().map((r) => ({ id: r.id, label: r.label }))
             }
-          />
+          />}
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Your account details are emailed to you within 1-5 hours of
-          payment, plus a 14-day replacement-first warranty. See our{" "}
+          We email your account details once your account is prepared and
+          checked, with a 14-day replacement-first warranty. See our{" "}
           <Link href="/warranty" className="underline">
             warranty policy
           </Link>

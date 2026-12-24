@@ -1,7 +1,7 @@
 const items = [
   { icon: "🔒", label: "Secure Checkout" },
-  { icon: "⚡", label: "1-5hr Delivery" },
-  { icon: "💬", label: "24/7 Support" },
+  { icon: "🛡️", label: "14-Day Warranty" },
+  { icon: "✉️", label: "Email Support" },
 ];
 
 /** Compact reassurance row shown under the Add to Cart / Buy button. */
