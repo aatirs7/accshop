@@ -158,6 +158,7 @@ export async function clearBlitzSecrets(updatedBy: string): Promise<void> {
 export class BlitzError extends Error {
   constructor(message: string, public status: number) {
     super(message);
+    this.name = "BlitzError";
   }
 }
 
@@ -176,6 +177,8 @@ async function blitzFetch<T>(cfg: BlitzConfig, path: string, init: RequestInit =
       ...(init.headers ?? {}),
     },
     cache: "no-store",
+    // A provider that hangs must not leave a buyer on a spinning button.
+    signal: AbortSignal.timeout(15_000),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -189,8 +192,9 @@ async function blitzFetch<T>(cfg: BlitzConfig, path: string, init: RequestInit =
 /**
  * One Blitz checkout for one order. The idempotency key is the order code and
  * total, so a retry returns the same Blitz order instead of making a second.
+ * `attempt` (2, 3, ...) changes the key after a failed try, when no page exists.
  */
-export async function createBlitzCheckout(order: { orderCode: string; totalCents: number }): Promise<{ url: string; orderId: string }> {
+export async function createBlitzCheckout(order: { orderCode: string; totalCents: number; attempt?: number }): Promise<{ url: string; orderId: string }> {
   const cfg = await blitzConfig();
   if (!cfg) throw new BlitzError("Blitz is not connected", 0);
   if (!Number.isInteger(order.totalCents) || order.totalCents <= 0) throw new BlitzError("Bad amount", 0);
@@ -208,7 +212,9 @@ export async function createBlitzCheckout(order: { orderCode: string; totalCents
         // The chosen processor keeps the original key so a retry reuses the
         // same Blitz order; the fallback gets its own so Blitz doesn't hand
         // back the refused one.
-        idempotencyKey: `${order.orderCode.replace(/[^A-Z0-9]/gi, "")}a${order.totalCents}${provider === primary ? "" : `p${provider[0]}`}`,
+        idempotencyKey: `${order.orderCode.replace(/[^A-Z0-9]/gi, "")}a${order.totalCents}${provider === primary ? "" : `p${provider[0]}`}${
+          order.attempt && order.attempt > 1 ? `n${order.attempt}` : ""
+        }`,
       }),
     });
   let r: { orderId?: string; redirectUrl?: string };

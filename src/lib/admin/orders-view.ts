@@ -79,9 +79,11 @@ export function linkStatus(status: WholesaleStatus, reviewOpen: boolean): { grou
 }
 
 /** Site orders: app payments still to confirm need a look; card checkouts that never paid live on Failed checkouts. */
-export function siteStatus(o: { paymentStatus: string; paymentMethod: string }): { group: StatusGroup; label: string } | null {
+export function siteStatus(o: { paymentStatus: string; paymentMethod: string; blitzOrderId?: string | null }): { group: StatusGroup; label: string } | null {
   if (o.paymentStatus === "paid") return { group: "paid", label: "Paid" };
   if (o.paymentStatus === "refunded") return { group: "closed", label: "Refunded" };
+  // No card page ever opened, so there is no payment to confirm.
+  if (o.paymentStatus === "pending" && o.paymentMethod === "blitz" && o.blitzOrderId === null) return null;
   if (o.paymentStatus === "pending" && o.paymentMethod !== "stripe") return { group: "review", label: "Payment to confirm" };
   return null;
 }

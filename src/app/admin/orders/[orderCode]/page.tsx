@@ -1,3 +1,4 @@
+import { cardFailureReasons } from "@/lib/orders/card-fallback";
 import { requireAdminPage } from "@/lib/auth-helpers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -88,6 +89,10 @@ export default async function AdminOrderDetailPage({
     order.paymentStatus === "paid" ? availableStockOptions(db) : Promise.resolve([]),
   ]);
   const stockOptions = stockOptionLabels(stockRows);
+  const cardClosed =
+    order.paymentMethod === "blitz" && !order.blitzOrderId && order.paymentStatus !== "paid"
+      ? ((await cardFailureReasons([order.id])).get(order.id) ?? "No reason was saved.")
+      : null;
   const perAccount = perAccountWarranty(order.createdAt);
   // Actual-cost profit for orders from release 2 on (test and demo buyers are left out).
   const finance = perAccount ? (await retailOrderFinance(db, [order.id])).get(order.id) ?? null : null;
@@ -190,7 +195,12 @@ export default async function AdminOrderDetailPage({
           <CardTitle className="text-base">Actions</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          {order.paymentMethod === "blitz" && order.paymentStatus !== "paid" && (
+          {cardClosed && (
+            <p className="w-full text-sm text-muted-foreground">
+              The card page did not open for this order, so nothing was paid. {cardClosed}
+            </p>
+          )}
+          {order.paymentMethod === "blitz" && order.blitzOrderId && order.paymentStatus !== "paid" && (
             <>
               <p className="w-full text-sm text-muted-foreground">
                 Card order. It marks itself paid when Blitz confirms the payment, usually within a minute or two.
