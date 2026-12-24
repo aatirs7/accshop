@@ -104,6 +104,7 @@ function appRailProviders(): Record<AppRail, PaymentProvider> {
       try {
         await sendEmail({
           kind: "order",
+          once: `order-pay/${order.id}/${id}`,
           to: order.customerEmail,
           subject: `Complete your order ${order.orderCode} via ${rail.label}`,
           react: AppPaymentInstructionsEmail({

@@ -48,6 +48,15 @@ describe("each kind of email has its own switch", () => {
     for (const kind of ["welcome_offer", "sign_in", "login_details"] as const) expect(await m.sendEmail({ ...mail, kind })).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
   });
+  test("how to pay goes out once per order and payment app, also when the step is repeated", async () => {
+    await load({ PORTAL_RESEND_API_KEY: fakeKey, EMAIL_FROM: from, EMAIL_KINDS: "order,ready" });
+    const { getProvider } = await import("@/lib/payments/provider");
+    const order = { id: "o1", orderCode: "ACC-TEST1", totalCents: 55000, customerEmail: mail.to } as never;
+    await getProvider("paypal").initiate(order);
+    await getProvider("paypal").initiate(order);
+    await getProvider("venmo").initiate(order);
+    expect(send.mock.calls.map((c) => c[1])).toEqual(["paypal", "paypal", "venmo"].map((app) => ({ idempotencyKey: `order-pay/o1/${app}` })));
+  });
   test("the provider's shared test address can't serve buyers", async () => {
     const m = await load({ RESEND_API_KEY: fakeKey, EMAIL_FROM: "Shop <onboarding@resend.dev>", EMAIL_KINDS: "order" });
     expect(m.emailConfigured("order")).toBe(false);
