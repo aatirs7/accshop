@@ -269,16 +269,11 @@ describe("credit, commission and price", () => {
     for (const heard of [...HEARD_FROM.map((x) => x.key), "made up"]) expect(await credit(await buy(who, qty, { ...opts(), heard }))).toEqual(want);
   });
 
-  test("a mistyped code keeps the credit of the link the buyer came through, once", async () => {
+  test("a mistyped code credits nobody, even after a link; an empty one keeps the link's credit", async () => {
+    // Who earns is the owner's decision, so the form only warns about an unknown code.
     const link = { cookies: { acc_aff: "CSAFF" } };
-    const want = await credit(await buy("shopper", 1, link));
-    const typo = await buy("shopper", 1, { ...link, code: "CSAFX" });
-    expect(await credit(typo)).toEqual(want);
-    expect(want.affiliate).toHaveLength(1);
-    // It is recorded as the link it was, not as something the buyer typed.
-    expect((await short(typo.id))[2]).toBe("tracked_link");
-    // With no link behind it, a mistyped code credits nobody, as before.
-    expect((await credit(await buy("shopper", 1, { code: "CSAFX" }))).affiliate).toHaveLength(0);
+    expect((await credit(await buy("shopper", 1, { ...link, code: "CSAFX" }))).affiliate).toHaveLength(0);
+    expect((await credit(await buy("shopper", 1, link))).affiliate).toHaveLength(1);
   });
 
   test("a real typed code still wins over a link, and your own code never falls back to someone else's link", async () => {

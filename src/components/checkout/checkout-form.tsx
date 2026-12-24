@@ -220,7 +220,7 @@ export function CheckoutForm(props: {
         />
         {referralUnknown && (
           <p id="referral-note" className="text-xs text-destructive" role="status">
-            We don&apos;t know that referral code. Check the spelling, or leave it empty. You can still order.
+            We don&apos;t know that referral code. Check the spelling or clear it. You can still order.
           </p>
         )}
       </div>

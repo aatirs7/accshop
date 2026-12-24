@@ -4,7 +4,6 @@ import { resolveCredit } from "@/lib/orders/credit";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AFF_COOKIE, cleanAffCode } from "@/lib/affiliate-ref";
-import { isReferralCode } from "@/lib/orders/credit-code";
 import { PARTNER_COOKIE, cleanPartnerRef } from "@/lib/partner-ref";
 import { heardFrom } from "@/lib/sources/constants";
 import { SRC_COOKIE } from "@/lib/sources/touch";
@@ -127,13 +126,11 @@ export async function startCheckout(
   // arrived through, so a forgotten code no longer costs the affiliate.
   const typedCode = (referralCode ?? "").trim().toUpperCase();
   const jar = await cookies();
-  const linkCode = cleanAffCode(jar.get(AFF_COOKIE)?.value);
-  // A mistyped code belongs to nobody, so it must not cost the affiliate whose link brought the buyer.
-  const typedCounts = await isReferralCode(db, typedCode);
+  const linkCode = typedCode ? null : cleanAffCode(jar.get(AFF_COOKIE)?.value);
   const { source, partnerId, affiliateId, attributedCode } = await resolveCredit(db, {
     price,
     buyerUserId: userId,
-    code: (typedCounts ? typedCode : linkCode) || "",
+    code: typedCode || linkCode || "",
     // The partner link the buyer came through, kept in a cookie because the shop pages drop ?ref=.
     refPartnerId: cleanPartnerRef(ref) ?? cleanPartnerRef(jar.get(PARTNER_COOKIE)?.value),
   });
