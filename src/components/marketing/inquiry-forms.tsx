@@ -41,6 +41,15 @@ function Field({
   );
 }
 
+/** People never see or reach this field. */
+function BotTrap() {
+  return (
+    <div className="hidden" aria-hidden="true">
+      <input name="website" type="text" tabIndex={-1} autoComplete="off" aria-label="Leave this empty" />
+    </div>
+  );
+}
+
 function SuccessNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/5 p-6 text-center">
@@ -58,7 +67,7 @@ export function BulkInquiryForm() {
   if (state?.ok) {
     return (
       <SuccessNote>
-        We&apos;ll get back to you within 24 hours with volume pricing.
+        We&apos;ll reply with private pricing for your volume.
       </SuccessNote>
     );
   }
@@ -67,22 +76,21 @@ export function BulkInquiryForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" name="name" required />
         <Field label="Email" name="email" type="email" required />
-        <Field label="Company / program" name="company" />
-        <Field
-          label="Accounts needed"
-          name="quantityInterest"
-          placeholder="e.g. 10–20 per week"
-        />
+        <Field label="Company or program" name="company" />
+        <Field label="How many accounts (5 or more)" name="quantityInterest" required placeholder="e.g. 5 now, or 10 a week" />
+        <Field label="When do you need them?" name="timing" placeholder="e.g. this month" />
+        <Field label="Best way to reach you" name="contactBy" placeholder="Email, or a number or handle" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="message">Anything else?</Label>
         <Textarea id="message" name="message" rows={4} />
       </div>
+      <BotTrap />
       {state && !state.ok && (
-        <p className="text-sm text-destructive">{state.error}</p>
+        <p className="text-sm text-destructive" role="alert">{state.error}</p>
       )}
-      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? "Sending…" : "Request bulk pricing"}
+      <Button type="submit" disabled={pending} className="h-11 w-full sm:w-auto">
+        {pending ? "Sending…" : "Ask for wholesale pricing"}
       </Button>
     </form>
   );
@@ -103,7 +111,8 @@ export function TellMeForm({ product, quantity = 1, note }: { product: string; q
         <Field label="Name" name="name" required />
         <Field label="Email" name="email" type="email" required />
       </div>
-      {state && !state.ok && <p className="text-sm text-destructive">{state.error}</p>}
+      <BotTrap />
+      {state && !state.ok && <p className="text-sm text-destructive" role="alert">{state.error}</p>}
       <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? "Sending…" : "Tell me when I can order"}</Button>
     </form>
   );

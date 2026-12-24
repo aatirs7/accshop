@@ -1,7 +1,7 @@
-export function StatPills({ accountsSold }: { accountsSold: number }) {
+export function StatPills() {
   const pills = [
-    { label: `${accountsSold.toLocaleString()}+ buyers`, icon: "✦" },
-    { label: "100% organic followers", icon: "★" },
+    { label: "100K+ followers", icon: "✦" },
+    { label: "Checked before delivery", icon: "★" },
     { label: "14-day warranty", icon: "✓" },
   ];
   return (

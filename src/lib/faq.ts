@@ -40,9 +40,9 @@ export const FAQS: FaqEntry[] = [
     link: { href: "/warranty", label: "Read the warranty policy" },
   },
   {
-    question: "Are the accounts safe / low ban risk?",
+    question: "Can an account get banned?",
     answer:
-      "Yes. Accounts are aged, warmed, and sourced for low ban risk, with 100% organic followers (no bots). Follow the included warmup guide before posting to keep your account and warranty healthy.",
+      "TikTok decides that, so nobody can promise it won't happen. We check each account before delivery and include a warmup guide. If an account is banned within 14 days of delivery and the guide and TikTok's rules were followed, the warranty replaces it.",
     keywords: ["safe", "ban", "risk", "bot", "bots", "organic", "real", "followers", "quality", "legit", "safety", "secure"],
   },
   {
@@ -73,14 +73,14 @@ export const FAQS: FaqEntry[] = [
   {
     question: "Do you offer bulk or partner pricing?",
     answer:
-      "Yes. Coaches and programs ordering 10+ accounts get wholesale pricing plus referral commissions through our partner program. It's application-only.",
+      "Yes. Orders of 5 or more accounts get private wholesale pricing based on your volume. Referral commission is separate and only applies when someone you refer buys at the retail price.",
     keywords: ["bulk", "wholesale", "partner", "coach", "mentor", "volume", "quantity", "reseller", "program"],
-    link: { href: "/partners", label: "See the partner program" },
+    link: { href: "/bulk", label: "Ask for wholesale pricing" },
   },
   {
     question: "How do I contact support?",
     answer:
-      "Email aashirsiddiqui13@gmail.com anytime with your order code and we'll help, whether it's a question before buying, delivery, or a warranty claim.",
+      "Email support@accshopp.com with your order code and we'll help, whether it's a question before buying, delivery, or a warranty claim.",
     keywords: ["contact", "support", "help", "reach", "email", "talk", "human", "message", "question", "warranty"],
     link: { href: "/contact", label: "Contact support" },
   },

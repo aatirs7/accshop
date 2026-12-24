@@ -4,7 +4,6 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { products, testimonials } from "@/lib/db/schema";
 import { getDelivery, windowText } from "@/lib/delivery-window";
-import { socialProof } from "@/lib/db/queries/public";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProcessSteps } from "@/components/marketing/process-steps";
@@ -17,7 +16,7 @@ import { AccountExamples } from "@/components/marketing/account-examples";
 import { TestimonialsCarousel } from "@/components/marketing/testimonials-carousel";
 
 export default async function HomePage() {
-  const [catalog, featured, proof, delivery] = await Promise.all([
+  const [catalog, featured, delivery] = await Promise.all([
     db.query.products.findMany({
       where: eq(products.active, true),
       orderBy: asc(products.sort),
@@ -27,7 +26,6 @@ export default async function HomePage() {
       orderBy: desc(testimonials.createdAt),
       limit: 8,
     }),
-    socialProof(),
     getDelivery(db),
   ]);
   const flagship = catalog[0];
@@ -41,15 +39,14 @@ export default async function HomePage() {
             variant="outline"
             className="border-brand-gold/40 text-brand-gold"
           >
-            Trusted by TikTok Shop mentors &amp; their students
+            For TikTok Shop affiliates, coaches and teams
           </Badge>
           <h1 className="mt-6 max-w-3xl font-display text-5xl font-medium leading-[1.05] text-balance sm:text-7xl">
             Established TikTok Affiliate accounts,{" "}
             <em className="text-brand-gold">ready to earn.</em>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground text-balance">
-            100K+ follower accounts sourced for low ban risk
-            and backed by a 14-day replacement warranty on every order.
+            Accounts with 100K+ followers, checked before delivery and backed by a 14-day replacement warranty on every order.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Button
@@ -62,12 +59,12 @@ export default async function HomePage() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="rounded-full">
-              <Link href="/partners">Buying for your students?</Link>
+              <Link href="/bulk">Wholesale for coaches and teams, 5+ accounts</Link>
             </Button>
           </div>
           {/* Trust-stat pills */}
           <div className="mt-10">
-            <StatPills accountsSold={proof.accountsSold} />
+            <StatPills />
           </div>
           {/* Trust bar */}
           <dl className="mt-14 grid w-full max-w-2xl grid-cols-3 gap-6 border-t border-border/60 pt-8">
@@ -97,7 +94,7 @@ export default async function HomePage() {
       {/* Account benefits */}
       <BenefitGrid />
 
-      {/* Risk-free guarantee */}
+      {/* Warranty */}
       <GuaranteeBanner />
 
       {/* Testimonials carousel */}
@@ -149,16 +146,16 @@ export default async function HomePage() {
               Supply your whole mentorship program
             </h2>
             <p className="mt-4 leading-relaxed text-muted-foreground text-balance">
-              Wholesale pricing from 10 accounts, referral commissions when your
-              students buy direct, and a dedicated pipeline for weekly bulk
-              orders. Applications reviewed personally.
+              Private wholesale pricing from 5 accounts. If your students buy
+              direct instead, the partner program pays referral commission on
+              eligible retail orders.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Button asChild>
-                <Link href="/partners">Apply for partner pricing</Link>
+                <Link href="/bulk">Ask for wholesale pricing</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/bulk">One-off bulk order</Link>
+                <Link href="/partners">Partner program</Link>
               </Button>
             </div>
           </div>

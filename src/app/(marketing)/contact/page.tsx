@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -16,8 +17,7 @@ export default function ContactPage() {
             Talk to a human
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground text-balance">
-            Questions before you buy, order support, or warranty help, we
-            answer fast.
+            Questions before you buy, order support, or warranty help.
           </p>
         </div>
         <div className="mt-12 grid gap-6 sm:grid-cols-2">
@@ -40,23 +40,26 @@ export default function ContactPage() {
           <Card>
             <CardHeader>
               <CardTitle className="font-display text-xl">
-                Bulk &amp; partner inquiries
+                Wholesale &amp; partners
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-muted-foreground">
               <p>
-                Buying for a mentorship program or need 10+ accounts? Use the
-                bulk form and we&apos;ll reply within 24 hours.
+                Buying for a mentorship program or need 5 or more accounts?
+                Tell us your volume and we&apos;ll reply with private pricing.
               </p>
               <Button asChild variant="outline">
-                <Link href="/bulk">Bulk inquiry</Link>
+                <Link href="/bulk">Ask for wholesale pricing</Link>
               </Button>
             </CardContent>
           </Card>
         </div>
         <p className="mt-10 text-center text-sm text-muted-foreground">
-          You can also reply to any ACCSHOPP email, replies land directly in
-          our inbox.
+          Or email{" "}
+          <a href={`mailto:${env.SUPPORT_EMAIL}`} className="text-brand-gold underline">
+            {env.SUPPORT_EMAIL}
+          </a>
+          . Include your order code if you have one, and never send a password.
         </p>
       </div>
     </main>

@@ -7,7 +7,7 @@ const steps = (payStep: string) => [
   {
     n: "02",
     title: "We source & verify",
-    body: "Your account is pulled from our vetted supplier network and checked for follower quality and affiliate eligibility.",
+    body: "Your account is pulled from our vetted supplier network and checked: the login works and affiliate access is confirmed.",
   },
   {
     n: "03",

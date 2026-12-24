@@ -1,17 +1,17 @@
 const ICONS = ["✦", "✓", "★", "⚡", "◆", "✷"];
 
 /**
- * Auto-scrolling marquee under the header on every page. The account count is
- * real (paid orders + configured baseline); the rest are static trust lines.
+ * Auto-scrolling marquee under the header on every page: plain facts about
+ * every order, nothing that needs proof we don't have.
  */
-export function TrustTicker({ accountsSold }: { accountsSold: number }) {
+export function TrustTicker() {
   const items = [
-    `Loved by ${accountsSold.toLocaleString()}+ buyers`,
-    "100% Organic Followers - No Bots",
-    "TikTok Shop Ready",
+    "100K+ Follower Accounts",
+    "Checked Before Delivery",
+    "Affiliate Access Confirmed",
     "Full Account Ownership",
     "14-Day Warranty on Every Account",
-    "New Accounts Restocked Weekly",
+    "Wholesale From 5 Accounts",
   ];
   // Duplicated so the -50% translate loops seamlessly.
   const loop = [...items, ...items];

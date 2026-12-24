@@ -38,7 +38,7 @@ export default async function AccountsPage() {
             Available accounts
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground text-balance">
-            Every account is affiliate-eligible, sourced for low ban risk, and
+            Every account is affiliate-eligible, checked before delivery, and
             covered by our 14-day replacement warranty.
           </p>
         </div>
@@ -79,7 +79,7 @@ export default async function AccountsPage() {
                 </p>
                 <ul className="space-y-2 text-sm">
                   {[
-                    `${p.followerMin.toLocaleString()}+ real followers`,
+                    `${p.followerMin.toLocaleString()}+ followers`,
                     "TikTok Shop Affiliate eligible",
                     "Encrypted credential delivery",
                     "Warmup guide included",
@@ -100,7 +100,7 @@ export default async function AccountsPage() {
         </div>
 
         <div className="mt-16 rounded-2xl border border-border/60 bg-card/50 p-8 text-center">
-          <h2 className="font-display text-2xl">Need 10+ accounts?</h2>
+          <h2 className="font-display text-2xl">Need 5 or more accounts?</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             Mentors and programs get wholesale pricing with a dedicated weekly
             pipeline.
