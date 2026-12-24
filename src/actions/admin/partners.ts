@@ -130,6 +130,7 @@ export async function approveApplication(
   });
 
   await sendEmail({
+    kind: "partner",
     to: email,
     subject: "You're approved, ACCSHOPP Partner Program",
     react: AdminNotifyEmail({

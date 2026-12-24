@@ -75,6 +75,7 @@ export async function resolveClaim(
   });
 
   await sendEmail({
+    kind: "claim",
     to: claim.user.email,
     subject: `Warranty claim update, ${claim.order.orderCode}`,
     react: WarrantyClaimUpdateEmail({

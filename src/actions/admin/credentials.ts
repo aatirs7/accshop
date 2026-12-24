@@ -38,7 +38,7 @@ export async function emailAccountToCustomer(
   if (order.paymentStatus !== "paid") {
     return { ok: false, error: "Order isn't paid yet." };
   }
-  if (env.NODE_ENV === "production" && !emailConfigured()) {
+  if (env.NODE_ENV === "production" && !emailConfigured("login_details")) {
     return {
       ok: false,
       error: "Email sending isn't switched on yet. Send the login yourself, then use Mark delivered.",
@@ -65,9 +65,10 @@ export async function emailAccountToCustomer(
     return { fields: payload.fields, notes: payload.notes };
   });
 
-  await sendEmail({
+  const sent = await sendEmail({
+    kind: "login_details",
     to: order.user.email,
-    subject: `Your account is ready — ${order.orderCode}`,
+    subject: `Your account is ready, ${order.orderCode}`,
     react: AccountDeliveryEmail({
       orderCode: order.orderCode,
       accounts,
@@ -84,6 +85,9 @@ export async function emailAccountToCustomer(
         .join("\n\n") +
       `\n\nQuestions? ${env.SUPPORT_EMAIL}`,
   });
+
+  // Delivered means the buyer has it, and the warranty counts from here.
+  if (!sent) return { ok: false, error: "The email didn't go out, so the order was not marked delivered. Try again in a minute." };
 
   const now = new Date();
   await db

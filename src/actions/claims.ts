@@ -84,6 +84,7 @@ export async function submitWarrantyClaim(
   await Promise.all(
     adminEmails.map((to) =>
       sendEmail({
+        kind: "team",
         to,
         subject: `Warranty claim, ${deliverable.order.orderCode}`,
         react: AdminNotifyEmail({

@@ -13,6 +13,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().default("pglite"),
   AUTH_SECRET: z.string().min(16),
   RESEND_API_KEY: z.string().optional(),
+  // Which kinds of email may go out, separated by commas (see src/lib/email/resend.ts).
+  // Empty means none, even with a key, so one kind can be switched on by itself.
+  EMAIL_KINDS: z.string().default(""),
   EMAIL_FROM: z.string().default("ACCSHOPP <onboarding@resend.dev>"),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),

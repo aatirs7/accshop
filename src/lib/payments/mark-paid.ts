@@ -19,6 +19,8 @@ import {
   OrderConfirmationEmail,
 } from "@/lib/email/templates";
 import { audit } from "@/lib/audit";
+import { orderWindow, windowText } from "@/lib/delivery-window";
+import { statusLink } from "@/lib/orders/status-link";
 import { sendPushToAdmins } from "@/lib/push/send";
 import { AFFILIATE_COMMISSION_PER_ACCOUNT_CENTS } from "@/lib/affiliates/constants";
 
@@ -158,22 +160,28 @@ export async function markOrderPaid(
     metadata: { orderCode: order.orderCode, totalCents: order.totalCents },
   });
 
+  const eta = orderWindow(order);
+  const link = statusLink(order.orderCode);
+  const item = `${order.quantity}× ${order.product.name}`;
   await sendEmail({
+    kind: "order",
+    once: `order-paid/${order.id}`,
     to: order.user.email,
-    subject: `Order confirmed, ${order.orderCode}`,
+    subject: `Payment received, order ${order.orderCode}`,
     react: OrderConfirmationEmail({
       orderCode: order.orderCode,
-      productName: order.product.name,
-      quantity: order.quantity,
+      item,
       totalFormatted: formatMoney(order.totalCents),
-      dashboardUrl: `${env.APP_URL}/dashboard`,
+      estimate: eta && windowText(eta),
+      statusUrl: link,
     }),
-    text: `Payment received for order ${order.orderCode} (${order.quantity}× ${order.product.name}, ${formatMoney(order.totalCents)}). Track it: ${env.APP_URL}/dashboard`,
+    text: `We received your payment of ${formatMoney(order.totalCents)} for ${item}. Order ${order.orderCode}.\n\nWe are preparing your order now.${eta ? ` Estimated delivery: ${windowText(eta)} after payment. This is an estimate, not a guarantee.` : ""}\n\nCheck progress: ${link}\nQuestions? ${env.SUPPORT_EMAIL}`,
   });
 
   await Promise.all(
     adminEmails.map((to) =>
       sendEmail({
+        kind: "team",
         to,
         subject: `Paid order: ${order.orderCode}, ${formatMoney(order.totalCents)}`,
         react: AdminNotifyEmail({

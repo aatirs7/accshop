@@ -70,6 +70,7 @@ export async function submitEmailCapture(
   }
 
   await sendEmail({
+    kind: "welcome_offer",
     to: email,
     subject: `Your ${formatMoney(amount)} off code`,
     react: WelcomeDiscountEmail({

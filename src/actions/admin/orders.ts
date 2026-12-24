@@ -14,7 +14,8 @@ import { markOrderPaid } from "@/lib/payments/mark-paid";
 import { applyFulfilledDate } from "@/lib/orders/fulfilled-date";
 import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
-import { sendEmail } from "@/lib/email/resend";
+import { emailConfigured, sendEmail } from "@/lib/email/resend";
+import { statusLink } from "@/lib/orders/status-link";
 import {
   AppPaymentInstructionsEmail,
   CredentialsReadyEmail,
@@ -149,13 +150,15 @@ export async function advanceOrderStage(
         and(eq(deliverables.orderId, orderId), eq(deliverables.status, "pending")),
       );
     await sendEmail({
+      kind: "ready",
+      once: `order-ready/${orderId}`,
       to: order.user.email,
-      subject: `Your account is ready, ${order.orderCode}`,
+      subject: `Your order ${order.orderCode} is prepared`,
       react: CredentialsReadyEmail({
         orderCode: order.orderCode,
-        dashboardUrl: `${env.APP_URL}/dashboard/orders/${order.orderCode}`,
+        statusUrl: statusLink(order.orderCode),
       }),
-      text: `Your credentials for order ${order.orderCode} are ready. We'll send them to you by email shortly.`,
+      text: `Order ${order.orderCode} is prepared. Your login details come in a separate message. Your 14-day replacement warranty starts when we send them.\n\nCheck progress: ${statusLink(order.orderCode)}\nQuestions? ${env.SUPPORT_EMAIL}`,
     });
   }
   if (to === "delivered") {
@@ -262,11 +265,16 @@ export async function resendPaymentInstructions(
   if (!order || order.paymentStatus !== "pending") {
     return { ok: false, error: "This order isn't awaiting payment." };
   }
+  if (env.NODE_ENV === "production" && !emailConfigured("order")) {
+    return { ok: false, error: "Order emails aren't switched on yet, so nothing was sent." };
+  }
+  const notSent: ActionResult = { ok: false, error: "The email didn't go out. Try again in a minute." };
   const totalFormatted = formatMoney(order.totalCents);
   if (isAppRail(order.paymentMethod)) {
     const rail = appRail(order.paymentMethod);
     const instructionsUrl = `${env.APP_URL}/checkout/pay/${order.orderCode}`;
-    await sendEmail({
+    const sent = await sendEmail({
+      kind: "order",
       to: order.user.email,
       subject: `Complete your order ${order.orderCode} via ${rail.label}`,
       react: AppPaymentInstructionsEmail({
@@ -279,7 +287,7 @@ export async function resendPaymentInstructions(
       }),
       text: `Send ${totalFormatted} with ${rail.label} (${rail.payUrl}), ${rail.noteLabel} ${order.orderCode}.`,
     });
-    return { ok: true };
+    return sent ? { ok: true } : notSent;
   }
   if (order.paymentMethod !== "zelle") {
     return {
@@ -287,7 +295,8 @@ export async function resendPaymentInstructions(
       error: `There are no instructions to re-send for a ${paymentMethodLabel(order.paymentMethod)} order.`,
     };
   }
-  await sendEmail({
+  const sent = await sendEmail({
+    kind: "order",
     to: order.user.email,
     subject: `Complete your order ${order.orderCode} via Zelle`,
     react: ZelleInstructionsEmail({
@@ -299,7 +308,7 @@ export async function resendPaymentInstructions(
     }),
     text: `Send ${totalFormatted} via Zelle to ${env.ZELLE_RECIPIENT_NAME} (${env.ZELLE_RECIPIENT_HANDLE}), memo ${order.orderCode}.`,
   });
-  return { ok: true };
+  return sent ? { ok: true } : notSent;
 }
 
 /**

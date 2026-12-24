@@ -35,6 +35,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       maxAge: 24 * 60 * 60,
       async sendVerificationRequest({ identifier, url }) {
         await sendEmail({
+          kind: "sign_in",
           to: identifier,
           subject: "Sign in to ACCSHOPP",
           react: MagicLinkEmail({ url }),
