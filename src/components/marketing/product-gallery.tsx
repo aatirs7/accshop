@@ -21,7 +21,7 @@ export function ProductGallery({
 
   if (images.length === 0) {
     return (
-      <div className="bg-atmosphere flex aspect-[4/3] w-full items-center justify-center rounded-2xl border border-border/60">
+      <div className="bg-atmosphere flex aspect-[4/3] w-full items-center lg:aspect-auto lg:h-[clamp(20rem,calc(100svh-19rem),30rem)] justify-center rounded-2xl border border-border/60">
         <div className="text-center">
           <span className="font-display text-6xl text-brand-gold/40">
             {tierLabel}
@@ -36,7 +36,7 @@ export function ProductGallery({
 
   return (
     <div>
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border/60 bg-brand-raised">
+      <div className="relative aspect-[4/3] w-full overflow-hidden lg:aspect-auto lg:h-[clamp(20rem,calc(100svh-19rem),30rem)] rounded-2xl border border-border/60 bg-brand-raised">
         <Photo key={images[active].id} src={images[active].url} alt={alt} first sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" />
       </div>
       {images.length > 1 && (
