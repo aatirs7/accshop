@@ -38,7 +38,7 @@ export default async function CheckoutSuccessPage({
   const { oc, cancelled } = await searchParams;
   const order = oc
     ? await db.query.orders.findFirst({
-        where: eq(orders.orderCode, oc.toUpperCase()),
+        where: eq(orders.orderCode, oc.trim().toUpperCase()),
       })
     : null;
 
@@ -77,7 +77,8 @@ export default async function CheckoutSuccessPage({
   const w = orderWindow(order);
   const eta = w ? ` Estimated delivery: ${windowText(w)} after payment. This is an estimate, not a guarantee.` : "";
   const appPayment = order.paymentStatus === "pending" && isAppRail(order.paymentMethod);
-  const [title, words] = progress(pipelineStage(order).key, eta, appPayment);
+  const stage = pipelineStage(order).key;
+  const [title, words] = progress(stage, eta, appPayment);
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="max-w-md rounded-2xl border border-brand-gold/40 bg-card/70 p-10 text-center">
@@ -106,6 +107,14 @@ export default async function CheckoutSuccessPage({
               {env.SUPPORT_EMAIL}
             </a>
           </p>
+          {stage === "warranty_active" && (
+            <p className="mt-2 text-muted-foreground">
+              Problem with the account?{" "}
+              <Link href="/warranty#claim" className="text-brand-gold underline">
+                File a warranty claim
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </main>

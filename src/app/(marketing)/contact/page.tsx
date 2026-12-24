@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { publicPage } from "@/lib/seo";
 
@@ -30,12 +31,17 @@ export default function ContactPage() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-muted-foreground">
               <p>
-                Already a customer? The fastest path is your dashboard, file
-                warranty claims and track orders there.
+                Already ordered? Type your order code to see where it is. No
+                sign-in needed.
               </p>
-              <Button asChild variant="outline">
-                <Link href="/dashboard">Open dashboard</Link>
-              </Button>
+              <form action="/checkout/success" className="flex gap-2">
+                <Input name="oc" required minLength={3} maxLength={40} aria-label="Order code" placeholder="Order code" autoComplete="off" autoCapitalize="characters" className="h-11 uppercase placeholder:normal-case" />
+                <Button type="submit" variant="outline" className="h-11">Check</Button>
+              </form>
+              <p>
+                Problem with an account?{" "}
+                <Link href="/warranty#claim" className="text-brand-gold underline">File a warranty claim</Link>
+              </p>
             </CardContent>
           </Card>
           <Card>

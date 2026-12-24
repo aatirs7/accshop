@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { checkPromo } from "@/actions/check-promo";
+import { checkPromo, checkReferral } from "@/actions/check-promo";
 import { continueOrder, startCheckout, type CheckoutResult } from "@/actions/checkout";
 import { formatMoney } from "@/lib/format";
 import { HEARD_FROM } from "@/lib/sources/constants";
@@ -47,6 +47,8 @@ export function CheckoutForm(props: {
   const [variantId, setVariantId] = useState(props.initialVariantId ?? "");
   const [method, setMethod] = useState(props.methods[0]?.id ?? "");
   const [promoCode, setPromoCode] = useState("");
+  const [referral, setReferral] = useState(props.initialReferralCode ?? "");
+  const [referralSeen, setReferralSeen] = useState<{ code: string; known: boolean } | null>(null);
   const [checked, setChecked] = useState<{ code: string; cents: number | null } | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [heard, setHeard] = useState("");
@@ -90,6 +92,26 @@ export function CheckoutForm(props: {
       clearTimeout(timer);
     };
   }, [appliedCode]);
+  const referralCode = referral.trim().toUpperCase();
+  useEffect(() => {
+    if (!referralCode) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      checkReferral(referralCode).then(
+        (known) => {
+          if (!stale) setReferralSeen({ code: referralCode, known });
+        },
+        () => {
+          // Offline or a hiccup: say nothing. Checkout decides the credit.
+        },
+      );
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [referralCode]);
+  const referralUnknown = Boolean(referralCode) && referralSeen?.code === referralCode && !referralSeen.known;
   const promoResult = appliedCode && checked?.code === appliedCode ? checked : null;
   const promoValue = promoResult?.cents ?? 0;
   const promoApplied = promoValue > 0;
@@ -190,10 +212,17 @@ export function CheckoutForm(props: {
         <Input
           id="referralCode"
           name="referralCode"
-          defaultValue={props.initialReferralCode ?? ""}
+          value={referral}
+          onChange={(e) => setReferral(e.target.value)}
+          aria-describedby={referralUnknown ? "referral-note" : undefined}
           placeholder="Have a code? Enter it here"
           className="max-w-[260px] uppercase"
         />
+        {referralUnknown && (
+          <p id="referral-note" className="text-xs text-destructive" role="status">
+            We don&apos;t know that referral code. Check the spelling or clear it. You can still order.
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
