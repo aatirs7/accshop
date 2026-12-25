@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/format";
 import { env } from "@/lib/env";
+import { isOwner } from "@/lib/connector/store";
 import { expected, readDemand, shortBy } from "@/lib/feeds/asid-demand";
 import { parseMetricsRange, rangeLabel, rangeQuery, rangeSpan } from "@/lib/admin/metrics-range";
 import { basisNote, dashboardData, overviewMoney, type QueueItem } from "@/lib/admin/dashboard";
@@ -42,7 +43,8 @@ export default async function AdminOverviewPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // The layout shows the sign-in form to non-admins; never load data for them.
-  if ((await auth())?.user?.role !== "admin") return null;
+  const me = (await auth())?.user;
+  if (me?.role !== "admin") return null;
 
   const now = new Date();
   const params = await searchParams;
@@ -115,9 +117,12 @@ export default async function AdminOverviewPage({
         <Position href="/admin/inventory?status=pending" label="Waiting for check" value={String(p.pendingCheck)} sub={p.olderUnchecked ? `${p.olderUnchecked} older, not checked` : "new stock"} warn={p.pendingCheck > 0} />
       </section>
 
-      <Suspense fallback={null}>
-        <Expected position={p} />
-      </Suspense>
+      {/* The owner's own planning in ASID, not for every admin. */}
+      {isOwner({ role: me.role, email: me.email ?? "" }) && (
+        <Suspense fallback={null}>
+          <Expected position={p} />
+        </Suspense>
+      )}
 
       <section aria-label="Needs you" className="mx-auto max-w-4xl space-y-3">
         <div className="flex items-center justify-between px-1">

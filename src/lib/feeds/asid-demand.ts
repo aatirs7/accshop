@@ -22,7 +22,7 @@ const ADDRESS = "https://asid-workspace.vercel.app/api/feeds/demand";
 export async function readDemand(secret: string | undefined, read: typeof fetch = fetch): Promise<AsidDemand | null> {
   if (!secret || secret.length < 32) return null;
   try {
-    const r = await read(ADDRESS, { headers: { authorization: `Bearer ${secret}` }, redirect: "error", signal: AbortSignal.timeout(4000), next: { revalidate: 300 } } as RequestInit);
+    const r = await read(ADDRESS, { headers: { authorization: `Bearer ${secret}` }, redirect: "error", signal: AbortSignal.timeout(4000), cache: "no-store" });
     if (!r.ok) return null;
     const p = shape.safeParse(await r.json());
     return p.success ? p.data : null;
