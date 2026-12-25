@@ -15,7 +15,7 @@ export function AccountDeliverySwitch({ on, server }: { on: boolean; server: boo
       <p className={`font-display text-2xl ${live ? "text-brand-success" : ""}`}>{live ? "On" : "Off"}</p>
       <p className="text-sm text-muted-foreground">
         {live
-          ? "The Deliver card is on every paid order. Turning this off closes every open private link at once."
+          ? "The Deliver card is on every paid order, except wholesale ones. Turning this off closes every open private link at once."
           : server
             ? "Read the preview below first. Turning it on adds the Deliver card to paid orders. It sends nothing by itself."
             : "Closed on the server. No order shows the Deliver card and no email can go out. We open the server side after you approve the preview, and then the button here works."}

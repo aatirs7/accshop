@@ -104,7 +104,7 @@ export default async function AdminOrderDetailPage({
 
   // Only while account delivery emails are on. Off, this page is as it always was.
   const delivery =
-    order.paymentStatus === "paid" && (await deliveryEmailsOn(db))
+    order.paymentStatus === "paid" && order.source !== "partner" && (await deliveryEmailsOn(db))
       ? await deliverCard(db, { ...order, email: order.user.email, product: order.product.name })
       : null;
 

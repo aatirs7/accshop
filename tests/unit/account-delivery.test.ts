@@ -90,6 +90,13 @@ async function enter(token: string, now = later(HOUR)) {
 }
 
 describe("holding stock", () => {
+  test("a partner's wholesale order is handed over by hand, never emailed", async () => {
+    const m = await held(1);
+    await db.update(s.orders).set({ source: "partner" }).where(eq(s.orders.id, m.o.id));
+    expect(await send(m, m.picks)).toMatchObject({ ok: false, error: expect.stringContaining("wholesale") });
+    expect(outbox).toHaveLength(0);
+    must(await markAccountDelivered(db, { ref: { deliverableId: m.ds[0].id }, at: T0 }));
+  });
   test("an unpaid order gets no stock and no delivery", async () => {
     const m = await order(1, { paymentStatus: "pending", paidAt: null });
     const [id] = await stock();

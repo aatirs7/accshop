@@ -39,8 +39,8 @@ export function AccessDemo({ view, details, supportEmail }: { view: Extract<Acce
     [view, details],
   );
   return (
-    <div className="space-y-3 text-center">
-      <div className="bg-atmosphere flex justify-center rounded-xl border border-border/60 px-3 py-8">
+    <div className="w-full space-y-3 text-center">
+      <div className="flex justify-center">
         <AccessCard key={round} api={api} supportEmail={supportEmail} guideHref="#guide" />
       </div>
       <Button variant="ghost" className="h-11" onClick={() => setRound((n) => n + 1)}>

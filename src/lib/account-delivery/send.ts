@@ -160,6 +160,8 @@ async function readyToSend(tx: Tx, orderId: string, want: Map<string, string>, f
   await tx.select({ id: accountSlots.id }).from(accountSlots).where(inArray(accountSlots.deliverableId, ids)).orderBy(asc(accountSlots.id)).for("update");
   const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("share");
   if (order.paymentStatus !== "paid") throw new SlotRefusal("This order isn't paid, so nothing can be delivered on it.");
+  // On a wholesale order the email on file is the partner's, not the person the account is for.
+  if (order.source === "partner") throw new SlotRefusal("This is a partner's wholesale order. Hand these accounts over by hand.");
   const [buyer] = await tx.select({ email: users.email }).from(users).where(eq(users.id, order.userId));
   const to = recipientOf(buyer?.email);
   if (!to.ok) throw new SlotRefusal(to.error);
