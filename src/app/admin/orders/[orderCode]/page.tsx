@@ -49,8 +49,10 @@ import {
   AdvanceStageButton,
   AssignSupplierForm,
   AttachCredentialsForm,
-  EmailAccountButton,
 } from "@/components/admin/order-workbench";
+import { AccountDeliveryCard } from "@/components/admin/account-delivery-card";
+import { deliverCard } from "@/lib/account-delivery/admin-view";
+import { deliveryEmailsOn } from "@/lib/account-delivery/config";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StageBadge } from "@/components/dashboard/status-badges";
@@ -99,6 +101,12 @@ export default async function AdminOrderDetailPage({
   const perAccount = perAccountWarranty(order.createdAt);
   // Actual-cost profit for orders from release 2 on (test and demo buyers are left out).
   const finance = perAccount ? (await retailOrderFinance(db, [order.id])).get(order.id) ?? null : null;
+
+  // Only while account delivery emails are on. Off, this page is as it always was.
+  const delivery =
+    order.paymentStatus === "paid" && (await deliveryEmailsOn(db))
+      ? await deliverCard(db, { ...order, email: order.user.email, product: order.product.name })
+      : null;
 
   // Cost = per-account override where set, else the product's cost basis.
   const costCents =
@@ -236,9 +244,6 @@ export default async function AdminOrderDetailPage({
               </PromptActionButton>
             </>
           )}
-          {order.paymentStatus === "paid" && next === "credentials_ready" && (
-            <EmailAccountButton orderId={order.id} />
-          )}
           {order.paymentStatus === "paid" && next && next !== "credentials_ready" && (
             <AdvanceStageButton
               orderId={order.id}
@@ -313,6 +318,17 @@ export default async function AdminOrderDetailPage({
       {finance && <ProfitCard profit={finance.profit} />}
 
       <SaleSourceCard sale={{ kind: "order", id: order.id }} />
+
+      {delivery && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-center text-base">Deliver to the buyer</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AccountDeliveryCard {...delivery} />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Deliverables workbench */}
       {order.paymentStatus === "paid" && (

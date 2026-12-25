@@ -293,54 +293,82 @@ export function WelcomeDiscountEmail(props: {
   );
 }
 
-export function AccountDeliveryEmail(props: {
+/** The handover email. It leads to a private page and never carries a sign-in detail. */
+export function AccountsReadyEmail(props: {
   orderCode: string;
-  accounts: { fields: { label: string; value: string }[]; notes?: string }[];
+  product: string;
+  count: number;
+  units: string;
+  lead: string;
+  warranty: string[];
+  reissue: boolean;
+  url: string;
+  guideUrl: string;
   supportEmail: string;
+  linkDays: number;
 }) {
+  const word = props.count === 1 ? "account" : "accounts";
+  const label = { ...styles.footer, letterSpacing: "0.12em", margin: "0", textTransform: "uppercase" as const };
+  const value = { ...styles.text, color: "#f4f4f0", margin: "2px 0 16px" };
+  const link = { color: "#e5c56b" };
   return (
     <Shell
-      preview="Your TikTok account is ready"
-      heading="Your account is ready"
+      preview={props.reissue ? `A new private link for order ${props.orderCode}` : `Order ${props.orderCode}: open your ${word} on your private page`}
+      heading={props.reissue ? "Your new private link" : props.count === 1 ? "Your account is ready" : "Your accounts are ready"}
     >
-      <Text style={styles.text}>
-        Here are the login details for order{" "}
-        <strong>{props.orderCode}</strong>. Change the password right away.
-        TikTok will let you update the recovery email 48 hours after your
-        first login. Follow your warmup guide before posting.
-      </Text>
-      {props.accounts.map((acc, i) => (
-        <Section
-          key={i}
-          style={{
-            margin: "16px 0",
-            padding: "16px",
-            border: "1px solid #2a2b38",
-            borderRadius: "8px",
-          }}
-        >
-          {props.accounts.length > 1 && (
-            <Text style={{ ...styles.text, fontWeight: 700, margin: "0 0 8px" }}>
-              Account {i + 1}
-            </Text>
-          )}
-          {acc.fields.map((f) => (
-            <Text key={f.label} style={{ ...styles.text, margin: "2px 0" }}>
-              {f.label}: <strong style={{ color: "#f4f4f0" }}>{f.value}</strong>
-            </Text>
+      <Text style={styles.text}>{props.lead}</Text>
+      <Section style={{ margin: "24px 0", padding: "20px 20px 4px", backgroundColor: "#0d0e14", border: "1px solid #2a2b38", borderRadius: "10px" }}>
+        <Text style={label}>Order</Text>
+        <Text style={{ ...value, color: "#e5c56b", fontFamily: "monospace", letterSpacing: "0.12em" }}>{props.orderCode}</Text>
+        <Text style={label}>Product</Text>
+        <Text style={value}>{props.product}</Text>
+        <Text style={label}>In this delivery</Text>
+        <Text style={value}>{props.units}</Text>
+        <Text style={label}>14-day replacement warranty</Text>
+        <Text style={value}>
+          {props.warranty.map((line, i) => (
+            <span key={i}>
+              {i > 0 && <br />}
+              {line}
+            </span>
           ))}
-          {acc.notes ? (
-            <Text style={{ ...styles.footer, margin: "8px 0 0" }}>{acc.notes}</Text>
-          ) : null}
-        </Section>
-      ))}
+        </Text>
+      </Section>
+      <Section style={{ margin: "28px 0", textAlign: "center" }}>
+        <Button style={{ ...styles.button, padding: "15px 32px" }} href={props.url}>
+          {`Open your ${word}`}
+        </Button>
+      </Section>
       <Text style={styles.text}>
-        Your 14-day replacement warranty starts now. Questions? Email{" "}
-        <a href={`mailto:${props.supportEmail}`} style={{ color: "#e5c56b" }}>
+        We email you a 6 digit code when you open it, so only you can see the details. The link works for {props.linkDays} days.
+      </Text>
+      <Text style={styles.text}>
+        Before you sign in, read the{" "}
+        <a href={props.guideUrl} style={link}>
+          warm-up guide
+        </a>
+        . Following it keeps your warranty valid.
+      </Text>
+      <Text style={styles.text}>
+        Need help? Write to{" "}
+        <a href={`mailto:${props.supportEmail}`} style={link}>
           {props.supportEmail}
         </a>
-        .
+        . We never ask for your password or code.
       </Text>
+    </Shell>
+  );
+}
+
+export function AccessCodeEmail({ code }: { code: string }) {
+  return (
+    <Shell preview="Your code for your private page" heading="Your code">
+      <Text style={styles.text}>Enter this on the page you just opened to see your account details:</Text>
+      <Section style={{ margin: "20px 0" }}>
+        <Text style={styles.code}>{code}</Text>
+      </Section>
+      <Text style={styles.text}>It works once, for 10 minutes. We never ask for this code in a message or a call.</Text>
+      <Text style={styles.text}>If you did not open that page, you can ignore this email.</Text>
     </Shell>
   );
 }

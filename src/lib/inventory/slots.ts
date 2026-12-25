@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {
+  accountDeliveries,
+  accountDeliveryUnits,
   accountSlots,
   bulkSales,
   deliverables,
@@ -102,7 +104,7 @@ async function retailSlot(tx: Tx, deliverableId: string): Promise<Slot> {
 }
 
 /** Finds (or, for a site order account, makes) the slot and locks it. */
-async function resolveSlot(tx: Tx, ref: SlotRef): Promise<Slot> {
+export async function resolveSlot(tx: Tx, ref: SlotRef): Promise<Slot> {
   if ("deliverableId" in ref) return retailSlot(tx, ref.deliverableId);
   const [s] = await tx
     .select()
@@ -147,7 +149,7 @@ export const NOT_PAID_DELIVERY_REFUSAL =
  * conditional UPDATE, so it cannot take two accounts. When the slot is a
  * replacement, its actual cost is charged once to the replacements ledger.
  */
-async function assignInTx(
+export async function assignInTx(
   tx: Tx,
   slot: Slot,
   input: { stockAccountId: string; actorUserId: string | null; idempotencyKey?: string | null; note?: string | null },
@@ -163,10 +165,12 @@ async function assignInTx(
   }
   if (slot.deliverableId) {
     const [d] = await tx
-      .select({ status: deliverables.status })
+      .select({ status: deliverables.status, payment: orders.paymentStatus })
       .from(deliverables)
+      .innerJoin(orders, eq(orders.id, deliverables.orderId))
       .where(eq(deliverables.id, slot.deliverableId));
     if (d?.status === "replaced") throw new Refusal("This account was replaced.");
+    if (d && d.payment !== "paid") throw new Refusal("This order isn't paid, so no stock can be put on it.");
   }
 
   const [stock] = await tx
@@ -292,10 +296,24 @@ export async function unassignStock(
   });
 }
 
+/** In an account delivery whose email went out, or may have. */
+async function deliveryInFlight(tx: Tx, deliverableId: string): Promise<boolean> {
+  const [u] = await tx
+    .select({ id: accountDeliveryUnits.id })
+    .from(accountDeliveryUnits)
+    .innerJoin(accountDeliveries, eq(accountDeliveries.id, accountDeliveryUnits.deliveryId))
+    .where(and(eq(accountDeliveryUnits.deliverableId, deliverableId), eq(accountDeliveryUnits.active, true), inArray(accountDeliveries.state, ["sending", "uncertain"])));
+  return Boolean(u);
+}
+
 /** The unassign itself, inside the caller's transaction. Throws a refusal. */
 export async function unassignInTx(tx: Tx, slot: Slot, actorUserId: string | null): Promise<void> {
   if (!slot.stockAccountId) throw new Refusal("No stock account is assigned here.");
   if (await deliveredAtOf(tx, slot)) throw new Refusal("This account was already delivered, so it stays assigned.");
+  // Its private link may be with the buyer already. Settle that email first.
+  if (slot.deliverableId && (await deliveryInFlight(tx, slot.deliverableId))) {
+    throw new Refusal("This account is in a delivery that isn't settled yet. Settle that delivery on the order first.");
+  }
   const stockId = slot.stockAccountId;
   await tx
     .update(accountSlots)
@@ -614,6 +632,7 @@ export async function availableStockOptions(db: Database, limit = 200) {
       unitCostCents: stockAccounts.unitCostCents,
       defaultCostCents: suppliers.defaultCostCents,
       supplierName: suppliers.name,
+      productId: stockAccounts.productId,
     })
     .from(stockAccounts)
     .innerJoin(suppliers, eq(suppliers.id, stockAccounts.supplierId))
@@ -624,6 +643,7 @@ export async function availableStockOptions(db: Database, limit = 200) {
     id: r.id,
     hint: r.hint ?? "•••",
     supplierName: r.supplierName,
+    productId: r.productId,
     costCents: r.unitCostCents ?? r.defaultCostCents,
   }));
 }

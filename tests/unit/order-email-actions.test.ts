@@ -14,16 +14,14 @@ vi.mock("@/lib/email/resend", () => ({ sendEmail: h.send, emailConfigured: h.on 
 vi.mock("@/lib/push/send", () => ({ sendPushToAdmins: async () => {} }));
 vi.mock("@/lib/auth", () => ({ auth: async () => h.session }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/crypto/credentials", async (real) => ({ ...(await real<object>()), decryptCredential: () => ({ fields: [{ label: "Username", value: "sample" }] }) }));
 
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { emailAccountToCustomer } from "@/actions/admin/credentials";
 import { resendPaymentInstructions } from "@/actions/admin/orders";
 import { markOrderPaid } from "@/lib/payments/mark-paid";
 
-let orderId: string, adminId: string;
+let orderId: string;
 const order = async () => (await h.db.select().from(s.orders).where(eq(s.orders.id, orderId)))[0];
 
 beforeAll(async () => {
@@ -41,7 +39,6 @@ beforeEach(async () => {
   const [o] = await h.db.insert(s.orders).values({ orderCode: `ACC-${n}`, userId: buyer.id, productId: product.id, quantity: 1, unitPriceCents: 55000, totalCents: 55000, paymentMethod: "paypal", source: "retail", etaMinDays: 1, etaMaxDays: 5 } as typeof s.orders.$inferInsert).returning();
   h.session = { user: { id: admin.id, role: "admin" } };
   orderId = o.id;
-  adminId = admin.id;
 });
 
 describe("what happens around an email", () => {
@@ -65,17 +62,6 @@ describe("what happens around an email", () => {
     h.send.mockResolvedValue(false);
     expect(await markOrderPaid(orderId, { method: "paypal" })).toEqual({ ok: true });
     expect((await order()).paymentStatus).toBe("paid");
-  });
-  test("login details that did not go out leave the order undelivered, so no warranty starts", async () => {
-    await markOrderPaid(orderId, { method: "paypal" });
-    const [d] = await h.db.select().from(s.deliverables).where(eq(s.deliverables.orderId, orderId));
-    await h.db.insert(s.credentials).values({ deliverableId: d.id, ciphertext: Buffer.from("x"), iv: Buffer.from("x"), authTag: Buffer.from("x"), keyVersion: 1, createdBy: adminId });
-    h.send.mockResolvedValue(false);
-    expect(await emailAccountToCustomer(orderId)).toMatchObject({ ok: false });
-    expect(await order()).toMatchObject({ fulfillmentStatus: "sourcing", deliveredAt: null });
-    h.send.mockResolvedValue(true);
-    expect(await emailAccountToCustomer(orderId)).toEqual({ ok: true });
-    expect((await order()).deliveredAt).not.toBeNull();
   });
   test("sending the payment steps again says so when it did not work", async () => {
     h.send.mockResolvedValue(false);

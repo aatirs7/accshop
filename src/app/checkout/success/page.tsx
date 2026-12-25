@@ -2,6 +2,8 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
+import { deliveryServerOn } from "@/lib/account-delivery/config";
+import { sentCounts } from "@/lib/account-delivery/send";
 import { env } from "@/lib/env";
 import { etaText, orderWindow } from "@/lib/delivery-window";
 import { pipelineStage } from "@/lib/orders/status";
@@ -78,7 +80,13 @@ export default async function CheckoutSuccessPage({
   const eta = w ? ` Estimated delivery: ${etaText(w)}. This is an estimate, not a guarantee.` : "";
   const appPayment = order.paymentStatus === "pending" && isAppRail(order.paymentMethod);
   const stage = pipelineStage(order).key;
-  const [title, words] = progress(stage, eta, appPayment);
+  // Numbers only: anyone with the order code can open this page.
+  const byLink = order.paymentStatus === "paid" && deliveryServerOn() ? await sentCounts(db, order.id) : null;
+  const [title, words] = !byLink
+    ? progress(stage, eta, appPayment)
+    : byLink.delivered < byLink.total
+      ? [`${byLink.delivered} of ${byLink.total} delivered`, `We emailed the private link for the accounts that are ready to the address on your order. The rest follow in their own email.${eta}`]
+      : ["Delivered ✓", "We emailed a private link to the address on your order. It opens with a code we send to that same address. If you can't find it, email us with your order code."];
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="max-w-md rounded-2xl border border-brand-gold/40 bg-card/70 p-10 text-center">

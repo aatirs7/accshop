@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "@react-email/components";
-import { AccountDeliveryEmail, AppPaymentInstructionsEmail, CredentialsReadyEmail, OrderConfirmationEmail, ZelleInstructionsEmail } from "@/lib/email/templates";
+import { AppPaymentInstructionsEmail, CredentialsReadyEmail, OrderConfirmationEmail, ZelleInstructionsEmail } from "@/lib/email/templates";
 
 // Nothing here leaves the machine: the provider is a stand-in.
 const send = vi.hoisted(() => vi.fn());
@@ -45,8 +45,28 @@ describe("each kind of email has its own switch", () => {
     expect(send.mock.calls[0][0]).toMatchObject({ from, to: mail.to, replyTo: "help@example.test" });
     expect(send.mock.calls[0][0].html).toMatch(/^<!DOCTYPE html[\s\S]*ACC-TEST1/);
     expect(send.mock.calls[0][1]).toEqual({ idempotencyKey: "order-paid/1" });
-    for (const kind of ["welcome_offer", "sign_in", "login_details"] as const) expect(await m.sendEmail({ ...mail, kind })).toBe(false);
+    for (const kind of ["welcome_offer", "sign_in", "account_delivery"] as const) expect(await m.sendEmail({ ...mail, kind })).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+  test("a tracked email tells sent, refused and unclear apart, and stays shut while its kind is off", async () => {
+    const off = await load({ RESEND_API_KEY: fakeKey, EMAIL_FROM: from, EMAIL_KINDS: "order,ready" });
+    const one = { ...mail, kind: "account_delivery" as const, once: "k/1" };
+    expect(await off.sendTracked(one)).toEqual({ state: "refused", error: "not_switched_on" });
+    expect(send).not.toHaveBeenCalled();
+    const m = await load({ RESEND_API_KEY: fakeKey, EMAIL_FROM: from, EMAIL_KINDS: "order,ready,account_delivery" });
+    expect(await m.sendTracked(one)).toEqual({ state: "sent", id: "x" });
+    expect(send.mock.calls[0]).toMatchObject([{ from, to: mail.to, replyTo: "help@example.test" }, { idempotencyKey: "k/1" }]);
+    const silent = vi.spyOn(console, "error").mockImplementation(() => {});
+    send.mockResolvedValue({ data: null, error: { name: "validation_error" } });
+    expect(await m.sendTracked(one)).toMatchObject({ state: "refused" });
+    for (const name of ["application_error", "internal_server_error", "concurrent_idempotent_requests", "invalid_idempotent_request"]) {
+      send.mockResolvedValue({ data: null, error: { name } });
+      expect(await m.sendTracked(one)).toEqual({ state: "uncertain", error: name });
+    }
+    send.mockRejectedValue(new Error("socket"));
+    expect(await m.sendTracked(one)).toMatchObject({ state: "uncertain" });
+    expect(JSON.stringify(silent.mock.calls)).not.toContain(mail.to);
+    silent.mockRestore();
   });
   test("how to pay goes out once per order and payment app, also when the step is repeated", async () => {
     await load({ PORTAL_RESEND_API_KEY: fakeKey, EMAIL_FROM: from, EMAIL_KINDS: "order,ready" });
@@ -89,7 +109,6 @@ describe("what the emails say", () => {
     const ready = await text(CredentialsReadyEmail({ orderCode: "ACC-TEST1", statusUrl: link }));
     expect(ready).toContain("starts when we send your login details");
     expect(ready).not.toMatch(/starts now|shown once|View credentials/);
-    expect(await text(AccountDeliveryEmail({ orderCode: "ACC-TEST1", accounts: [], supportEmail: "help@example.test" }))).toContain("starts now");
   });
   test("no long dashes and no old address", async () => {
     const pay = { orderCode: "ACC-TEST1", totalFormatted: "$550.00", instructionsUrl: link };

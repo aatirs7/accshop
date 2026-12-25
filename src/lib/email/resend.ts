@@ -11,7 +11,7 @@ import { env } from "@/lib/env";
 export const EMAIL_KINDS = [
   "order", // how to pay, payment received
   "ready", // the account is prepared
-  "login_details", // the account's logins, sent by the team
+  "account_delivery", // a private link to the accounts, and the code that opens it. Never a login.
   "sign_in",
   "claim",
   "welcome_offer",
@@ -30,6 +30,34 @@ const realSender = !env.EMAIL_FROM.includes("@resend.dev");
 
 /** Whether this kind can be sent. Check before anything that depends on one arriving. */
 export const emailConfigured = (kind: EmailKind) => !!resend && realSender && on.has(kind);
+
+/** What became of one email. Unclear: no answer came back, so it may or may not have gone out. */
+export type SendOutcome = { state: "sent"; id: string | null } | { state: "refused"; error: string } | { state: "uncertain"; error: string };
+
+/** These say nothing about whether an earlier try went out. Every other error is a clear no. */
+const UNCLEAR = new Set(["application_error", "internal_server_error", "concurrent_idempotent_requests", "invalid_idempotent_request"]);
+
+/**
+ * For an email whose record has to be exact. `once` is required: the same key
+ * with the same content within a day is one email, however often it is tried.
+ * Unlike sendEmail there is no console fallback, because the link is private.
+ */
+export async function sendTracked(opts: { kind: EmailKind; to: string; subject: string; react: ReactElement; text: string; once: string }): Promise<SendOutcome> {
+  if (!resend || !emailConfigured(opts.kind)) return { state: "refused", error: "not_switched_on" };
+  try {
+    const { data, error } = await resend.emails.send(
+      { from: env.EMAIL_FROM, to: opts.to, replyTo: env.SUPPORT_EMAIL, subject: opts.subject, html: await render(opts.react), text: opts.text },
+      { idempotencyKey: opts.once },
+    );
+    if (!error) return { state: "sent", id: data?.id ?? null };
+    console.error("Email send failed:", opts.kind, error.name);
+    return { state: UNCLEAR.has(error.name) ? "uncertain" : "refused", error: error.name };
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "unknown";
+    console.error("Email send failed:", opts.kind, name);
+    return { state: "uncertain", error: name };
+  }
+}
 
 /**
  * Transactional email wrapper. Email failure must never block a payment or

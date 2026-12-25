@@ -2230,3 +2230,133 @@ export const shopVisits = pgTable(
     check("shop_visits_source_ck", sql`${t.source} in ('tag', 'ref', 'direct', 'unknown')`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Account delivery: a paid site order's accounts handed to its buyer by a
+// private link in an email. No row here ever holds a sign-in detail, a code or
+// a link: the details stay on the stock account and are read when the buyer
+// opens them. Nothing is used until its two switches are on
+// (src/lib/account-delivery/config.ts).
+// ---------------------------------------------------------------------------
+
+/** One row, id "main". The owner's half of the switch. No row means off. */
+export const accountDeliverySettings = pgTable("account_delivery_settings", {
+  id: text("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+/** One press of Deliver: some of an order's accounts, to one buyer. */
+export const accountDeliveries = pgTable(
+  "account_deliveries",
+  {
+    id: id(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    // The email on the order when it was sent. The link and its codes only ever go here.
+    recipientEmail: text("recipient_email").notNull(),
+    // Made once per review, so a double click or a retried request is one delivery.
+    requestKey: text("request_key").notNull().unique(),
+    state: text("state").notNull().default("sending"),
+    // The moment of handover printed in the email. The accounts get exactly this date once it was sent.
+    handoverAt: timestamp("handover_at", { withTimezone: true, mode: "date" }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }),
+    firstOpenedAt: timestamp("first_opened_at", { withTimezone: true, mode: "date" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("account_deliveries_order_idx").on(t.orderId, t.createdAt),
+    check("account_deliveries_state_ck", sql`${t.state} in ('sending', 'sent', 'uncertain', 'failed', 'cancelled')`),
+    check("account_deliveries_sent_ck", sql`(${t.state} = 'sent') = (${t.sentAt} is not null)`),
+  ],
+);
+
+export const accountDeliveryUnits = pgTable(
+  "account_delivery_units",
+  {
+    id: id(),
+    deliveryId: text("delivery_id")
+      .notNull()
+      .references(() => accountDeliveries.id, { onDelete: "cascade" }),
+    deliverableId: text("deliverable_id")
+      .notNull()
+      .references(() => deliverables.id, { onDelete: "cascade" }),
+    // The stock account it held when sent. If the unit holds another one, the link stops for it.
+    stockAccountId: text("stock_account_id").notNull(),
+    // "Account 2" on the order, so the email, the page and the admin say the same.
+    position: integer("position").notNull(),
+    // False once the delivery was cancelled, so the unit can go out another way.
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [
+    index("account_delivery_units_delivery_idx").on(t.deliveryId),
+    uniqueIndex("account_delivery_units_active_uq").on(t.deliverableId).where(sql`${t.active}`),
+  ],
+);
+
+/** Every private link, and the sending of the email that carried it. */
+export const accountDeliveryLinks = pgTable(
+  "account_delivery_links",
+  {
+    id: id(),
+    deliveryId: text("delivery_id")
+      .notNull()
+      .references(() => accountDeliveries.id, { onDelete: "cascade" }),
+    // "first" | "reissue"
+    purpose: text("purpose").notNull(),
+    // SHA-256 of the link's token. The token itself is worked out again from a server secret when the same email has to be sent again.
+    tokenHash: text("token_hash").notNull().unique(),
+    // What the email says (order code, product, dates), kept so a retry sends the very same email.
+    mail: jsonb("mail").notNull(),
+    sendState: text("send_state").notNull().default("sending"),
+    attempts: integer("attempts").notNull().default(1),
+    lastTriedAt: timestamp("last_tried_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    providerId: text("provider_id"),
+    // The provider's error name only.
+    error: text("error"),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("account_delivery_links_delivery_idx").on(t.deliveryId, t.createdAt),
+    uniqueIndex("account_delivery_links_live_uq").on(t.deliveryId).where(sql`${t.revokedAt} is null`),
+    check("account_delivery_links_state_ck", sql`${t.sendState} in ('sending', 'sent', 'uncertain', 'failed')`),
+  ],
+);
+
+/** The code emailed to the buyer when they open the link. Only an HMAC of it is stored. */
+export const accountAccessCodes = pgTable(
+  "account_access_codes",
+  {
+    id: id(),
+    linkId: text("link_id")
+      .notNull()
+      .references(() => accountDeliveryLinks.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("account_access_codes_link_idx").on(t.linkId, t.createdAt)],
+);
+
+/** A buyer who entered the code, for that one link and a short time. Only the token's SHA-256 is stored. */
+export const accountAccessSessions = pgTable(
+  "account_access_sessions",
+  {
+    id: id(),
+    linkId: text("link_id")
+      .notNull()
+      .references(() => accountDeliveryLinks.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("account_access_sessions_link_idx").on(t.linkId)],
+);

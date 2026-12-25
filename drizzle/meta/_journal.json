@@ -281,6 +281,13 @@
       "when": 1798150976510,
       "tag": "0039_delivery_hours_inquiry_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798186371900,
+      "tag": "0040_account_delivery",
+      "breakpoints": true
     }
   ]
 }
