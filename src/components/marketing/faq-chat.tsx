@@ -61,13 +61,13 @@ export function FaqChat({ paymentAnswer, deliveryEstimate, deliveryTarget }: { p
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close help chat" : "Open help chat"}
-        className="fixed bottom-5 left-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-gold text-2xl text-[oklch(0.17_0.02_85)] shadow-xl transition-transform hover:scale-105"
+        className="fixed right-5 bottom-5 z-40 md:right-auto md:left-5 flex h-14 w-14 items-center justify-center rounded-full bg-brand-gold text-2xl text-[oklch(0.17_0.02_85)] shadow-xl transition-transform hover:scale-105"
       >
         {open ? "✕" : "💬"}
       </button>
 
       {open && (
-        <div className="fixed bottom-24 left-5 z-40 flex h-[30rem] w-[22rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-brand-gold/30 bg-card shadow-2xl">
+        <div className="fixed right-5 bottom-24 z-40 md:right-auto md:left-5 flex h-[30rem] w-[22rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-brand-gold/30 bg-card shadow-2xl">
           {/* Header */}
           <div className="bg-atmosphere border-b border-border/60 px-5 py-4">
             <p className="font-display text-base font-semibold text-brand-gold">

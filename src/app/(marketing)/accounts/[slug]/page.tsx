@@ -64,33 +64,25 @@ export default async function ProductPage({
   return (
     <main className="bg-atmosphere">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: data }} />
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:pt-10">
-        {/* Mobile: image, title, buy option first (order-*), extra details
-            pushed below. Desktop: title, gallery and details stacked in the left
-            column. The buy box spans all three rows of the right one, so its
-            height never pushes the gallery down (the last row takes the slack). */}
-        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[1.4fr_1fr] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:gap-y-6">
-          <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
+      <div className="mx-auto max-w-6xl px-4 pt-10 pb-20 sm:px-6">
+        {/* The product and the way to buy it come first at every width, the
+            picture after them. Phones: title, buy box, picture, details. From
+            768px: title and details on the left, the buy box on the right, and
+            the picture below both. */}
+        <div className="flex flex-col gap-8 md:grid md:grid-cols-[1fr_20rem] md:grid-rows-[auto_1fr] md:gap-x-8 md:gap-y-6 lg:grid-cols-[1.4fr_1fr] lg:gap-x-10">
+          <div className="md:col-start-1 md:row-start-1">
             <Badge
               variant="outline"
               className="border-brand-gold/40 text-brand-gold"
             >
               TikTok Shop account
             </Badge>
-            <h1 className="mt-4 font-display text-4xl font-medium leading-tight sm:text-5xl lg:mt-3 lg:text-4xl">
+            <h1 className="mt-3 font-display text-4xl font-medium leading-tight text-balance lg:text-5xl">
               {product.name}
             </h1>
           </div>
 
-          <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-2">
-            <ProductGallery
-              images={images.map((i) => ({ id: i.id, url: i.url }))}
-              tierLabel={product.tierLabel}
-              alt={product.name}
-            />
-          </div>
-
-          <div className="order-3 lg:order-none lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <div className="md:col-start-2 md:row-span-2 md:row-start-1">
             <ProductBuyBox
               slug={product.slug}
               basePriceCents={product.retailPriceCents}
@@ -104,7 +96,15 @@ export default async function ProductPage({
             />
           </div>
 
-          <div className="order-4 lg:order-none lg:col-start-1 lg:row-start-3">
+          <div className="md:col-span-2 md:row-start-3 md:mt-4">
+            <ProductGallery
+              images={images.map((i) => ({ id: i.id, url: i.url }))}
+              tierLabel={product.tierLabel}
+              alt={product.name}
+            />
+          </div>
+
+          <div className="md:col-start-1 md:row-start-2">
             <p className="max-w-xl leading-relaxed text-muted-foreground">
               {product.description}
             </p>

@@ -27,7 +27,7 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
     };
   }, [open]);
   return (
-    <div ref={box} className="md:hidden">
+    <div ref={box} className="lg:hidden">
       <button
         ref={button}
         type="button"

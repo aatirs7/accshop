@@ -37,7 +37,7 @@ export function ProductBuyBox({
   }, [slug, variantId]);
 
   return (
-    <aside className="h-fit rounded-2xl border border-brand-gold/25 bg-card/70 p-8 lg:sticky lg:top-24 lg:p-6">
+    <aside className="h-fit rounded-2xl border border-brand-gold/25 bg-card/70 p-6">
       <p className="text-sm text-muted-foreground">Price per account</p>
       <div className="mt-1 flex items-end gap-3">
         <p className="font-display text-5xl text-brand-gold">
@@ -45,7 +45,7 @@ export function ProductBuyBox({
         </p>
       </div>
 
-      <div className="mt-5 rounded-lg lg:mt-4 border border-border/60 p-3 text-sm">
+      <div className="mt-5 rounded-lg md:mt-4 border border-border/60 p-3 text-sm">
         <p className="font-medium">{delivery ? "Available to order" : "Not taking new orders right now"}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {delivery
@@ -92,20 +92,20 @@ export function ProductBuyBox({
       <Button
         asChild
         size="lg"
-        className="mt-6 h-14 w-full lg:mt-5 rounded-full text-base font-semibold shadow-lg shadow-brand-gold/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-gold/30"
+        className="mt-6 h-14 w-full md:mt-5 rounded-full text-base font-semibold shadow-lg shadow-brand-gold/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-gold/30"
       >
         <Link href={checkoutHref}>{delivery ? "Buy an account" : "Ask to be told"}</Link>
       </Button>
-      <div className="mt-6 lg:mt-5">
+      <div className="mt-6 md:mt-5">
         <TrustIcons />
       </div>
 
-      <div className="gold-hairline my-6 lg:my-4" />
-      <ul className="space-y-3 text-sm lg:space-y-2 text-muted-foreground">
+      <div className="gold-hairline my-6 md:my-4" />
+      <ul className="space-y-3 text-sm md:space-y-2 text-muted-foreground">
         <li>✓ Pay with {payMethods}</li>
         <li>✓ 14-day replacement warranty</li>
       </ul>
-      <p className="mt-6 text-center text-xs lg:mt-4 text-muted-foreground">
+      <p className="mt-6 text-center text-xs md:mt-4 text-muted-foreground">
         Need 5 or more?{" "}
         <Link href="/bulk" className="underline">
           Ask for wholesale pricing

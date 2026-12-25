@@ -24,7 +24,7 @@ export async function SiteNav() {
         >
           ACCSHOPP
         </Link>
-        <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
+        <nav className="hidden items-center gap-7 text-sm text-muted-foreground lg:flex">
           {links.map((l) => (
             <Link
               key={l.href}
@@ -48,7 +48,7 @@ export async function SiteNav() {
               </Button>
             </>
           ) : (
-            <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
+            <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex">
               <Link href="/affiliates/login">Affiliate login</Link>
             </Button>
           )}
