@@ -29,7 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .where(eq(products.active, true));
 
   return [
-    ...staticPaths.map((path) => ({
+    // With one product /accounts only forwards to it, and search engines want the page itself.
+    ...staticPaths.filter((path) => path !== "/accounts" || live.length !== 1).map((path) => ({
       url: `${base}${path}`,
     })),
     ...live.map((p) => ({

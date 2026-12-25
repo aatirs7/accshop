@@ -13,6 +13,9 @@ const ARRIVAL: Record<string, "delayed" | "arrived" | "bounced" | "complained"> 
   "email.delivery_delayed": "delayed",
   "email.delivered": "arrived",
   "email.bounced": "bounced",
+  // Accepted, and then not sent: the address is blocked after an earlier bounce, or sending failed.
+  "email.suppressed": "bounced",
+  "email.failed": "bounced",
   "email.complained": "complained",
 };
 /** Reports can come late or in the wrong order. Each one only replaces what comes before it here. */

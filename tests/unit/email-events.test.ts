@@ -66,6 +66,12 @@ test("arrived, then bounced: the worse one stands in any order, twice changes no
   expect(JSON.stringify(h.pushes)).not.toMatch(/buyer@|ACC-E1/);
 });
 
+test("an email the service gave up on is shown as not arrived", async () => {
+  expect(await post(event("email.suppressed"))).toBe(200);
+  expect((await link()).arrival).toBe("bounced");
+  expect(h.pushes).toHaveLength(1);
+});
+
 test("opens, clicks, unknown emails and odd content are taken and ignored", async () => {
   for (const e of [event("email.opened"), event("email.clicked"), event("email.bounced", "someone-else"), null, [], { type: "email.bounced" }, { type: "constructor", data: { email_id: "prov-1" } }]) expect(await post(e)).toBe(200);
   expect((await link()).arrival).toBeNull();
