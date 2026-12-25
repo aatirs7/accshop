@@ -23,7 +23,7 @@ const rows = () => h.db.select().from(s.warrantyClaims);
 async function order(code: string, units: { at: Date | null; replaces?: number }[], o: Record<string, unknown> = {}) {
   const [made] = await h.db.insert(s.orders).values({ orderCode: code, userId: buyer, productId, unitPriceCents: 55_000, totalCents: 55_000, paymentMethod: "blitz", paymentStatus: "paid", ...o } as never).returning();
   const ids: string[] = [];
-  for (const u of units) ids.push((await h.db.insert(s.deliverables).values({ orderId: made.id, status: u.at ? "delivered" : "pending", deliveredAt: u.at, replacesDeliverableId: u.replaces === undefined ? null : ids[u.replaces] }).returning())[0].id);
+  for (const u of units) ids.push((await h.db.insert(s.deliverables).values({ orderId: made.id, status: u.at ? "delivered" : "pending", deliveredAt: u.at, createdAt: new Date(1_700_000_000_000 + ids.length), replacesDeliverableId: u.replaces === undefined ? null : ids[u.replaces] }).returning())[0].id);
   return ids;
 }
 beforeAll(async () => {
@@ -89,6 +89,19 @@ test("a replacement is claimed itself, and an order with several accounts asks w
   expect(await claim({ orderCode: "GA3", account: "3" })).toEqual({ ok: true });
   expect(await claim({ orderCode: "GA3", account: "5" })).toMatchObject({ error: expect.stringContaining("already an open claim") });
   expect((await rows()).map((r) => r.deliverableId).slice(1).sort()).toEqual([many[4], many[2]].sort());
+});
+
+test("a replacement keeps the first account's 14 days on an order made since that rule began", async () => {
+  const { PER_ACCOUNT_WARRANTY_FROM } = await import("@/lib/inventory/slots");
+  const created = new Date(PER_ACCOUNT_WARRANTY_FROM.getTime() + DAY);
+  vi.useFakeTimers({ now: created.getTime() + 16 * DAY, toFake: ["Date"] });
+  try {
+    await order("GA8", [{ at: new Date(created.getTime() + DAY) }, { at: ago(2), replaces: 0 }, { at: ago(2) }], { createdAt: created });
+    expect(await claim({ orderCode: "GA8", account: "2" })).toMatchObject({ ok: false, error: expect.stringContaining("expired") });
+    expect(await claim({ orderCode: "GA8", account: "3" })).toEqual({ ok: true });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a bot saves nothing, a short reason is explained, and a failed alert does not lose the claim", async () => {
