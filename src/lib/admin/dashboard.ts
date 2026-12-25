@@ -4,6 +4,7 @@ import {
   accountSlots,
   affiliateCommissions,
   bulkInquiries,
+  deliverables,
   orders,
   partnerApplications,
   stockAccounts,
@@ -19,6 +20,7 @@ import { overviewProfit, sumProfit, type DateWindow, type OverviewProfit } from 
 import { availableStock } from "@/lib/inventory/store";
 import { suspectedDuplicateReplacements } from "@/lib/inventory/slots";
 import { listPurchaseOrders, unlinkedCounts } from "@/lib/purchasing/store";
+import { parseMetricsRange } from "@/lib/admin/metrics-range";
 import { shopToday } from "@/lib/orders/status";
 import { formatDate, formatMoney } from "@/lib/format";
 import { allOrderRows, countRows, lateness, type OrderRow } from "@/lib/admin/orders-view";
@@ -78,7 +80,7 @@ export type Dashboard = Awaited<ReturnType<typeof dashboardData>>;
 export async function dashboardData(db: Database, now: Date = new Date()) {
   const today = shopToday(now);
   const demo = (await db.select({ id: users.id }).from(users).where(inArray(users.email, DEMO_EMAILS))).map((r) => r.id);
-  const [rows, ready, toCheck, suppliers, pos, claims, drafts, escalated, commissions, apps, inquiries, dupes, low, loose, held] = await Promise.all([
+  const [rows, ready, toCheck, suppliers, pos, claims, drafts, escalated, commissions, apps, inquiries, dupes, low, loose, held, picked] = await Promise.all([
     allOrderRows(db, now),
     db.select({ n: count() }).from(stockAccounts).where(availableStock),
     db
@@ -112,6 +114,12 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
       .select({ n: count() })
       .from(accountSlots)
       .where(and(inArray(accountSlots.kind, ["manual", "bulk"]), isNotNull(accountSlots.stockAccountId), isNull(accountSlots.deliveredAt))),
+    db
+      .select({ n: count() })
+      .from(accountSlots)
+      .innerJoin(deliverables, eq(deliverables.id, accountSlots.deliverableId))
+      .innerJoin(orders, eq(orders.id, deliverables.orderId))
+      .where(and(isNotNull(accountSlots.stockAccountId), isNull(deliverables.deliveredAt), eq(orders.paymentStatus, "paid"), demo.length ? notInArray(orders.userId, demo) : undefined)),
   ]);
   const appPayments = await db
     .select({ n: count() })
@@ -159,6 +167,8 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
     supplierAdvanceCents: fin.advanceOutstandingCents,
     /** On a manual or wholesale order, not handed over yet. */
     heldForOrders: Number(held[0]?.n ?? 0),
+    /** The same, with paid site orders. These no longer count as ready stock. */
+    assignedUndelivered: Number(held[0]?.n ?? 0) + Number(picked[0]?.n ?? 0),
     pendingCheck,
     olderUnchecked,
   };
@@ -192,4 +202,11 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
 /** An open purchase order past its expected day with accounts still owed. */
 export function isOverdue(p: { po: { isTest: boolean; expectedOn: string | null }; status: string; figures: { unitsOwed: number } }, today: string): boolean {
   return !p.po.isTest && (p.status === "ordered" || p.status === "partial") && p.po.expectedOn != null && p.po.expectedOn < today && p.figures.unitsOwed > 0;
+}
+
+/** A week of sales at the pace of the last 30 days, as a suggestion for the low stock level. Null without sales. */
+export async function suggestedLevel(db: Database, now: Date = new Date()): Promise<{ accounts: number; level: number } | null> {
+  const { from, to } = parseMetricsRange({ range: "30d" }, now);
+  const [{ orders: sold }] = await overviewMoney(db, [{ from, to }]);
+  return sold.accounts > 0 ? { accounts: sold.accounts, level: Math.ceil((sold.accounts * 7) / 30) } : null;
 }

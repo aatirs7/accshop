@@ -5,6 +5,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { FEES_EXCLUDED_NOTE, SMALL_SAMPLE } from "@/lib/finance/profit";
 import { NEW_ORDERS_FROM, financeTotals, lowStock, newOrders, orderReconciliation, supplierFinance } from "@/lib/finance/reports";
 import { profitStatus, sumProfit } from "@/lib/finance/profit";
+import { suggestedLevel } from "@/lib/admin/dashboard";
 import { ThresholdForm } from "@/components/admin/purchasing";
 import { PageHeader, SectionLabel } from "@/components/crm/page-header";
 import { InventoryTabs } from "@/components/crm/section-tabs";
@@ -27,7 +28,7 @@ const pct = (r: { pct: number | null; small: boolean }) => (r.pct == null ? "no 
 
 export default async function FinancePage() {
   await requireAdminPage();
-  const [rows, stock, orders, fresh] = await Promise.all([supplierFinance(db), lowStock(db), orderReconciliation(db), newOrders(db)]);
+  const [rows, stock, orders, fresh, week] = await Promise.all([supplierFinance(db), lowStock(db), orderReconciliation(db), newOrders(db), suggestedLevel(db)]);
   const t = financeTotals(rows);
   // Newer orders, all time: the same totals the Overview shows for them.
   const n = sumProfit(fresh);
@@ -71,6 +72,12 @@ export default async function FinancePage() {
               <ThresholdForm productId={th.productId} name={th.name} initial={th.minReady} />
             </div>
           ))}
+          {week && (
+            <p className="text-center text-sm">
+              Suggested level: {week.level}. That is about a week of sales. The last 30 days had {week.accounts} accounts.
+              <span className="block text-xs text-muted-foreground">Only a suggestion. Nothing changes until you save a level.</span>
+            </p>
+          )}
           <p className="text-center text-xs text-muted-foreground">Shown on Overview, Inventory and here. Nothing is sent to suppliers or customers.</p>
         </CardContent>
       </Card>

@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
+import { env } from "@/lib/env";
+import { expected, readDemand, shortBy } from "@/lib/feeds/asid-demand";
 import { parseMetricsRange, rangeLabel, rangeQuery, rangeSpan } from "@/lib/admin/metrics-range";
 import { basisNote, dashboardData, overviewMoney, type QueueItem } from "@/lib/admin/dashboard";
 import { NEW_ORDERS_FROM } from "@/lib/finance/reports";
@@ -112,6 +115,10 @@ export default async function AdminOverviewPage({
         <Position href="/admin/inventory?status=pending" label="Waiting for check" value={String(p.pendingCheck)} sub={p.olderUnchecked ? `${p.olderUnchecked} older, not checked` : "new stock"} warn={p.pendingCheck > 0} />
       </section>
 
+      <Suspense fallback={null}>
+        <Expected position={p} />
+      </Suspense>
+
       <section aria-label="Needs you" className="mx-auto max-w-4xl space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="font-display text-lg font-semibold">Needs you</h2>
@@ -157,6 +164,43 @@ export default async function AdminOverviewPage({
         </div>
       </details>
     </div>
+  );
+}
+
+/** Forecasts from ASID. They sit apart from sales and never make an order. */
+async function Expected({ position }: { position: Parameters<typeof shortBy>[0] }) {
+  const d = await readDemand(env.ASID_FEED_SECRET);
+  const day = (iso: string) => formatDate(new Date(`${iso}T12:00:00Z`));
+  const e = d && expected(d);
+  const old = e?.lines.reduce((t, l) => t + l.oldLines, 0) ?? 0;
+  const short = e?.units ? shortBy(position, e.units) : 0;
+  return (
+    <section aria-label="Expected demand" className="mx-auto max-w-4xl rounded-xl border bg-card/70 px-4 py-3 text-center text-sm">
+      <h2 className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Expected, from ASID</h2>
+      {!e ? (
+        <p className="mt-1 text-muted-foreground">ASID did not answer. Your orders and stock here are not affected.</p>
+      ) : !e.lines.length ? (
+        <p className="mt-1 text-muted-foreground">No demand is planned in ASID.</p>
+      ) : (
+        <>
+          <ul className="mt-1 flex flex-wrap justify-center gap-x-5 gap-y-1">
+            {e.lines.map((l) => (
+              <li key={l.kind}>
+                {l.label}: <span className="font-semibold tabular-nums">{l.units ?? "number not known"}</span>
+                {l.needBy && <span className="text-muted-foreground">, needed by {day(l.needBy)}</span>}
+                {l.asOf && <span className="text-muted-foreground">, as of {day(l.asOf)}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className={cn("mt-1", short > 0 ? "text-brand-warning" : "text-muted-foreground")}>
+            {e.units === null ? "No number is known yet." : short > 0 ? `If all of it is ordered, you are ${short} short after ready and incoming accounts.` : "Ready and incoming accounts would cover it."}
+            {e.units !== null && e.unknown > 0 && ` ${e.unknown} more without a number.`}
+          </p>
+          {old > 0 && <p className="text-xs text-brand-warning">{old === 1 ? "One entry is old." : `${old} entries are old.`} Check in ASID, under Demand.</p>}
+        </>
+      )}
+      <p className="mt-1 text-xs text-muted-foreground">Forecasts only. Not sales, and nothing is ordered from them.</p>
+    </section>
   );
 }
 
