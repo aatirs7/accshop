@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { publicPage } from "@/lib/seo";
+import { whatsappLink } from "@/lib/whatsapp";
 
 export const metadata = publicPage("/contact", "Contact", "Questions before you buy, order support or warranty help. Reach the ACCSHOPP team.");
 
 export default function ContactPage() {
+  const whatsapp = whatsappLink(env.WHATSAPP_NUMBER);
   return (
     <main className="bg-atmosphere">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
@@ -66,6 +68,14 @@ export default function ContactPage() {
           <a href={`mailto:${env.SUPPORT_EMAIL}`} className="text-brand-gold underline">
             {env.SUPPORT_EMAIL}
           </a>
+          {whatsapp && (
+            <>
+              {" or "}
+              <a href={whatsapp} rel="noopener noreferrer" className="text-brand-gold underline">
+                message us on WhatsApp
+              </a>
+            </>
+          )}
           . Include your order code if you have one, and never send a password.
         </p>
       </div>

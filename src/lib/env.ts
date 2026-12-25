@@ -79,6 +79,9 @@ const envSchema = z.object({
   PARTNER_PORTAL: z.string().default(""),
   // Portal sign-in by emailed one-time code. OFF unless exactly "on", and
   // only usable when a portal email sender is configured (below).
+  // The owner's WhatsApp business number with its country code. Not set, or not
+  // a full number: WhatsApp appears nowhere on the shop.
+  WHATSAPP_NUMBER: z.string().default(""),
   PARTNER_PORTAL_EMAIL_CODES: z.string().default(""),
   // Self-service wholesale ordering inside the portal. OFF unless exactly
   // "on", so a pilot can start with the workspace only.

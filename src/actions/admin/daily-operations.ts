@@ -372,6 +372,7 @@ export async function carryOverDayNote(
 // ---------------------------------------------------------------------------
 
 export async function getDayTasks(opDate: string) {
+  await requireAdmin();
   return db
     .select()
     .from(dailyTasks)
@@ -381,6 +382,7 @@ export async function getDayTasks(opDate: string) {
 
 /** Items still open as of the given day (carry-forward). */
 export async function getOutstandingFulfillments(opDate: string) {
+  await requireAdmin();
   return db
     .select()
     .from(dailyFulfillments)
@@ -395,6 +397,7 @@ export async function getOutstandingFulfillments(opDate: string) {
 
 /** Items marked fulfilled on the given day (historical record). */
 export async function getCompletedFulfillments(opDate: string) {
+  await requireAdmin();
   return db
     .select()
     .from(dailyFulfillments)
@@ -403,6 +406,7 @@ export async function getCompletedFulfillments(opDate: string) {
 }
 
 export async function getNote(noteKey: string): Promise<string> {
+  await requireAdmin();
   const [row] = await db
     .select({ content: dailyNotes.content })
     .from(dailyNotes)
