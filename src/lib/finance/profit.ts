@@ -159,6 +159,7 @@ export type DatedOrder = {
   label: string;
   href: string;
   saleAt: Date;
+  /** 0 on a manual sale nobody recorded a number for. */
   accountsSold: number;
   /** Manual and bulk: the profit typed in, null when left blank. */
   typedProfitCents: number | null;

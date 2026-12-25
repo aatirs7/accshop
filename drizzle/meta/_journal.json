@@ -288,6 +288,13 @@
       "when": 1798186371900,
       "tag": "0040_account_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798197349381,
+      "tag": "0041_email_arrival",
+      "breakpoints": true
     }
   ]
 }

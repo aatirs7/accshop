@@ -238,7 +238,8 @@ async function slotDated(db: Database, kind: "manual" | "bulk", parents: SlotPar
       label: p.label ?? "",
       href: `/admin/allocations/${kind}/${p.id}`,
       saleAt: p.saleAt ?? new Date(0),
-      accountsSold: kind === "bulk" ? (p.accounts ?? 0) : 0,
+      // A manual sale counts too: what was typed, or the accounts set up on it. With neither it stays 0 and is marked unknown.
+      accountsSold: kind === "bulk" ? (p.accounts ?? 0) : sold,
       typedProfitCents: p.typedProfitCents ?? null,
       typedIsProvisional: kind === "manual",
       status: kind === "bulk" ? "Bulk" : "Manual",

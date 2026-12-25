@@ -1,6 +1,7 @@
-import { and, count, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {
+  accountSlots,
   affiliateCommissions,
   bulkInquiries,
   orders,
@@ -17,7 +18,7 @@ import { NEW_ORDERS_FROM, financeTotals, lowStock, newOrders, supplierFinance } 
 import { overviewProfit, sumProfit, type DateWindow, type OverviewProfit } from "@/lib/finance/profit";
 import { availableStock } from "@/lib/inventory/store";
 import { suspectedDuplicateReplacements } from "@/lib/inventory/slots";
-import { listPurchaseOrders } from "@/lib/purchasing/store";
+import { listPurchaseOrders, unlinkedCounts } from "@/lib/purchasing/store";
 import { shopToday } from "@/lib/orders/status";
 import { formatDate, formatMoney } from "@/lib/format";
 import { allOrderRows, countRows, lateness, type OrderRow } from "@/lib/admin/orders-view";
@@ -77,7 +78,7 @@ export type Dashboard = Awaited<ReturnType<typeof dashboardData>>;
 export async function dashboardData(db: Database, now: Date = new Date()) {
   const today = shopToday(now);
   const demo = (await db.select({ id: users.id }).from(users).where(inArray(users.email, DEMO_EMAILS))).map((r) => r.id);
-  const [rows, ready, toCheck, suppliers, pos, claims, drafts, escalated, commissions, apps, inquiries, dupes, low] = await Promise.all([
+  const [rows, ready, toCheck, suppliers, pos, claims, drafts, escalated, commissions, apps, inquiries, dupes, low, loose, held] = await Promise.all([
     allOrderRows(db, now),
     db.select({ n: count() }).from(stockAccounts).where(availableStock),
     db
@@ -106,6 +107,11 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
     db.select({ n: count() }).from(bulkInquiries).where(and(eq(bulkInquiries.status, "new"), notArchived)),
     suspectedDuplicateReplacements(db),
     lowStock(db),
+    unlinkedCounts(db),
+    db
+      .select({ n: count() })
+      .from(accountSlots)
+      .where(and(inArray(accountSlots.kind, ["manual", "bulk"]), isNotNull(accountSlots.stockAccountId), isNull(accountSlots.deliveredAt))),
   ]);
   const appPayments = await db
     .select({ n: count() })
@@ -124,6 +130,14 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
 
   const fin = financeTotals(suppliers);
   const overdue = pos.filter((p) => isOverdue(p, today)).sort((a, b) => (a.po.expectedOn ?? "").localeCompare(b.po.expectedOn ?? ""));
+  // An account in stock while its supplier still "owes" one: most likely the delivery was never written on the order.
+  const unwritten = pos
+    .filter((p) => !p.po.isTest && (p.status === "ordered" || p.status === "partial") && p.figures.unitsOwed > 0 && (loose.get(p.po.supplierId) ?? 0) > 0)
+    .sort((a, b) => a.po.createdAt.getTime() - b.po.createdAt.getTime());
+  const unwrittenUnits = [...new Set(unwritten.map((p) => p.po.supplierId))].reduce(
+    (t, id) => t + Math.min(loose.get(id) ?? 0, unwritten.filter((p) => p.po.supplierId === id).reduce((u, p) => u + p.figures.unitsOwed, 0)),
+    0,
+  );
   const pendingCheck = Number(toCheck.find((r) => r.status === "pending")?.n ?? 0);
   const olderUnchecked = Number(toCheck.find((r) => r.status === "legacy_unverified")?.n ?? 0);
   const escalatedTickets = new Set([...escalated.map((t) => t.id), ...drafts.filter((d) => d.escalate).map((d) => d.ticketId)]);
@@ -141,6 +155,10 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
     unpaidLinksCents: unpaidLinks.reduce((t, r) => t + r.amountCents, 0),
     supplierPayableCents: fin.payableCents,
     supplierUnitsOwed: fin.unitsOwed,
+    /** Paid ahead to suppliers and not covered by accounts yet. */
+    supplierAdvanceCents: fin.advanceOutstandingCents,
+    /** On a manual or wholesale order, not handed over yet. */
+    heldForOrders: Number(held[0]?.n ?? 0),
     pendingCheck,
     olderUnchecked,
   };
@@ -158,6 +176,7 @@ export async function dashboardData(db: Database, now: Date = new Date()) {
   add({ key: "stock-check", section: "stock", title: "Stock waiting for a check", detail: olderUnchecked ? `plus ${olderUnchecked} older, not checked` : "new from suppliers", count: pendingCheck, href: "/admin/inventory?status=pending", tone: "warning" });
   if (!pendingCheck) add({ key: "stock-older", section: "stock", title: "Older stock, not checked", detail: "does not count as ready until approved", count: olderUnchecked, href: "/admin/inventory?status=legacy_unverified", tone: "info" });
   add({ key: "overdue-po", section: "stock", title: "Supplier deliveries overdue", detail: overdue.map((p) => `${p.po.reference}, ${p.figures.unitsOwed} owed, due ${formatDate(new Date(`${p.po.expectedOn}T12:00:00Z`))}`).slice(0, 2).join("; "), count: overdue.length, href: overdue.length === 1 ? `/admin/purchasing/${overdue[0].po.id}` : "/admin/purchasing", tone: "danger" });
+  add({ key: "unlinked-stock", section: "stock", title: "Accounts in stock that are on no delivery", detail: `still owed on ${unwritten.map((p) => p.po.reference).slice(0, 3).join(", ")}${unwritten.length > 3 ? ` and ${unwritten.length - 3} more` : ""}. Record the delivery there.`, count: unwrittenUnits, href: unwritten.length === 1 ? `/admin/purchasing/${unwritten[0].po.id}` : "/admin/purchasing", tone: "warning" });
   for (const a of low.alerts) add({ key: `low-${a.productId}`, section: "stock", title: `Low stock: ${a.name}`, detail: `${a.ready} ready, alert below ${a.minReady}`, count: 1, href: "/admin/inventory", tone: "warning" });
   add({ key: "claims", section: "decide", title: "Warranty claims", detail: "open or in review", count: Number(claims[0]?.n ?? 0), href: "/admin/claims", tone: "danger" });
   add({ key: "support", section: "decide", title: "Support tickets that need you", detail: "escalated by the bot", count: escalatedTickets.size, href: "/admin/support", tone: "danger" });

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { deliverables, orders, users } from "@/lib/db/schema";
@@ -18,11 +18,14 @@ const orderClaimSchema = z.object({
   orderCode: z.string().trim().min(3).max(40),
   email: z.string().trim().email().max(200),
   reason,
+  /** Which account, on an order with several: its number on the order. */
+  account: z.coerce.number().int().min(1).max(500).optional(),
   // Hidden from people. Only a bot fills it in.
   website: z.string().max(500).optional(),
 });
 
-export type ClaimResult = { ok: true } | { ok: false; error: string };
+/** `accounts`: the order has several, so the form asks which one. Sent only after the code and email matched. */
+export type ClaimResult = { ok: true } | { ok: false; error: string; accounts?: { number: number; deliveredAt: string | null }[] };
 const TOO_SHORT = "Please describe the problem in at least 10 characters.";
 
 /** The phone alert is the one that works without shop email. It names no buyer and repeats nothing they wrote. */
@@ -72,8 +75,9 @@ export async function submitWarrantyClaim(_prev: ClaimResult | null, formData: F
 /**
  * A claim without signing in: the order code and the email on the order must
  * both match. A wrong pair always gets the same answer, so this can't be used
- * to find out who bought. An order with several accounts goes to a person,
- * because the form can't know which account is meant.
+ * to find out who bought. An order with several accounts gets one more
+ * question, which account, with their numbers and delivery days and nothing
+ * from inside them.
  */
 export async function submitOrderClaim(_prev: ClaimResult | null, formData: FormData): Promise<ClaimResult> {
   const parsed = orderClaimSchema.safeParse(Object.fromEntries(formData));
@@ -92,7 +96,7 @@ export async function submitOrderClaim(_prev: ClaimResult | null, formData: Form
   if (!order || order.payment !== "paid") {
     return { ok: false, error: `We can't find a paid order with that code and email. Check both, or email ${env.SUPPORT_EMAIL}.` };
   }
-  const units = await db.query.deliverables.findMany({ where: eq(deliverables.orderId, order.id) });
+  const units = await db.query.deliverables.findMany({ where: eq(deliverables.orderId, order.id), orderBy: [asc(deliverables.createdAt), asc(deliverables.id)] });
   // A replaced account keeps its row, so the account the buyer holds now is the one nothing replaced.
   const replaced = new Set(units.map((u) => u.replacesDeliverableId));
   const current = units.filter((u) => u.status === "delivered" && !replaced.has(u.id));
@@ -100,11 +104,13 @@ export async function submitOrderClaim(_prev: ClaimResult | null, formData: Form
     return { ok: false, error: `A replacement is already being prepared for this order. Questions? Email ${env.SUPPORT_EMAIL}.` };
   }
   if (current.length === 0) return { ok: false, error: "Warranty starts once the account is delivered." };
-  if (current.length > 1) {
-    return { ok: false, error: `This order has more than one account. Email ${env.SUPPORT_EMAIL} with the order code and the TikTok username that has the problem.` };
+  const numbered = current.map((u) => ({ unit: u, number: units.indexOf(u) + 1 }));
+  const picked = current.length === 1 ? numbered[0] : numbered.find((u) => u.number === d.account);
+  if (!picked) {
+    return { ok: false, error: "This order has more than one account. Pick the one with the problem.", accounts: numbered.map((u) => ({ number: u.number, deliveredAt: u.unit.deliveredAt?.toISOString() ?? null })) };
   }
-  const claim = await fileClaim(db, current[0], order.createdAt, order.userId, d.reason);
-  if ("error" in claim) return { ok: false, error: claim.error };
+  const claim = await fileClaim(db, picked.unit, order.createdAt, order.userId, d.reason);
+  if ("error" in claim) return { ok: false, error: claim.error, ...(current.length > 1 ? { accounts: numbered.map((u) => ({ number: u.number, deliveredAt: u.unit.deliveredAt?.toISOString() ?? null })) } : {}) };
 
   await audit({ action: "claim.submitted", entityType: "warranty_claim", entityId: claim.id, metadata: { orderCode: order.code, signedIn: false } });
   await tellTeam(order.code, order.email ?? "", d.reason);

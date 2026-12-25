@@ -125,6 +125,30 @@ export function UnitsTable({ units, previewBase, distribute = false }: { units: 
       ]),
     );
 
+  const actions = (u: UnitRow) => (
+    <>
+      {distribute && !previewBase && (u.delivery || (u.status === "received" && !u.distributedAt)) && (
+        <Button asChild variant={u.delivery ? "ghost" : "outline"} size="sm" className="max-sm:h-11 max-sm:flex-1 max-sm:border max-sm:border-border/60">
+          <Link href={`/partner-portal/units/${u.id}/distribute`} prefetch={false}>
+            {u.delivery ? "Delivery" : "Distribute"}
+          </Link>
+        </Button>
+      )}
+      {(u.status === "received" || u.status === "distributed") && !u.delivery?.claimed && (
+        <Button asChild variant="ghost" size="sm" className="max-sm:h-11 max-sm:flex-1 max-sm:border max-sm:border-border/60">
+          <Link href={`${previewBase ?? "/partner-portal"}/units/${u.id}`} prefetch={false}>
+            Details
+          </Link>
+        </Button>
+      )}
+      {u.status !== "replaced" && !previewBase && (
+        <Button variant="ghost" size="sm" className="max-sm:h-11 max-sm:flex-1 max-sm:border max-sm:border-border/60" onClick={() => setEditing(u)}>
+          Edit
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +185,32 @@ export function UnitsTable({ units, previewBase, distribute = false }: { units: 
           Units from your paid orders will show here.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/60">
+        <>
+        {/* On a phone the last columns, with the buttons, would be out of sight. */}
+        <ul className="space-y-3 sm:hidden">
+          {shown.map((u) => (
+            <li key={u.id} className="rounded-lg border border-border/60 bg-card p-4 text-center">
+              <p className="font-medium">
+                Unit {u.position}
+                {u.replacementFor !== null && ", replacement"}
+              </p>
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">{u.orderRef}</p>
+              <Badge variant="outline" className={`mt-2 ${STATUS_TONE[u.status] ?? ""}`}>
+                {u.statusLabel}
+              </Badge>
+              {waitingOnStudent(u) && <p className="mt-1 text-xs text-brand-gold">Student notified</p>}
+              <p className="mt-2 text-xs text-muted-foreground">
+                {u.receivedAt ? `Received ${d(u.receivedAt)}` : "Not received yet"}
+                {u.distributedAt && `, distributed ${d(u.distributedAt)}`}
+              </p>
+              <p className="text-xs text-muted-foreground">Warranty: {warrantyText(u, now)}</p>
+              {studentOf(u) && <p className="mt-1 text-sm [overflow-wrap:anywhere]">{studentOf(u)}</p>}
+              {u.notes && <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{u.notes}</p>}
+              <div className="mt-3 flex flex-wrap justify-center gap-2 empty:hidden">{actions(u)}</div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-lg border border-border/60 sm:block">
           <table className="w-full min-w-[860px] text-sm">
             <thead className="sticky top-0 bg-brand-raised/80 text-left text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
               <tr>
@@ -200,31 +249,14 @@ export function UnitsTable({ units, previewBase, distribute = false }: { units: 
                     {u.notes}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    {distribute && !previewBase && (u.delivery || (u.status === "received" && !u.distributedAt)) && (
-                      <Button asChild variant={u.delivery ? "ghost" : "outline"} size="sm">
-                        <Link href={`/partner-portal/units/${u.id}/distribute`} prefetch={false}>
-                          {u.delivery ? "Delivery" : "Distribute"}
-                        </Link>
-                      </Button>
-                    )}
-                    {(u.status === "received" || u.status === "distributed") && !u.delivery?.claimed && (
-                      <Button asChild variant="ghost" size="sm">
-                        <Link href={`${previewBase ?? "/partner-portal"}/units/${u.id}`} prefetch={false}>
-                          Details
-                        </Link>
-                      </Button>
-                    )}
-                    {u.status !== "replaced" && !previewBase && (
-                      <Button variant="ghost" size="sm" onClick={() => setEditing(u)}>
-                        Edit
-                      </Button>
-                    )}
+                    {actions(u)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {editing && <EditUnit unit={editing} onClose={() => setEditing(null)} />}
@@ -352,7 +384,28 @@ export function OrdersTable({ orders, preview = false }: { orders: OrderRow[]; p
       {orders.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground">No orders yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/60">
+        <>
+        <ul className="space-y-3 sm:hidden">
+          {shown.map((o) => (
+            <li key={o.id} className="rounded-lg border border-border/60 bg-card p-4 text-center">
+              <p className="font-mono text-xs text-muted-foreground">{o.ref}</p>
+              <p className="mt-1 font-display text-xl tabular-nums">{formatMoney(o.totalCents)}</p>
+              <p className="text-sm">
+                {o.quantity} x {formatMoney(o.unitPriceCents)}
+              </p>
+              <p className="mt-2 text-sm font-medium">{o.statusLabel}</p>
+              <p className="text-xs text-muted-foreground">
+                {o.paidAt ? `Paid ${d(o.paidAt)}, ${o.received} received, ${o.waiting} waiting` : `Ordered ${d(o.createdAt)}`}
+              </p>
+              {o.payPath && !preview && (
+                <Button asChild className="mt-3 h-11 w-full">
+                  <a href={o.payPath}>Pay</a>
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-lg border border-border/60 sm:block">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-brand-raised/80 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -393,6 +446,7 @@ export function OrdersTable({ orders, preview = false }: { orders: OrderRow[]; p
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

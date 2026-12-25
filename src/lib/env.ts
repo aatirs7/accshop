@@ -16,6 +16,8 @@ const envSchema = z.object({
   // Which kinds of email may go out, separated by commas (see src/lib/email/resend.ts).
   // Empty means none, even with a key, so one kind can be switched on by itself.
   EMAIL_KINDS: z.string().default(""),
+  // Lets the email service report what arrived and what bounced (POST /api/webhooks/email). Not set: closed.
+  RESEND_WEBHOOK_SECRET: z.string().optional(),
   EMAIL_FROM: z.string().default("ACCSHOPP <onboarding@resend.dev>"),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),

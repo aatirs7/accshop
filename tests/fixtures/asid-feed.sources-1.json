@@ -20,7 +20,7 @@
    "siteOrders": 9,
    "manualOrders": 1,
    "bulkOrders": 3,
-   "accounts": 19,
+   "accounts": 20,
    "unknownCostOrders": 0,
    "exact": false,
    "basis": "Includes older sales with the profit as you entered it, and some account costs estimated."
@@ -420,7 +420,7 @@
     "siteOrders": 0,
     "manualOrders": 1,
     "bulkOrders": 2,
-    "accounts": 7
+    "accounts": 8
    },
    {
     "day": "2026-12-23",
@@ -646,7 +646,7 @@
     "sales": 13,
     "revenueCents": 805000,
     "contributionCents": 365000,
-    "accounts": 19,
+    "accounts": 20,
     "unknownSales": 1,
     "notRecordedSales": 3,
     "channels": [
@@ -664,7 +664,7 @@
       "sales": 1,
       "revenueCents": 45000,
       "contributionCents": 27000,
-      "accounts": 0
+      "accounts": 1
      },
      {
       "channel": "outreach",
@@ -728,7 +728,7 @@
       "sales": 8,
       "revenueCents": 375000,
       "contributionCents": 186000,
-      "accounts": 7
+      "accounts": 8
      },
      {
       "key": "wholesale",
@@ -765,7 +765,7 @@
       "sales": 1,
       "revenueCents": 45000,
       "contributionCents": 27000,
-      "accounts": 0
+      "accounts": 1
      }
     ],
     "paymentMethods": [
@@ -795,7 +795,7 @@
       "sales": 1,
       "revenueCents": 45000,
       "contributionCents": 27000,
-      "accounts": 0
+      "accounts": 1
      },
      {
       "key": "venmo",
@@ -843,7 +843,7 @@
       "tag": "post-x2v8bn",
       "channel": "post",
       "sales": 1,
-      "accounts": 0
+      "accounts": 1
      }
     ]
    },
@@ -1505,7 +1505,7 @@
      "sales": 3,
      "revenueCents": 275000,
      "contributionCents": 112000,
-     "accounts": 7,
+     "accounts": 8,
      "unknownSales": 0,
      "notRecordedSales": 0,
      "channels": [
@@ -1523,7 +1523,7 @@
        "sales": 1,
        "revenueCents": 45000,
        "contributionCents": 27000,
-       "accounts": 0
+       "accounts": 1
       },
       {
        "channel": "wholesale",
@@ -1540,7 +1540,7 @@
        "sales": 1,
        "revenueCents": 45000,
        "contributionCents": 8000,
-       "accounts": 0
+       "accounts": 1
       },
       {
        "key": "wholesale",
@@ -1563,7 +1563,7 @@
        "sales": 1,
        "revenueCents": 45000,
        "contributionCents": 27000,
-       "accounts": 0
+       "accounts": 1
       }
      ],
      "paymentMethods": [
@@ -1579,7 +1579,7 @@
        "sales": 1,
        "revenueCents": 45000,
        "contributionCents": 27000,
-       "accounts": 0
+       "accounts": 1
       },
       {
        "key": "venmo",
@@ -1607,7 +1607,7 @@
        "tag": "post-x2v8bn",
        "channel": "post",
        "sales": 1,
-       "accounts": 0
+       "accounts": 1
       }
      ]
     },

@@ -52,6 +52,7 @@ export async function deliverCard(
       to: d.recipientEmail,
       units: `${d.units.length} ${accountsWord(d.units.length)} (${d.units.map((u) => `account ${u.position}`).join(", ")})`,
       handover: formatDate(d.handoverAt),
+      arrival: l.arrival ? { state: l.arrival as NonNullable<DeliveryRow["arrival"]>["state"], at: l.arrivalAt ? at(l.arrivalAt) : null } : null,
       opened: d.firstOpenedAt ? at(d.firstOpenedAt) : null,
       expires: formatDate(l.expiresAt),
       problem: problem(l.error),

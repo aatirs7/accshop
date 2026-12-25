@@ -12,9 +12,12 @@ type Quote = { productId: string; name: string; quantity: number; unitPriceCents
 const newKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
 
+/** The smallest quantity with an approved price, so the first review is not refused. */
+const smallest = (item?: Item) => String(item?.tiers.length ? Math.min(...item.tiers.map((t) => t.minQty)) : 1);
+
 export function OrderForm({ items }: { items: Item[] }) {
   const [productId, setProductId] = useState(items[0]?.productId ?? "");
-  const [qty, setQty] = useState("1");
+  const [qty, setQty] = useState(() => smallest(items[0]));
   const [quote, setQuote] = useState<Quote | null>(null);
   const [ack, setAck] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +71,7 @@ export function OrderForm({ items }: { items: Item[] }) {
             value={productId}
             onChange={(e) => {
               setProductId(e.target.value);
+              setQty(smallest(items.find((i) => i.productId === e.target.value)));
               setQuote(null);
             }}
             className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"

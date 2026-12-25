@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deliverables as deliverablesTable, orders } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
+import { warrantyStartForDeliverable } from "@/lib/inventory/slots";
 import { formatDate, formatMoney } from "@/lib/format";
 import { pipelineStage } from "@/lib/orders/status";
 import { isAppRail, paymentMethodLabel } from "@/lib/payments/app-rails";
@@ -50,8 +51,10 @@ export default async function OrderDetailPage({
   const items = await db.query.deliverables.findMany({
     where: eq(deliverablesTable.orderId, order.id),
     with: { credential: true },
-    orderBy: asc(deliverablesTable.createdAt),
+    orderBy: [asc(deliverablesTable.createdAt), asc(deliverablesTable.id)],
   });
+  // A replacement keeps the first account's warranty, the same date the claim page goes by.
+  const warrantyFrom = new Map(await Promise.all(items.map(async (d) => [d.id, await warrantyStartForDeliverable(db, d, order.createdAt)] as const)));
 
   const eta = orderWindow(order);
   const stage = pipelineStage(order);
@@ -61,7 +64,7 @@ export default async function OrderDetailPage({
   return (
     <div>
       <Link
-        href="/dashboard"
+        href="/dashboard/orders"
         className="text-sm text-muted-foreground hover:text-foreground"
       >
         ← All orders
@@ -82,7 +85,7 @@ export default async function OrderDetailPage({
         </div>
         <div className="flex flex-col items-end gap-2">
           <StageBadge order={order} />
-          {order.fulfillmentStatus === "delivered" && (
+          {order.fulfillmentStatus === "delivered" && items.length <= 1 && (
             <WarrantyBadge deliveredAt={order.deliveredAt} />
           )}
         </div>
@@ -194,7 +197,7 @@ export default async function OrderDetailPage({
                 )}
                 {d.status === "delivered" && (
                   <div className="flex items-center justify-between border-t border-border/60 pt-3">
-                    <WarrantyBadge deliveredAt={d.deliveredAt} />
+                    <WarrantyBadge deliveredAt={warrantyFrom.get(d.id) ?? null} />
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/dashboard/claims/new?deliverable=${d.id}`}>
                         File warranty claim

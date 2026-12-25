@@ -395,7 +395,7 @@ export async function deliveriesFor(db: Database, orderId: string) {
   const [units, links] = await Promise.all([
     db.select({ deliveryId: accountDeliveryUnits.deliveryId, deliverableId: accountDeliveryUnits.deliverableId, position: accountDeliveryUnits.position, active: accountDeliveryUnits.active }).from(accountDeliveryUnits).where(inArray(accountDeliveryUnits.deliveryId, ids)).orderBy(asc(accountDeliveryUnits.position)),
     db
-      .select({ deliveryId: accountDeliveryLinks.deliveryId, purpose: accountDeliveryLinks.purpose, sendState: accountDeliveryLinks.sendState, error: accountDeliveryLinks.error, attempts: accountDeliveryLinks.attempts, lastTriedAt: accountDeliveryLinks.lastTriedAt, expiresAt: accountDeliveryLinks.expiresAt, revokedAt: accountDeliveryLinks.revokedAt, createdAt: accountDeliveryLinks.createdAt })
+      .select({ deliveryId: accountDeliveryLinks.deliveryId, purpose: accountDeliveryLinks.purpose, sendState: accountDeliveryLinks.sendState, arrival: accountDeliveryLinks.arrival, arrivalAt: accountDeliveryLinks.arrivalAt, error: accountDeliveryLinks.error, attempts: accountDeliveryLinks.attempts, lastTriedAt: accountDeliveryLinks.lastTriedAt, expiresAt: accountDeliveryLinks.expiresAt, revokedAt: accountDeliveryLinks.revokedAt, createdAt: accountDeliveryLinks.createdAt })
       .from(accountDeliveryLinks)
       .where(inArray(accountDeliveryLinks.deliveryId, ids))
       .orderBy(desc(accountDeliveryLinks.createdAt), desc(accountDeliveryLinks.id)),

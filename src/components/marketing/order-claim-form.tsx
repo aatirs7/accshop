@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
+import { formatDate } from "@/lib/format";
 import { submitOrderClaim, type ClaimResult } from "@/actions/claims";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,23 @@ export function OrderClaimForm({ orderCode }: { orderCode?: string }) {
           <Input id="claim-email" name="email" type="email" required maxLength={200} autoComplete="email" className="h-11" />
         </div>
       </div>
+      {state && !state.ok && state.accounts && (
+        <div className="space-y-2">
+          <Label htmlFor="claim-account">Which account?</Label>
+          <select id="claim-account" name="account" required defaultValue="" className="h-11 w-full rounded-md border border-input bg-background px-3 text-base sm:text-sm">
+            <option value="" disabled>
+              Pick one
+            </option>
+            {state.accounts.map((a) => (
+              <option key={a.number} value={a.number}>
+                Account {a.number}
+                {a.deliveredAt ? `, delivered ${formatDate(new Date(a.deliveredAt))}` : ""}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">Not sure which number it is? Also write its TikTok username below.</p>
+        </div>
+      )}
       <div className="space-y-2">
         <Label htmlFor="claim-reason">What happened?</Label>
         <Textarea id="claim-reason" name="reason" rows={4} required minLength={10} maxLength={2000} aria-describedby="claim-note" />

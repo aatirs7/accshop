@@ -814,13 +814,16 @@ describe("attacks on confirming", () => {
     }
     expect(await dump(mine)).toEqual(rows);
     const after = await asidFeed(db, at);
-    // Only what the entries are about: units due and what is owed.
+    // Only what the entries are about: units due, what is owed, and accounts that stood on no delivery.
     const strip = (f: typeof feed) => ({
       ...f,
+      attention: f.attention.filter((x) => x.key !== "unlinked-stock"),
       position: { ...f.position, supplierPayableCents: 0, supplierUnitsOwed: 0 },
       suppliers: f.suppliers.map((x) => ({ ...x, unitsOwed: 0, deliveries: 0, avgLeadDays: 0 })),
     });
     expect(strip(after)).toEqual(strip(feed));
+    const loose = (f: typeof feed) => f.attention.find((x) => x.key === "unlinked-stock")?.count ?? 0;
+    expect(loose(after)).toBe(loose(feed) - 2);
     expect(after.month).toEqual(feed.month);
     expect(await db.select().from(s.stockAccounts).where(and(eq(s.stockAccounts.supplierId, sup), eq(s.stockAccounts.used, true)))).toHaveLength(0);
   });

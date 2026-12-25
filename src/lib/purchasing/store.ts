@@ -650,6 +650,16 @@ export async function poReceipts(db: Database, poId: string) {
 }
 
 /** The supplier's submitted accounts not yet on any delivery, newest batch first. */
+/** Accounts that came from a supplier and stand on no delivery, per supplier. Used ones count: they arrived all the same. */
+export async function unlinkedCounts(db: Database): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ supplierId: stockAccounts.supplierId, n: count() })
+    .from(stockAccounts)
+    .where(and(isNull(stockAccounts.purchaseReceiptId), inArray(stockAccounts.reviewStatus, ["pending", "approved"])))
+    .groupBy(stockAccounts.supplierId);
+  return new Map(rows.map((r) => [r.supplierId, Number(r.n)]));
+}
+
 export async function unlinkedStock(db: Database, supplierId: string, limit = 200) {
   return db
     .select({ id: stockAccounts.id, hint: stockAccounts.fingerprint, batchId: stockAccounts.batchId, reviewStatus: stockAccounts.reviewStatus, createdAt: stockAccounts.createdAt })

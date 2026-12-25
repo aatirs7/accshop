@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { asidPartners, asidStock } from "@/lib/feeds/asid-partners";
+import { asidPartners, asidStock, asidWholesale } from "@/lib/feeds/asid-partners";
 import { DEMO_EMAILS } from "@/lib/db/queries/demo-exclusion";
 
 const NOW = new Date("2026-12-23T17:00:00Z");
@@ -63,6 +63,17 @@ beforeAll(async () => {
   await sale("2026-12-01T04:59:00Z", { by: ola });
   await sale("2027-01-01T05:00:00Z", { by: ola });
 
+  // Wholesale by payment link. Only the paid one of this month counts.
+  const bulk = async (at: string, accounts: number, status: string | null, partnerId?: string) => {
+    const [row] = await db.insert(s.bulkSales).values({ coachName: "Private Note", accounts, revenueCents: accounts * 50000, profitCents: 0, soldAt: new Date(at), paymentStatus: status }).returning();
+    if (partnerId) await db.insert(s.bulkPaymentLinks).values({ bulkSaleId: row.id, orderCode: `WS-PRIVATE${++n}`, token: `PRIVATE${n}`, partnerId, productId: p.id, quantity: accounts, unitPriceCents: 50000, totalCents: accounts * 50000, expiresAt: new Date("2027-02-01") });
+  };
+  await bulk("2026-12-19T15:00:00Z", 5, "paid", coach.id);
+  await bulk("2026-12-20T15:00:00Z", 7, "unpaid", coach.id);
+  await bulk("2026-12-20T15:00:00Z", 7, "cancelled", coach.id);
+  await bulk("2026-12-01T04:59:00Z", 7, "paid", coach.id);
+  await bulk("2026-12-20T15:00:00Z", 7, null);
+
   const [sup] = await db.insert(s.suppliers).values({ name: "Supplier" } as never).returning();
   const po = async (units: number, paid: number, more: object = {}) => {
     const [row] = await db.insert(s.purchaseOrders).values({ reference: `PO-${++n}`, supplierId: sup.id, units, unitPriceCents: 21000, status: "ordered", ...more }).returning();
@@ -93,6 +104,12 @@ describe("partner totals for ASID", () => {
     });
     expect(JSON.stringify(r)).not.toMatch(/@|CODE|PRIVATE|Private|Cents/);
   });
+  test("what a partner bought for itself is apart from the sales they referred", async () => {
+    const r = await asidWholesale(db, NOW);
+    expect(r).toEqual({ v: 1, month: "2026-12", rows: [{ name: "Coach Program", sales: 1, accounts: 5 }] });
+    expect((await asidPartners(db, NOW)).rows.find((x) => x.name === "Coach Program")).toMatchObject({ sales: 1, accounts: 1 });
+    expect(JSON.stringify(r)).not.toMatch(/@|PRIVATE|Private|Cents/);
+  });
   test("prepaid units are whole, paid for and still expected", async () => {
     expect(await asidStock(db)).toEqual({ v: 1, prepaidUnits: 5 + 2 + 1 });
   });
@@ -106,5 +123,6 @@ describe("partner totals for ASID", () => {
     expect(Object.keys(await (await call({ ...auth, "x-asid-partners": "2" })).json())).toEqual(plain);
     expect(Object.keys(await (await call({ ...auth, "x-asid-partners": "1" })).json())).toEqual([...plain, "partners", "stock"]);
     expect(Object.keys(await (await call({ ...auth, "x-asid-partners": "1", "x-asid-accept": "sources-1" })).json())).toEqual([...plain, "sources", "partners", "stock"]);
+    expect(Object.keys(await (await call({ ...auth, "x-asid-partners": "1", "x-asid-wholesale": "1" })).json())).toEqual([...plain, "partners", "stock", "wholesale"]);
   });
 });

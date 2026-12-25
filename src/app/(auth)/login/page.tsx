@@ -50,11 +50,11 @@ export default async function LoginPage({
           >
             ACCSHOPP
           </Link>
-          <CardTitle className="mt-4 text-2xl">Partner &amp; coach sign-in</CardTitle>
+          <CardTitle className="mt-4 text-2xl">Sign in</CardTitle>
           <CardDescription>
             {canSend
-              ? "For approved coaches and partners. Enter your email and we'll send a secure one-time sign-in link, no password needed."
-              : "For approved coaches and partners. Sign-in links are not available right now."}
+              ? "Enter the email you ordered with, or your partner email. We send a one-time sign-in link, no password needed."
+              : "Sign-in links are not available right now."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -85,8 +85,11 @@ export default async function LoginPage({
             </p>
           )}
           <div className="mt-6 rounded-lg border border-border/60 bg-brand-raised/40 p-3 text-center text-xs text-muted-foreground">
-            Just placed an order? You don&apos;t need to sign in. We send your
-            login details to the email you ordered with.
+            Just placed an order? You don&apos;t need to sign in. We email you when it is ready. For a warranty claim, use your{" "}
+            <Link href="/warranty" className="underline">
+              order code and email
+            </Link>
+            .
           </div>
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Not a partner yet?{" "}

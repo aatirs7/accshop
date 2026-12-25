@@ -1,13 +1,13 @@
-import { and, eq, gte, lt, ne, notInArray } from "drizzle-orm";
+import { and, eq, gte, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { affiliateCommissions, affiliates, commissions, orders, partners, purchaseOrders, saleSources, users } from "@/lib/db/schema";
+import { affiliateCommissions, affiliates, bulkPaymentLinks, bulkSales, commissions, orders, partners, purchaseOrders, saleSources, users } from "@/lib/db/schema";
 import { parseMetricsRange } from "@/lib/admin/metrics-range";
 import { excludedUserIds } from "@/lib/finance/reports";
 import { shopToday } from "@/lib/orders/status";
 import { snapshots } from "@/lib/purchasing/store";
 
 /**
- * Two small blocks for the owner's ASID workspace, sent only when asked for.
+ * Three small blocks for the owner's ASID workspace, sent only when asked for.
  * Read only.
  *
  * `partners`: paid sales of this New York month by the partner who sent them.
@@ -21,10 +21,16 @@ import { snapshots } from "@/lib/purchasing/store";
  *   everything a partner bought for itself: that is wholesale.
  * - `otherSales` came by referral and no partner is known.
  *
+ * `wholesale`: what partners bought for themselves this month, by payment link.
+ * It pays no commission and is never part of `partners`. The day is the one
+ * the sale counts on everywhere else.
+ *
  * `stock`: accounts paid to suppliers for and not received.
  */
 export const PARTNERS_HEADER = "x-asid-partners";
 export const PARTNERS_V1 = "1";
+export const WHOLESALE_HEADER = "x-asid-wholesale";
+export const WHOLESALE_V1 = "1";
 
 export async function asidPartners(db: Database, now: Date = new Date()) {
   const month = parseMetricsRange({ range: "month" }, now);
@@ -69,6 +75,19 @@ export async function asidPartners(db: Database, now: Date = new Date()) {
     by.set(who.key, { ...p, sales: p.sales + 1, accounts: p.accounts + r.accounts });
   }
   return { v: 1 as const, month: shopToday(now).slice(0, 7), rows: distinct([...by.values()].sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name))), otherSales };
+}
+
+export async function asidWholesale(db: Database, now: Date = new Date()) {
+  const month = parseMetricsRange({ range: "month" }, now);
+  const rows = await db
+    .select({ name: partners.businessName, sales: sql<number>`count(*)::int`, accounts: sql<number>`sum(${bulkSales.accounts})::int` })
+    .from(bulkSales)
+    .innerJoin(bulkPaymentLinks, eq(bulkPaymentLinks.bulkSaleId, bulkSales.id))
+    .innerJoin(partners, eq(partners.id, bulkPaymentLinks.partnerId))
+    .where(and(eq(bulkSales.paymentStatus, "paid"), month.from ? gte(bulkSales.soldAt, month.from) : undefined, month.to ? lt(bulkSales.soldAt, month.to) : undefined))
+    .groupBy(partners.id, partners.businessName);
+  const named = rows.map((r) => ({ name: publicName(r.name) ?? "Partner with no name", sales: r.sales, accounts: r.accounts }));
+  return { v: 1 as const, month: shopToday(now).slice(0, 7), rows: distinct(named.sort((a, b) => b.accounts - a.accounts || a.name.localeCompare(b.name))) };
 }
 
 /** An email typed as a name never leaves. */

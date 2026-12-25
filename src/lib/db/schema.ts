@@ -2315,6 +2315,9 @@ export const accountDeliveryLinks = pgTable(
     attempts: integer("attempts").notNull().default(1),
     lastTriedAt: timestamp("last_tried_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     providerId: text("provider_id"),
+    // What the email service reported afterwards: "delayed" | "arrived" | "bounced" | "complained". Null: nothing yet.
+    arrival: text("arrival"),
+    arrivalAt: timestamp("arrival_at", { withTimezone: true, mode: "date" }),
     // The provider's error name only.
     error: text("error"),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
@@ -2326,6 +2329,8 @@ export const accountDeliveryLinks = pgTable(
     index("account_delivery_links_delivery_idx").on(t.deliveryId, t.createdAt),
     uniqueIndex("account_delivery_links_live_uq").on(t.deliveryId).where(sql`${t.revokedAt} is null`),
     check("account_delivery_links_state_ck", sql`${t.sendState} in ('sending', 'sent', 'uncertain', 'failed')`),
+    check("account_delivery_links_arrival_ck", sql`${t.arrival} is null or ${t.arrival} in ('delayed', 'arrived', 'bounced', 'complained')`),
+    index("account_delivery_links_provider_idx").on(t.providerId),
   ],
 );
 

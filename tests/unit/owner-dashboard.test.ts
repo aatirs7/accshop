@@ -32,7 +32,7 @@ import { NEW_ORDERS_FROM, financeTotals, newOrders, supplierFinance } from "@/li
 import { overviewProfit, sumProfit, type DateWindow } from "@/lib/finance/profit";
 import { cancelWholesaleOrder, confirmWholesalePayment, createWholesaleOrder, type Deps } from "@/lib/wholesale/store";
 import { assignStock, markAccountDelivered, setUpSlots, slotsForParent } from "@/lib/inventory/slots";
-import { createPurchaseOrder, markOrdered } from "@/lib/purchasing/store";
+import { createPurchaseOrder, markOrdered, recordPayment, recordReceipt, unlinkedStock } from "@/lib/purchasing/store";
 import { ASK_NAV, INVENTORY_TABS, MORE_NAV, NEW_ACTIONS, NEW_MANUAL_ACTIONS, ORDERS_TABS, PRIMARY_NAV, navPath } from "@/lib/admin/nav";
 
 const HOUR = 3_600_000;
@@ -401,6 +401,48 @@ describe("Supplier money and stock exceptions", () => {
     expect(d.position.supplierUnitsOwed).toBe(fin.unitsOwed);
     expect(d.queue.find((q) => q.key === "overdue-po")?.count).toBe(1);
     expect(d.queue.find((q) => q.key === "stock-check")?.count).toBe(1);
+  });
+
+  test("an account handed over before its delivery was written: found, and writing it settles the order without touching the sale", async () => {
+    const [sup] = await db.insert(s.suppliers).values({ name: "Unwritten Supplier" } as never).returning();
+    const today = shopToday();
+    const po = await createPurchaseOrder(db, { supplierId: sup.id, units: 1, unitPriceCents: 21000, paymentTerms: "prepay", expectedOn: addDays(today, -1), notes: null, actorUserId: adminId });
+    if (!po.ok) throw new Error(po.error);
+    await markOrdered(db, po.id, adminId);
+    const paid = await recordPayment(db, { supplierId: sup.id, purchaseOrderId: po.id, kind: "advance", amountCents: 21000, paidOn: today, method: null, reference: null, note: null, actorUserId: adminId } as never);
+    expect(paid.ok).toBe(true);
+    const [acc] = await db.insert(s.stockAccounts).values({ supplierId: sup.id, productId, ciphertext: blob, iv: blob, authTag: blob, reviewStatus: "approved", used: true } as never).returning();
+    const [sale] = await db.insert(s.manualOrders).values({ customerName: "Fictional", amountCents: 42000, profitCents: 0, profitEntered: false, accounts: 1, soldAt: new Date() }).returning();
+    const [slot] = await db.insert(s.accountSlots).values({ kind: "manual", manualOrderId: sale.id, position: 1, stockAccountId: acc.id, supplierId: sup.id, unitCostCents: 21000, assignedAt: new Date(), deliveredAt: new Date() }).returning();
+
+    const before = await dashboardData(db);
+    const row = before.queue.find((q) => q.key === "unlinked-stock")!;
+    expect(row.detail).toContain(po.reference);
+    expect((await unlinkedStock(db, sup.id)).map((x) => x.id)).toEqual([acc.id]);
+    const money = (await overviewMoney(db, [{}]))[0];
+
+    const done = await recordReceipt(db, { poId: po.id, stockAccountIds: [acc.id], receivedOn: today, note: null, actorUserId: adminId });
+    expect(done).toMatchObject({ ok: true, linked: 1 });
+    const after = await dashboardData(db);
+    expect(after.position.supplierUnitsOwed).toBe(before.position.supplierUnitsOwed - 1);
+    expect(after.position.supplierAdvanceCents).toBe(before.position.supplierAdvanceCents - 21000);
+    expect(after.queue.find((q) => q.key === "unlinked-stock")?.count ?? 0).toBe(row.count - 1);
+    expect(after.queue.find((q) => q.key === "overdue-po")!.count).toBe(before.queue.find((q) => q.key === "overdue-po")!.count - 1);
+    expect((await overviewMoney(db, [{}]))[0]).toEqual(money);
+    const [same] = await db.select().from(s.accountSlots).where(eq(s.accountSlots.id, slot.id));
+    expect(same).toEqual(slot);
+  });
+
+  test("a manual sale counts its accounts: typed, or set up on it, and none when nobody said", async () => {
+    const accounts = async () => (await overviewMoney(db, [{}]))[0].orders.accounts;
+    const start = await accounts();
+    const add = (n: number | null) => db.insert(s.manualOrders).values({ customerName: "Fictional", amountCents: 55000, profitCents: 0, profitEntered: false, accounts: n, soldAt: new Date() }).returning();
+    await add(2);
+    expect(await accounts()).toBe(start + 2);
+    const [silent] = await add(null);
+    expect(await accounts()).toBe(start + 2);
+    await db.insert(s.accountSlots).values({ kind: "manual", manualOrderId: silent.id, position: 1 });
+    expect(await accounts()).toBe(start + 3);
   });
 });
 

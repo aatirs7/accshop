@@ -20,7 +20,7 @@ export function SiteFooter() {
             <li><Link className="hover:text-foreground" href="/testimonials">Testimonials</Link></li>
             <li><Link className="hover:text-foreground" href="/warranty">Warranty policy</Link></li>
             <li><Link className="hover:text-foreground" href="/refund-policy">Refund &amp; replacement policy</Link></li>
-            <li><Link className="hover:text-foreground" href="/dashboard">My orders</Link></li>
+            <li><Link className="hover:text-foreground" href="/dashboard/orders">My orders</Link></li>
           </ul>
         </div>
         <div>

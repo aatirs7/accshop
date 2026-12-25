@@ -18,9 +18,18 @@ export type DeliveryRow = {
   to: string;
   units: string;
   handover: string;
+  /** What the email service reported after it took the email. Null: it reported nothing, which says nothing. */
+  arrival: { state: "delayed" | "arrived" | "bounced" | "complained"; at: string | null } | null;
   opened: string | null;
   expires: string;
   problem: string | null;
+};
+
+const ARRIVED = {
+  delayed: "The email is held up on the way,",
+  arrived: "The email reached their mail server",
+  bounced: "The email bounced and did not arrive. Check the address with the buyer. Reported",
+  complained: "The buyer's mail service marked it as spam. Reported",
 };
 
 type Answer = { ok: true; state?: string; linkState?: string } | { ok: false; error: string };
@@ -228,6 +237,9 @@ function DeliveryItem({ d, recipient }: { d: DeliveryRow; recipient: string | nu
         <p className="text-xs text-muted-foreground">
           Handed over {d.handover}. {d.opened ? `Opened by the buyer ${d.opened}.` : "Not opened yet."} {d.link === "live" ? `The link works until ${d.expires}.` : d.link === "expired" ? "The link ran out." : "The link was ended."}
         </p>
+      )}
+      {d.state === "sent" && d.arrival && !d.opened && (
+        <p className={`text-xs ${d.arrival.state === "bounced" || d.arrival.state === "complained" ? "font-medium text-destructive" : "text-muted-foreground"}`}>{ARRIVED[d.arrival.state]}{d.arrival.at ? ` ${d.arrival.at}.` : "."}</p>
       )}
       {d.state === "failed" && <p className="text-xs text-muted-foreground">Nothing was marked delivered and no warranty started. {d.problem}</p>}
       {waiting && <p className="text-xs text-muted-foreground">The email is on its way out. This refreshes by itself.</p>}

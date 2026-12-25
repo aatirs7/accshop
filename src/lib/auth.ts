@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import ResendProvider from "next-auth/providers/resend";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { eq } from "drizzle-orm";
+import { and, count, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   accounts,
@@ -34,6 +34,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       from: env.EMAIL_FROM,
       maxAge: 24 * 60 * 60,
       async sendVerificationRequest({ identifier, url }) {
+        // Links last a day, so one that ends in more than 23 hours was asked for within the last hour.
+        const [recent] = await db
+          .select({ n: count() })
+          .from(verificationTokens)
+          .where(and(eq(verificationTokens.identifier, identifier), gt(verificationTokens.expires, new Date(Date.now() + 23 * 3_600_000))));
+        // The page says the same thing either way.
+        if (Number(recent?.n) > 5) return;
         await sendEmail({
           kind: "sign_in",
           to: identifier,

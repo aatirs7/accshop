@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { affiliates, partners } from "@/lib/db/schema";
+import { affiliates, orders, partners } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { referralDashboard } from "@/lib/db/queries/referrals";
 import { env } from "@/lib/env";
@@ -38,6 +38,9 @@ export default async function DashboardPage() {
   const data = await referralDashboard(user.id);
 
   if (!data.isReferrer) {
+    // A buyer who signs in came for an order.
+    const [mine] = await db.select({ n: count() }).from(orders).where(eq(orders.userId, user.id));
+    if (Number(mine?.n)) redirect("/dashboard/orders");
     return (
       <div className="mx-auto max-w-lg text-center">
         <h1 className="font-display text-3xl font-medium">Referral dashboard</h1>

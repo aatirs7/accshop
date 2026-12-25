@@ -70,15 +70,25 @@ test("the 14 days are the same as for a signed in claim", async () => {
   expect(await rows()).toHaveLength(0);
 });
 
-test("a replacement is claimed itself, and an order with several accounts goes to a person", async () => {
+test("a replacement is claimed itself, and an order with several accounts asks which one", async () => {
   const ids = await order("GA1", [{ at: ago(6) }, { at: ago(2), replaces: 0 }]);
   expect(await claim()).toEqual({ ok: true });
   expect((await rows())[0].deliverableId).toBe(ids[1]);
   await order("GA4", [{ at: ago(6) }, { at: null, replaces: 0 }]);
   expect(await claim({ orderCode: "GA4" })).toMatchObject({ ok: false, error: expect.stringContaining("already being prepared") });
-  await order("GA3", [{ at: ago(2) }, { at: ago(2) }]);
-  expect(await claim({ orderCode: "GA3" })).toMatchObject({ ok: false, error: expect.stringContaining("more than one account") });
+  const many = await order("GA3", [{ at: ago(9) }, { at: ago(20) }, { at: ago(2), replaces: 0 }, { at: null }, { at: ago(3) }]);
+  const asked = await claim({ orderCode: "GA3" });
+  expect(asked).toMatchObject({ ok: false, error: expect.stringContaining("Pick the one"), accounts: [{ number: 2 }, { number: 3 }, { number: 5 }] });
+  // Nothing about the order leaves before the email matches.
+  expect(await claim({ orderCode: "GA3", email: "other@example.test" })).not.toHaveProperty("accounts");
+  // The replaced one and the one not delivered yet cannot be picked, and the days are each account's own.
+  for (const account of ["1", "4", "9"]) expect(await claim({ orderCode: "GA3", account })).toHaveProperty("accounts");
+  expect(await claim({ orderCode: "GA3", account: "2" })).toMatchObject({ ok: false, error: expect.stringContaining("expired") });
   expect(await rows()).toHaveLength(1);
+  expect(await claim({ orderCode: "GA3", account: "5" })).toEqual({ ok: true });
+  expect(await claim({ orderCode: "GA3", account: "3" })).toEqual({ ok: true });
+  expect(await claim({ orderCode: "GA3", account: "5" })).toMatchObject({ error: expect.stringContaining("already an open claim") });
+  expect((await rows()).map((r) => r.deliverableId).slice(1).sort()).toEqual([many[4], many[2]].sort());
 });
 
 test("a bot saves nothing, a short reason is explained, and a failed alert does not lose the claim", async () => {

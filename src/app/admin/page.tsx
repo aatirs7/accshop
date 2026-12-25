@@ -103,12 +103,13 @@ export default async function AdminOverviewPage({
         Profit is before card fees and overhead. Unpaid links are never counted.
       </p>
 
-      <section aria-label="Where things stand" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <section aria-label="Where things stand" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Position href="/admin/inventory?status=approved" label="Ready stock" value={String(p.readyStock)} sub={p.stillToDeliver > p.readyStock ? `${p.stillToDeliver - p.readyStock} short of what is owed` : "approved, not assigned"} warn={p.stillToDeliver > p.readyStock} />
+        <Position href="/admin/orders?status=outstanding" label="Set aside" value={String(p.heldForOrders)} sub="on an order, not handed over" />
         <Position href="/admin/orders?status=outstanding" label="Still to deliver" value={String(p.stillToDeliver)} sub={`accounts on ${p.stillToDeliverOrders} paid orders`} warn={p.stillToDeliver > 0} />
         <Position href="/admin/orders?type=link&status=unpaid" label="Unpaid links" value={String(p.unpaidLinks)} sub={formatMoney(p.unpaidLinksCents)} />
-        <Position href="/admin/purchasing/finance" label="You owe suppliers" value={formatMoney(p.supplierPayableCents)} sub={`suppliers owe you ${p.supplierUnitsOwed} accounts`} />
-        <Position href="/admin/inventory?status=pending" label="Waiting for check" value={String(p.pendingCheck)} sub={p.olderUnchecked ? `${p.olderUnchecked} older, not checked` : "new stock"} warn={p.pendingCheck > 0} className="col-span-2 md:col-span-1" />
+        <Position href="/admin/purchasing/finance" label="You owe suppliers" value={formatMoney(p.supplierPayableCents)} sub={`they owe you ${p.supplierUnitsOwed} ${p.supplierUnitsOwed === 1 ? "account" : "accounts"}${p.supplierAdvanceCents > 0 ? `, ${formatMoney(p.supplierAdvanceCents)} paid ahead` : ""}`} />
+        <Position href="/admin/inventory?status=pending" label="Waiting for check" value={String(p.pendingCheck)} sub={p.olderUnchecked ? `${p.olderUnchecked} older, not checked` : "new stock"} warn={p.pendingCheck > 0} />
       </section>
 
       <section aria-label="Needs you" className="mx-auto max-w-4xl space-y-3">
@@ -180,7 +181,7 @@ function Position({ href, label, value, sub, warn, className }: { href: string; 
     >
       <span className="block font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">{label}</span>
       <span className={cn("mt-1.5 block font-display text-xl font-semibold tabular-nums", warn && "text-brand-warning")}>{value}</span>
-      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{sub}</span>
+      <span className="mt-0.5 block text-[11px] text-muted-foreground">{sub}</span>
     </Link>
   );
 }

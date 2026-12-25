@@ -31,6 +31,12 @@ export default async function DashboardLayout({
               ACCSHOPP
             </Link>
             <Link
+              href="/dashboard/orders"
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              Orders
+            </Link>
+            <Link
               href="/dashboard"
               className="text-sm text-muted-foreground hover:text-foreground"
             >
