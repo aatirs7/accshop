@@ -37,7 +37,7 @@ export function ProductGallery({
   return (
     <div className="mx-auto w-full max-w-lg">
       <div className="relative aspect-[6/7] w-full overflow-hidden rounded-2xl border border-border/60 bg-brand-raised">
-        <Photo key={images[active].id} src={images[active].url} alt={alt} first sizes="(min-width: 640px) 512px, 100vw" className="object-cover" />
+        <Photo key={images[active].id} src={images[active].url} alt={alt} sizes="(min-width: 640px) 512px, 100vw" className="object-cover" />
       </div>
       {images.length > 1 && (
         <div className="mt-3 flex gap-3 overflow-x-auto pb-1">

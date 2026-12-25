@@ -77,7 +77,7 @@ export default async function ProductPage({
             >
               TikTok Shop account
             </Badge>
-            <h1 className="mt-3 font-display text-4xl font-medium leading-tight text-balance lg:text-5xl">
+            <h1 className="mt-3 font-display text-4xl font-medium leading-tight text-balance sm:max-md:text-5xl">
               {product.name}
             </h1>
           </div>
