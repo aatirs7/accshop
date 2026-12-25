@@ -62,13 +62,19 @@ const styles = {
   footer: { color: "#6d6e7a", fontSize: "12px", lineHeight: "18px" },
 };
 
-function Shell({ preview, heading, children }: { preview: string; heading: string; children: ReactNode }) {
+/** Black with a gold edge, for the emails about handing accounts over. */
+const BLACK = {
+  body: { ...styles.body, backgroundColor: "#000000" },
+  container: { ...styles.container, backgroundColor: "#0b0b0c", border: "1px solid #6b5a2c", borderTop: "3px solid #e5c56b" },
+};
+
+function Shell({ preview, heading, black, children }: { preview: string; heading: string; black?: boolean; children: ReactNode }) {
   return (
     <Html>
       <Head />
       <Preview>{preview}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
+      <Body style={black ? BLACK.body : styles.body}>
+        <Container style={black ? BLACK.container : styles.container}>
           <Text style={styles.logo}>ACCSHOPP</Text>
           <Heading style={styles.h1}>{heading}</Heading>
           {children}
@@ -313,11 +319,12 @@ export function AccountsReadyEmail(props: {
   const link = { color: "#e5c56b" };
   return (
     <Shell
+      black
       preview={props.reissue ? `A new private link for order ${props.orderCode}` : `Order ${props.orderCode}: open your ${word} on your private page`}
       heading={props.reissue ? "Your new private link" : props.count === 1 ? "Your account is ready" : "Your accounts are ready"}
     >
       <Text style={styles.text}>{props.lead}</Text>
-      <Section style={{ margin: "24px 0", padding: "20px 20px 4px", backgroundColor: "#0d0e14", border: "1px solid #2a2b38", borderRadius: "10px" }}>
+      <Section style={{ margin: "24px 0", padding: "20px 20px 4px", backgroundColor: "#000000", border: "1px solid #3a3320", borderRadius: "10px" }}>
         <Text style={label}>Order</Text>
         <Text style={{ ...value, color: "#e5c56b", fontFamily: "monospace", letterSpacing: "0.12em" }}>{props.orderCode}</Text>
         <Text style={label}>Product</Text>
@@ -362,7 +369,7 @@ export function AccountsReadyEmail(props: {
 
 export function AccessCodeEmail({ code }: { code: string }) {
   return (
-    <Shell preview="Your code for your private page" heading="Your code">
+    <Shell black preview="Your code for your private page" heading="Your code">
       <Text style={styles.text}>Enter this on the page you just opened to see your account details:</Text>
       <Section style={{ margin: "20px 0" }}>
         <Text style={styles.code}>{code}</Text>

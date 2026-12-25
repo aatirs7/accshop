@@ -374,6 +374,8 @@ export async function markAccountDelivered(
         )
         .returning({ orderId: deliverables.orderId });
       if (!d) throw new Refusal("This account can't be marked delivered.");
+      // The last two accounts marked at the same moment must not each see the other as still open.
+      await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, d.orderId)).for("update");
       const open = await tx
         .select({ id: deliverables.id })
         .from(deliverables)

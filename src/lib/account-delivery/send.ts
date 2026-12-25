@@ -241,8 +241,10 @@ export async function settle(tx: Tx, linkId: string, outcome: SendOutcome, now: 
   await tx.update(accountDeliveries).set({ state, sentAt: state === "sent" ? now : null }).where(eq(accountDeliveries.id, delivery.id));
   if (state !== "sent") return;
   const units = await tx.select({ id: accountDeliveryUnits.deliverableId }).from(accountDeliveryUnits).where(eq(accountDeliveryUnits.deliveryId, delivery.id)).orderBy(asc(accountDeliveryUnits.deliverableId));
+  // All of them before the order is touched, so the lock order above holds.
+  await tx.select({ id: deliverables.id }).from(deliverables).where(inArray(deliverables.id, units.map((u) => u.id))).orderBy(asc(deliverables.id)).for("update");
   for (const u of units) {
-    const [d] = await tx.select({ at: deliverables.deliveredAt, status: deliverables.status }).from(deliverables).where(eq(deliverables.id, u.id)).for("update");
+    const [d] = await tx.select({ at: deliverables.deliveredAt, status: deliverables.status }).from(deliverables).where(eq(deliverables.id, u.id));
     if (!d || d.at || !["pending", "ready"].includes(d.status)) continue; // handed over by hand meanwhile: that date stands
     const r = await markAccountDelivered(tx, { ref: { deliverableId: u.id }, at: delivery.handoverAt });
     if (!r.ok) throw new Error(r.error);

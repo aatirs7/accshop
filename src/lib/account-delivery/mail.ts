@@ -35,9 +35,10 @@ export const unitsText = (m: Pick<DeliveryMail, "count" | "total">) => (m.count 
 export function deliveryEmail(mail: DeliveryMail, linkId: string) {
   const url = linkUrl(linkToken(linkId));
   const one = mail.count === 1;
+  const them = one ? "it" : "them";
   const lead = mail.reissue
     ? `Here is your new private link for order ${mail.orderCode}. Earlier links no longer work.`
-    : `Your ${one ? "account is" : "accounts are"} ready. The sign-in details are on a private page, not in this email.`;
+    : `Open ${them} on your private page. For your safety, the sign-in details are there and never in an email.`;
   return {
     subject: mail.reissue ? `Your new private link, order ${mail.orderCode}` : `Your ACCSHOPP ${one ? "account is" : "accounts are"} ready, order ${mail.orderCode}`,
     react: createElement(AccountsReadyEmail, { ...mail, lead, units: unitsText(mail), url, guideUrl: guideUrl(), supportEmail: env.SUPPORT_EMAIL, linkDays: LINK_DAYS }),
