@@ -13,6 +13,8 @@ import { saleFacts, splitSources, type SourceSplit } from "@/lib/sources/report"
  * the Overview's own New York days, and the position is the Overview's.
  * Only what is listed here ever leaves: never a customer, partner, affiliate
  * or order, never a note, address, code, link, stock login or payout detail.
+ * Partner names with their sales counts are a block of their own, sent only
+ * when asked for (asid-partners.ts).
  */
 
 /** Every field adds up: the days of a month sum to the month, exactly. */
