@@ -7,6 +7,7 @@ import { render } from "@react-email/components";
 import * as s from "@/lib/db/schema";
 import type { Database } from "@/lib/db";
 import { encryptCredential } from "@/lib/crypto/credentials";
+import { buildStockPayload } from "@/lib/inventory/intake";
 import type { SendOutcome } from "@/lib/email/resend";
 import { accessView, openUnit, requestCode, verifyCode } from "@/lib/account-delivery/access";
 import { deliverCard } from "@/lib/account-delivery/admin-view";
@@ -20,6 +21,8 @@ let db: Database;
 let adminId: string, productId: string, supplierId: string;
 let n = 0;
 const PASSWORD = ["Made", "Up", "Pass", "1"].join("-");
+const BY_EMAIL = { contact: "made.up@example.test", contactKind: "email" as const, codeMethod: "mailbox_password" as const, codeAccess: ["Inbox", "Words"].join("-") };
+const BY_PHONE = { contact: "+15550100000", contactKind: "phone" as const, codeMethod: "code_link" as const, codeAccess: "https://codes.example.test/made-up" };
 const T0 = new Date("2026-12-28T15:00:00Z");
 const later = (ms: number) => new Date(T0.getTime() + ms);
 const at = (ms = 0) => () => later(ms);
@@ -47,7 +50,9 @@ async function stock(count = 1, over: Partial<typeof s.stockAccounts.$inferInser
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
     const id = `stock-${++n}`;
-    await db.insert(s.stockAccounts).values({ id, supplierId, productId, ...encryptCredential({ fields: [{ label: "Username", value: `made_up_${id}` }, { label: "Password", value: PASSWORD }] } as never, id), reviewStatus: "approved", unitCostCents: 21000, ...over } as never);
+    // Every second one signs in by phone and code link, the way both kinds come in through intake.
+    const kind = n % 2 ? BY_EMAIL : BY_PHONE;
+    await db.insert(s.stockAccounts).values({ id, supplierId, productId, ...encryptCredential(buildStockPayload({ username: `made_up_${id}`, accountPassword: PASSWORD, ...kind }), id), contactKind: kind.contactKind, codeMethod: kind.codeMethod, reviewStatus: "approved", unitCostCents: 21000, ...over } as never);
     ids.push(id);
   }
   return ids;
@@ -398,6 +403,50 @@ describe("a new link and replacements", () => {
     outbox = [];
     must(await send(m, [{ deliverableId: r.id, stockAccountId: spare }], undefined, at(5 * DAY)));
     expect(outbox[0].text).toContain("Dec 28, 2026 to Jan 11, 2027, kept from the original account");
+  });
+});
+
+describe("what can be sent can be opened", () => {
+  test("email and phone accounts both show every detail their steps mention", async () => {
+    const m = await held(4);
+    await send(m, m.picks);
+    const token = tokenIn(outbox[0]);
+    const session = must((await enter(token)).r).session;
+    const v = await accessView(db, token, session, later(HOUR));
+    if (v.state !== "open") throw new Error(v.state);
+    const seen = [];
+    for (const u of v.units) {
+      const o = must(await openUnit(db, token, session, u.id, later(HOUR)));
+      expect(o.fields.map((f) => f.field)).toEqual(["username", "contact", "accountPassword", "codeAccess"]);
+      seen.push(o.steps[0]);
+    }
+    expect(new Set(seen)).toEqual(new Set(["Enter the email.", "Enter the phone number."]));
+  });
+  test("an account missing something the buyer needs is never sent", async () => {
+    const m = await order();
+    const id = `stock-${++n}`;
+    await db.insert(s.stockAccounts).values({ id, supplierId, productId, ...encryptCredential({ fields: [{ label: "Username", value: "x" }, { label: "Account password", value: PASSWORD }] } as never, id), contactKind: "email", codeMethod: "mailbox_password", reviewStatus: "approved", unitCostCents: 1 } as never);
+    const picks = [{ deliverableId: m.ds[0].id, stockAccountId: id }];
+    must(await reserveUnits(db, { orderId: m.o.id, picks, actorUserId: adminId }));
+    expect(await send(m, picks)).toMatchObject({ ok: false, error: expect.stringContaining("not complete") });
+    expect(outbox).toHaveLength(0);
+  });
+  test("an affiliate's one commission stays exactly as it was, in parts, with a new link, and by hand", async () => {
+    const [u] = await db.insert(s.users).values({ email: `aff${++n}@example.test` }).returning();
+    const [aff] = await db.insert(s.affiliates).values({ userId: u.id, code: `AFF${n}` } as never).returning();
+    const rows = async (orderId: string) => JSON.stringify(await db.select().from(s.affiliateCommissions).where(eq(s.affiliateCommissions.orderId, orderId)));
+    const [a, b] = [await held(2), await held(2)];
+    for (const m of [a, b]) {
+      await db.update(s.orders).set({ affiliateId: aff.id, referralCode: aff.code } as never).where(eq(s.orders.id, m.o.id));
+      await db.insert(s.affiliateCommissions).values({ affiliateId: aff.id, orderId: m.o.id, basisCents: 110000, amountCents: 20000 } as never);
+    }
+    const before = [await rows(a.o.id), await rows(b.o.id)];
+    expect(before[0]).toContain("20000");
+    const d = must(await send(a, a.picks.slice(0, 1)));
+    must(await send(a, a.picks.slice(1), undefined, at(DAY)));
+    must(await reissue(db, mailer, { deliveryId: d.deliveryId, recipient: a.email, actorUserId: adminId }, at(2 * DAY)));
+    for (const x of b.ds) must(await markAccountDelivered(db, { ref: { deliverableId: x.id }, at: T0 }));
+    expect([await rows(a.o.id), await rows(b.o.id)]).toEqual(before);
   });
 });
 

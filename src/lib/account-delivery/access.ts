@@ -2,14 +2,12 @@ import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { and, asc, count, desc, eq, gt, gte, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import { accountAccessCodes, accountAccessSessions, accountDeliveries, accountDeliveryLinks, accountDeliveryUnits, accountSlots, auditLogs, deliverables, orders, products, stockAccounts } from "@/lib/db/schema";
-import { decryptCredential } from "@/lib/crypto/credentials";
 import type { SendOutcome } from "@/lib/email/resend";
 import { env } from "@/lib/env";
 import { formatDate } from "@/lib/format";
-import { readStockField } from "@/lib/inventory/intake";
-import { signInSteps, stockFieldsFor } from "@/lib/inventory/shared";
 import { hashToken } from "@/lib/portal/sessions";
 import { CODES_PER_HOUR, CODE_MS, CODE_TRIES, OPENS_PER_HOUR, SESSION_MS } from "./config";
+import { buyerDetails } from "./fields";
 import { codeEmail } from "./mail";
 import { datesFor, settle, type Tx } from "./send";
 
@@ -187,19 +185,14 @@ export async function openUnit(db: Database, token: unknown, session: string | u
     const [{ n }] = await tx.select({ n: count() }).from(auditLogs).where(and(eq(auditLogs.entityType, "account_delivery"), eq(auditLogs.entityId, l.delivery.id), eq(auditLogs.action, "account_delivery.details_opened"), gte(auditLogs.createdAt, new Date(now.getTime() - 60 * 60_000))));
     if (Number(n) >= OPENS_PER_HOUR) return no("limit");
 
-    const fields: OpenedUnit["fields"] = [];
+    let details: OpenedUnit;
     try {
-      const payload = decryptCredential(stock, stock.id);
-      for (const f of stockFieldsFor(stock)) {
-        const value = readStockField(payload, f.field);
-        if (value != null) fields.push({ field: f.field, label: f.label, value });
-      }
+      details = buyerDetails(stock);
     } catch {
       return no("unavailable");
     }
-    if (!fields.length) return no("unavailable");
-    await tx.insert(auditLogs).values({ action: "account_delivery.details_opened", entityType: "account_delivery", entityId: l.delivery.id, metadata: { account: unit.position, fields: fields.map((f) => f.field).join(",") }, createdAt: now });
+    await tx.insert(auditLogs).values({ action: "account_delivery.details_opened", entityType: "account_delivery", entityId: l.delivery.id, metadata: { account: unit.position, fields: details.fields.map((f) => f.field).join(",") }, createdAt: now });
     if (!l.delivery.firstOpenedAt) await tx.update(accountDeliveries).set({ firstOpenedAt: now }).where(eq(accountDeliveries.id, l.delivery.id));
-    return { ok: true as const, fields, steps: signInSteps(stock.contactKind ?? (stock.reviewStatus === "legacy_unverified" ? "email" : null), stock.codeMethod) };
+    return { ok: true as const, ...details };
   });
 }

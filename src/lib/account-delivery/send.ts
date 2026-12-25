@@ -4,12 +4,12 @@ import { z } from "zod";
 import type { Database } from "@/lib/db";
 import { accountDeliveries, accountDeliveryLinks, accountDeliveryUnits, accountSlots, deliverables, orders, products, stockAccounts, users } from "@/lib/db/schema";
 import { DEMO_EMAILS } from "@/lib/db/queries/demo-exclusion";
-import { decryptCredential } from "@/lib/crypto/credentials";
 import type { SendOutcome } from "@/lib/email/resend";
 import { SlotRefusal, accountWarranty, assignInTx, markAccountDelivered, perAccountWarranty, resolveSlot } from "@/lib/inventory/slots";
 import { WARRANTY_DAYS } from "@/lib/orders/status";
 import { hashToken } from "@/lib/portal/sessions";
 import { LINK_MS, SAME_EMAIL_MS, SETTLE_MS, linkToken } from "./config";
+import { buyerDetails } from "./fields";
 import { accountsWord, deliveryEmail, warrantyLines, type DeliveryMail } from "./mail";
 
 /**
@@ -180,9 +180,10 @@ async function readyToSend(tx: Tx, orderId: string, want: Map<string, string>, f
   for (const u of chosen) {
     const s = stock.find((x) => x.id === u.stockAccountId);
     try {
-      if (!s || !decryptCredential(s, s.id).fields.length) throw new Error();
+      if (!s) throw new Error();
+      buyerDetails(s);
     } catch {
-      throw new SlotRefusal(`The sign-in details of account ${u.position} can't be read. Check that stock account in Inventory.`);
+      throw new SlotRefusal(`The sign-in details of account ${u.position} are not complete or can't be read. Check that stock account in Inventory.`);
     }
   }
   return { order, chosen, all, recipient: to.email };
