@@ -96,13 +96,7 @@ async function SiteOrderQueue() {
 
   return (
     <div className="space-y-8">
-      <PageHeader marker="orders" title="Orders" description={<>Site orders: confirm app payments and mark accounts delivered.</>}
-        action={
-          <Link href="/admin/account-delivery" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-            Account delivery emails: preview and switch
-          </Link>
-        }
-      />
+      <PageHeader marker="orders" title="Orders" description={<>Site orders: confirm app payments and mark accounts delivered.</>} />
       <OrdersTabs />
 
       {paymentQueue.length > 0 && (

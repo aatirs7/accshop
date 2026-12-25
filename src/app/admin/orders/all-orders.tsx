@@ -73,7 +73,15 @@ export async function AllOrders({ params }: { params: Record<string, string | st
 
   return (
     <div className="space-y-6">
-      <PageHeader marker="orders" title="Orders" />
+      <PageHeader
+        marker="orders"
+        title="Orders"
+        action={
+          <Link href="/admin/account-delivery" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            Account delivery emails: preview and switch
+          </Link>
+        }
+      />
       <OrdersTabs />
 
       <div className="mx-auto max-w-5xl space-y-3">
